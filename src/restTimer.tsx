@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePrefs } from './prefsContext'
 import { RestTimerContext, useRestTimer, type RestTimer } from './restTimerContext'
+import { TabbyCat } from './ui/TabbyCat'
 
 const STORAGE_KEY = 'gym-tracker.rest'
 
@@ -15,7 +16,7 @@ function loadRest(): { endAt: number; duration: number } | null {
 
 /**
  * The rest countdown between sets. It keeps the end time (not a counter), so it stays right
- * when the app is closed and reopened. The end is announced with three beeps, scheduled in
+ * when the app is closed and reopened. The end is announced with two bell strikes, scheduled in
  * advance on an audio context unlocked by the tap that started the rest (iOS allows sound only
  * after a tap), plus a vibration where the phone supports it (not iPhone).
  */
@@ -31,17 +32,26 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     const ctx = audio.current
     if (!ctx || endAt === null) return
     const at = ctx.currentTime + Math.max(0, (endAt - Date.now()) / 1000)
-    for (let i = 0; i < 3; i++) {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.frequency.value = i === 2 ? 1320 : 880
-      gain.gain.setValueAtTime(0.0001, at + i * 0.3)
-      gain.gain.exponentialRampToValueAtTime(0.3, at + i * 0.3 + 0.02)
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + i * 0.3 + 0.2)
-      osc.connect(gain).connect(ctx.destination)
-      osc.start(at + i * 0.3)
-      osc.stop(at + i * 0.3 + 0.22)
-      beeps.current.push(osc)
+    // A small bell: a few inharmonic partials, each fading out on its own, struck twice.
+    const partials = [
+      { ratio: 1, gain: 0.3, decay: 1.6 },
+      { ratio: 2.32, gain: 0.14, decay: 0.9 },
+      { ratio: 4.25, gain: 0.07, decay: 0.45 },
+    ]
+    for (const strike of [0, 0.5]) {
+      for (const p of partials) {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        const t0 = at + strike
+        osc.frequency.value = 1046.5 * p.ratio
+        gain.gain.setValueAtTime(0.0001, t0)
+        gain.gain.exponentialRampToValueAtTime(p.gain, t0 + 0.005)
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + p.decay)
+        osc.connect(gain).connect(ctx.destination)
+        osc.start(t0)
+        osc.stop(t0 + p.decay + 0.05)
+        beeps.current.push(osc)
+      }
     }
   }, [])
 
@@ -104,6 +114,7 @@ export function RestTimerBar() {
     if (!finished) return
     // Browsers refuse vibration before the user has tapped the page (e.g. right after reopening).
     if (navigator.userActivation?.hasBeenActive ?? true) navigator.vibrate?.([200, 100, 200])
+    // Long enough to watch the cat do three reps.
     const hide = setTimeout(stop, 5000)
     return () => clearTimeout(hide)
   }, [finished, stop])
@@ -116,7 +127,9 @@ export function RestTimerBar() {
     <div className={finished ? 'rest-bar finished' : 'rest-bar'} role="timer" aria-live={finished ? 'assertive' : 'off'}>
       <div className="rest-progress" style={{ transform: `scaleX(${fraction})` }} />
       <div className="rest-content">
-        <span className="rest-label">{finished ? t('rest.done') : t('rest.label')}</span>
+        <TabbyCat pose={finished ? 'lift' : 'sleep'} className={finished ? 'rest-cat awake' : 'rest-cat'} />
+        <span className={finished ? 'rest-label' : 'rest-label visually-hidden'}>{finished ? t('rest.done') : t('rest.label')}</span>
+        {!finished && <span className="rest-spacer" />}
         <span className="rest-clock">{formatClock(remaining)}</span>
         {!finished && (
           <>

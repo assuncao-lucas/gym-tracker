@@ -15,6 +15,13 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Gym" />
+    <script>
+      // Apply the saved colour theme before the first paint (the app re-applies it; see src/theme.ts).
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('gym-tracker.theme') || 'orange'
+        document.documentElement.dataset.appearance = localStorage.getItem('gym-tracker.appearance') || 'auto'
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

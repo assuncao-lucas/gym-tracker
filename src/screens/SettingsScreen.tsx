@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { LANGUAGE_LABELS, LANGUAGES, type Language } from '../i18n/translate'
 
 import { REST_OPTIONS, usePrefs } from '../prefsContext'
+import { APPEARANCES, THEMES } from '../theme'
 import { BackupSection } from '../ui/BackupSection'
 
 function isInstalled(): boolean {
@@ -12,7 +13,8 @@ function isInstalled(): boolean {
 }
 
 export function SettingsScreen() {
-  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto } = usePrefs()
+  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance } =
+    usePrefs()
   const [persistent, setPersistent] = useState<boolean>()
 
   useEffect(() => {
@@ -38,6 +40,29 @@ export function SettingsScreen() {
           {(['kg', 'lb'] as const).map((u) => (
             <button key={u} className={u === unit ? 'selected' : undefined} onClick={() => setUnit(u)}>
               {u}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{t('settings.theme')}</legend>
+        <div className="segmented">
+          {THEMES.map((th) => (
+            <button key={th} className={th === theme ? 'selected' : undefined} aria-pressed={th === theme} onClick={() => setTheme(th)}>
+              <span className="swatch" data-swatch={th} aria-hidden="true" />
+              {t(`theme.${th}`)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{t('settings.appearance')}</legend>
+        <div className="segmented">
+          {APPEARANCES.map((a) => (
+            <button key={a} className={a === appearance ? 'selected' : undefined} aria-pressed={a === appearance} onClick={() => setAppearance(a)}>
+              {t(`appearance.${a}`)}
             </button>
           ))}
         </div>

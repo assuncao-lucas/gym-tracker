@@ -10,6 +10,8 @@ import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
+import { DumbbellIcon } from '../ui/icons'
+import { TabbyCat } from '../ui/TabbyCat'
 import { RoutineEditor } from '../ui/RoutineEditor'
 
 export function WorkoutScreen() {
@@ -32,6 +34,10 @@ function StartScreen() {
   return (
     <div className="start-screen">
       <BackupReminder />
+      <div className="hero">
+        <TabbyCat pose="lift" className="hero-cat" />
+        <p className="hero-line">{t('workout.heroLine')}</p>
+      </div>
       <button className="button primary large" onClick={() => void repo.startWorkout()}>
         {t('workout.start')}
       </button>
@@ -274,6 +280,7 @@ function ExerciseCard({
       )}
       {hint.length > 0 && (
         <p className="hint small">
+          <DumbbellIcon />
           {t('workout.recordHint', {
             targets: hint.map((h) => `${prefs.weight(h.weightKg)} × ${h.reps}`).join(` ${t('common.or')} `),
           })}

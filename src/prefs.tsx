@@ -3,6 +3,7 @@ import { toDisplayWeight } from './domain/calc'
 import type { WeightUnit } from './domain/types'
 import { detectLanguage, exerciseName, LANGUAGES, translate, type Language } from './i18n/translate'
 import { PrefsContext, REST_OPTIONS, type Prefs } from './prefsContext'
+import { APPEARANCE_KEY, applyTheme, loadAppearance, loadTheme, THEME_KEY } from './theme'
 
 const LANG_KEY = 'gym-tracker.lang'
 const UNIT_KEY = 'gym-tracker.unit'
@@ -37,9 +38,14 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [restSeconds, setRestSecondsState] = useState(loadRestSeconds)
   const [restAuto, setRestAutoState] = useState(() => localStorage.getItem(REST_AUTO_KEY) !== 'off')
 
+  const [theme, setThemeState] = useState(loadTheme)
+  const [appearance, setAppearanceState] = useState(loadAppearance)
+
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
+
+  useEffect(() => applyTheme(theme, appearance), [theme, appearance])
 
   const prefs = useMemo<Prefs>(() => {
     const numberFormats = new Map<number, Intl.NumberFormat>()
@@ -71,6 +77,16 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(REST_AUTO_KEY, on ? 'on' : 'off')
         setRestAutoState(on)
       },
+      theme,
+      setTheme(value) {
+        localStorage.setItem(THEME_KEY, value)
+        setThemeState(value)
+      },
+      appearance,
+      setAppearance(value) {
+        localStorage.setItem(APPEARANCE_KEY, value)
+        setAppearanceState(value)
+      },
       lastBackupAt,
       markBackedUp(at) {
         localStorage.setItem(BACKUP_KEY, String(at))
@@ -84,7 +100,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       time: (ms) => timeFormat.format(ms),
       date: (ms) => dateFormat.format(ms),
     }
-  }, [lang, unit, lastBackupAt, restSeconds, restAuto])
+  }, [lang, unit, lastBackupAt, restSeconds, restAuto, theme, appearance])
 
   return <PrefsContext.Provider value={prefs}>{children}</PrefsContext.Provider>
 }

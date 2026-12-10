@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { Exercise, WeightUnit } from './domain/types'
 import type { MessageKey } from './i18n/en'
 import type { Language, Params } from './i18n/translate'
+import type { Appearance, Theme } from './theme'
 
 /** The rest lengths offered in Settings, in seconds. */
 export const REST_OPTIONS = [60, 90, 120, 180, 240] as const
@@ -24,6 +25,10 @@ export interface Prefs {
   setRestSeconds(seconds: number): void
   restAuto: boolean
   setRestAuto(on: boolean): void
+  theme: Theme
+  setTheme(theme: Theme): void
+  appearance: Appearance
+  setAppearance(appearance: Appearance): void
   /** When the last backup file was saved (this device), if ever. */
   lastBackupAt: number | undefined
   markBackedUp(at: number): void

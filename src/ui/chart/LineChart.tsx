@@ -142,13 +142,11 @@ export function LineChart({
 
           {points.map((p, i) =>
             showMarkers || i === lastIndex || i === activeIndex ? (
-              <circle
-                key={i}
-                className="chart-marker"
-                cx={xs[i]}
-                cy={sy(p.y)}
-                r={i === activeIndex ? 6 : 4}
-              />
+              // drawn as a small weight plate: a disc with a hole
+              <g key={i} className="chart-marker">
+                <circle cx={xs[i]} cy={sy(p.y)} r={i === activeIndex ? 7 : 5} />
+                <circle className="chart-marker-hole" cx={xs[i]} cy={sy(p.y)} r={i === activeIndex ? 2 : 1.5} />
+              </g>
             ) : null,
           )}
 

@@ -1,18 +1,29 @@
 :root {
+  /* Theme colours: one accent per mode, the text drawn on it, and the chart line.
+     Chart lines validated with the dataviz validate_palette.js against the card surface. */
+  --accent-l: #c2410c;
+  --accent-d: #ff8a3d;
+  --on-accent-l: #ffffff;
+  --on-accent-d: #1a1206;
+  --series-l: #d9480f;
+  --series-d: #f76707;
+
   --bg: #f4f4f6;
   --surface: #ffffff;
   --text: #16161a;
   --muted: #6b6b76;
   --border: #dedee4;
-  --accent: #1f6feb;
-  --accent-text: #ffffff;
+  --accent: var(--accent-l);
+  --accent-text: var(--on-accent-l);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --danger: #d1242f;
-  /* chart: one series; validated (dataviz validate_palette.js) against the card surface */
-  --series-1: #257de0;
+  --series-1: var(--series-l);
   --grid: #e6e6eb;
+  --iron: #3a3a42;
+  --iron-bar: #6b6b76;
   --radius: 12px;
   --tab-height: 56px;
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 17px;
   line-height: 1.4;
@@ -22,18 +33,57 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+:root[data-theme='green'] {
+  --accent-l: #15803d;
+  --accent-d: #40c057;
+  --on-accent-l: #ffffff;
+  --on-accent-d: #0b1a0e;
+  --series-l: #2b8a3e;
+  --series-d: #37b24d;
+}
+
+:root[data-theme='blue'] {
+  --accent-l: #1f6feb;
+  --accent-d: #3d8bfd;
+  --on-accent-l: #ffffff;
+  --on-accent-d: #ffffff;
+  --series-l: #257de0;
+  --series-d: #338ced;
+}
+
+/* Dark mode: the system's choice unless Settings forces one (keep both blocks identical). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-appearance='light']) {
     --bg: #000000;
     --surface: #1c1c1f;
     --text: #f2f2f5;
     --muted: #9a9aa5;
     --border: #2e2e33;
-    --accent: #3d8bfd;
+    --accent: var(--accent-d);
+    --accent-text: var(--on-accent-d);
     --danger: #ff6b6b;
-    --series-1: #338ced;
+    --series-1: var(--series-d);
     --grid: #2e2e33;
+    --iron: #8a8a95;
+    --iron-bar: #b4b4bd;
+    color-scheme: dark;
   }
+}
+
+:root[data-appearance='dark'] {
+  --bg: #000000;
+  --surface: #1c1c1f;
+  --text: #f2f2f5;
+  --muted: #9a9aa5;
+  --border: #2e2e33;
+  --accent: var(--accent-d);
+  --accent-text: var(--on-accent-d);
+  --danger: #ff6b6b;
+  --series-1: var(--series-d);
+  --grid: #2e2e33;
+  --iron: #8a8a95;
+  --iron-bar: #b4b4bd;
+  color-scheme: dark;
 }
 
 * {
@@ -107,8 +157,8 @@ h3 {
 }
 
 .tab-icon {
-  font-size: 22px;
-  line-height: 1;
+  width: 26px;
+  height: 26px;
 }
 
 /* ---- generic ------------------------------------------------------------ */
@@ -687,6 +737,11 @@ legend {
   stroke-width: 2;
 }
 
+.chart-marker-hole {
+  fill: var(--surface);
+  stroke: none;
+}
+
 .chart-end-label {
   fill: var(--text);
   font-size: 13px;
@@ -908,15 +963,44 @@ legend {
   text-align: right;
 }
 
-.rest-bar.finished {
-  background: var(--accent);
-  color: var(--accent-text);
+.rest-bar.finished .rest-label {
+  color: var(--accent);
+  font-weight: 700;
 }
 
-.rest-bar.finished .rest-label,
-.rest-bar.finished .icon-button {
-  color: var(--accent-text);
-  font-weight: 600;
+.rest-spacer {
+  flex: 1;
+}
+
+.rest-cat {
+  height: 46px;
+  width: auto;
+  flex: none;
+}
+
+/* The cat wakes up with a little jump, then starts lifting. */
+.rest-cat.awake {
+  height: 52px;
+  margin: -6px 0 0;
+  animation: cat-wake 0.45s ease-out;
+}
+
+@keyframes cat-wake {
+  0% {
+    transform: translateY(8px) scale(0.85);
+  }
+  60% {
+    transform: translateY(-6px) scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rest-cat.awake {
+    animation: none;
+  }
 }
 
 /* leave room for the rest bar */
@@ -974,4 +1058,69 @@ legend {
   height: 22px;
   flex: none;
   accent-color: var(--accent);
+}
+
+/* ---- theme picker -------------------------------------------------------- */
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.swatch[data-swatch='orange'] {
+  background: #e8590c;
+}
+
+.swatch[data-swatch='green'] {
+  background: #2f9e44;
+}
+
+.swatch[data-swatch='blue'] {
+  background: #1f6feb;
+}
+
+/* ---- mascot ---------------------------------------------------------------- */
+
+.cat-iron {
+  fill: var(--iron);
+}
+
+.cat-bar {
+  fill: var(--iron-bar);
+}
+
+.inline-icon {
+  width: 1.25em;
+  height: 1.25em;
+  margin-right: 6px;
+  vertical-align: -0.3em;
+  color: var(--accent);
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0 0;
+}
+
+.hero-cat {
+  width: 150px;
+  height: 150px;
+  /* a soft floor shadow under the cat */
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--text) 10%, transparent), transparent) no-repeat
+    center 96% / 70% 14%;
+}
+
+.hero-line {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
 }

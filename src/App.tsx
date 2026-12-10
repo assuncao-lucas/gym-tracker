@@ -8,13 +8,14 @@ import { ExercisesScreen } from './screens/ExercisesScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
+import { TabIcon } from './ui/icons'
 
 const TABS = [
-  { id: 'workout', label: 'tab.workout', icon: '🏋️', Screen: WorkoutScreen },
-  { id: 'history', label: 'tab.history', icon: '📅', Screen: HistoryScreen },
-  { id: 'exercises', label: 'tab.exercises', icon: '📋', Screen: ExercisesScreen },
-  { id: 'settings', label: 'tab.settings', icon: '⚙️', Screen: SettingsScreen },
-] as const satisfies readonly { id: TabId; label: MessageKey; icon: string; Screen: () => unknown }[]
+  { id: 'workout', label: 'tab.workout', Screen: WorkoutScreen },
+  { id: 'history', label: 'tab.history', Screen: HistoryScreen },
+  { id: 'exercises', label: 'tab.exercises', Screen: ExercisesScreen },
+  { id: 'settings', label: 'tab.settings', Screen: SettingsScreen },
+] as const satisfies readonly { id: TabId; label: MessageKey; Screen: () => unknown }[]
 
 export default function App() {
   const { t } = usePrefs()
@@ -65,9 +66,7 @@ export default function App() {
                 setExerciseId(null)
               }}
             >
-              <span className="tab-icon" aria-hidden="true">
-                {x.icon}
-              </span>
+              <TabIcon tab={x.id} />
               {t(x.label)}
             </button>
           ))}
