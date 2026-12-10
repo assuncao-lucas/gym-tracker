@@ -102,8 +102,8 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 - RLS on every table: `select`, `insert` and `update` require `user_id = auth.uid()`; `insert` checks it with `with check`. There is no `delete` policy (deletes are soft). Account deletion goes through `auth.users` cascade (see below).
 
 *Auth*
-- **E-mail with a 6-digit code (OTP)**, typed into the app. A magic *link* does not work for an installed PWA on iPhone: tapping it opens Safari, whose storage is separate from the home-screen app, so the session would land in the wrong place. Google/Apple sign-in has the same redirect problem in standalone mode, so it is left for later.
-- Supabase's built-in e-mail sender only allows a few messages per hour and is meant for testing. That is enough for me alone; before other users, configure a custom SMTP sender (e.g. a free transactional-mail tier).
+- **For now (only me): e-mail and password.** It works directly in the installed app and needs no e-mail to be sent. "Confirm email" is turned off in both projects, so an account is active as soon as it is created. A forgotten password is reset from the Supabase dashboard.
+- **Later (other users): e-mail with a 6-digit code (OTP)**, typed into the app. A magic *link* does not work for an installed PWA on iPhone: tapping it opens Safari, whose storage is separate from the home-screen app, so the session would land in the wrong place. Google/Apple sign-in has the same redirect problem in standalone mode. Supabase only lets the e-mail templates be edited (to show the code) once a custom SMTP sender is set up; see the checklist below.
 - The session (refresh token) is stored by `supabase-js` in the app's own storage, so signing in happens once per device.
 
 *Client sync engine* (`src/data/sync.ts`, with the merge decisions as pure functions in `src/domain/` and unit tests)
@@ -144,15 +144,30 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
   - It **encrypts** the dump (e.g. with `age`) before saving it, because artifacts of a public repo are visible to others. It keeps the last few dumps.
   - The restore steps get written down and tested once.
 
-*Before opening it to other people* (not needed while it is only me)
-- Custom SMTP for the sign-in e-mails (see Auth).
-- A privacy page (what is stored, where, and why) and **account deletion** in Settings, for the LGPD. Deletion removes the auth user via a server function with the service key; the cascade removes the data.
-- Watch the free-plan usage (database size, e-mail volume) on the dashboard.
+*Checklist before opening it to other people* (not needed while it is only me)
+- [ ] **E-mail sender.** Create a Gmail account just for the app, not my personal one. Turn on 2-step verification and create an app password. In both projects (Authentication → Emails → SMTP Settings), enable custom SMTP with these values:
+
+  | Field | Value |
+  |---|---|
+  | Host | `smtp.gmail.com` |
+  | Port | 465 |
+  | Username | the new address |
+  | Password | the app password |
+  | Sender name | Pump |
+
+  Limit: about 500 e-mails a day. If it grows, register a domain and use a transactional service (e.g. Resend, free tier 100 a day).
+- [ ] **E-mail templates.** Put the code `{{ .Token }}` in the **Magic Link** and **Confirm signup** templates.
+- [ ] **Site URL.** Set Authentication → URL Configuration → Site URL to `https://assuncao-lucas.github.io/gym-tracker/`.
+- [ ] **Sign-in by e-mail code** in the app (OTP), replacing or alongside the password. Add "forgot password" if passwords stay.
+- [ ] **Turn "Confirm email" back on**, so nobody can create an account with someone else's address.
+- [ ] **Privacy page** (LGPD): what is stored, where (Supabase, São Paulo), why, for how long, and how to delete it.
+- [ ] **"Delete my account"** in Settings: a `security definer` SQL function that deletes `auth.users` where `id = auth.uid()`; the cascade removes the user's rows. No server or service key needed.
+- [ ] **Usage.** Watch the free-plan limits (database size, e-mails, auth rate limits) on the dashboard.
 
 *Steps*
 1. **M6.0 Project** (me): create the Supabase account with my personal e-mail and the `pump` and `pump-dev` projects; pass on the URL and public key.
 2. **M6.1 Schema:** migrations with tables, triggers and RLS. Tests in `pump-dev` check that one user cannot read or write another user's rows, and that an older push does not overwrite a newer row.
-3. **M6.2 Sign-in:** OTP sign-in screen and session handling; sign-out.
+3. **M6.2 Sign-in:** e-mail and password sign-in, account creation, session handling, sign-out (Settings → Account).
 4. **M6.3 Sync engine:** outbox, push, pull and cursors. Unit tests against an in-memory fake server, covering:
    - offline edits;
    - the same record edited on two devices;
@@ -160,7 +175,7 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
    - interrupted pushes.
 5. **M6.4 First sync and migration:** link the existing phone data to the account (built-in id re-mapping). Tested with a copy of my real backup in `pump-dev` before pointing the app at `pump`.
 6. **M6.5 Operations:** the encrypted backup Action, with a restore drill.
-7. **M6.6 Multi-user readiness:** SMTP, privacy page, account deletion. Do this only when someone else is going to use it.
+7. **M6.6 Multi-user readiness:** the checklist above. Do this only when someone else is going to use it.
 
 ## Status
 
