@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Pump: the tabby mascot pressing two dumbbells overhead, straining. Drawn inside the
+  <!-- Pump: the tabby mascot pressing two dumbbells overhead, with its in-app face. Drawn inside the
        central 80% circle so the maskable (Android) crop does not cut it. -->
   <rect width="512" height="512" fill="#e4e4e9"/>
   <g transform="translate(256 266) scale(3.75) translate(-60 -51)">
@@ -16,23 +16,18 @@
     <path d="M45 64 Q31 40 35 12 M75 64 Q89 40 85 12" fill="none" stroke="#e8822e" stroke-width="7" stroke-linecap="round"/>
     <use href="#db" x="35" y="12"/><use href="#db" x="85" y="12"/>
     <circle cx="35" cy="12" r="4.6" fill="#fde6c8"/><circle cx="85" cy="12" r="4.6" fill="#fde6c8"/>
-    <!-- strain lines by the dumbbells -->
-    <path d="M17 7 l-4 -2 M17 17 l-4 2 M103 7 l4 -2 M103 17 l4 2" stroke="#9a9aa5" stroke-width="1.6" stroke-linecap="round"/>
     <!-- head -->
     <path d="M43 36 L44 16 L56 27 Z M77 36 L76 16 L64 27 Z" fill="#f08c3a" stroke="#f08c3a" stroke-width="2" stroke-linejoin="round"/>
     <path d="M46 31 L46.5 21 L53 27 Z M74 31 L73.5 21 L67 27 Z" fill="#f6a5a0"/>
     <ellipse cx="60" cy="42" rx="20" ry="17" fill="#f08c3a"/>
     <path d="M55 27 l1 6 M60 26 l0 7 M65 27 l-1 6" stroke="#b5541b" stroke-width="2.2" stroke-linecap="round"/>
     <path d="M40.5 41 l5 1 M41 46 l5 0 M79.5 41 l-5 1 M79 46 l-5 0" stroke="#b5541b" stroke-width="2" stroke-linecap="round"/>
-    <ellipse cx="49" cy="47" rx="3.2" ry="2" fill="#f27a6e" opacity="0.55"/><ellipse cx="71" cy="47" rx="3.2" ry="2" fill="#f27a6e" opacity="0.55"/>
-    <ellipse cx="60" cy="49.5" rx="8" ry="6.2" fill="#fde6c8"/>
-    <!-- squeezed eyes > < -->
-    <path d="M49 37.5 l4.5 2.5 l-4.5 2.5 M71 37.5 l-4.5 2.5 l4.5 2.5" fill="none" stroke="#2b1d14" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M58 45.5 h4 l-2 2 Z" fill="#e0707a"/>
-    <!-- gritted teeth -->
-    <rect x="55.6" y="49.2" width="8.8" height="4.2" rx="1.6" fill="#fff" stroke="#2b1d14" stroke-width="1"/>
-    <path d="M55.8 51.3 h8.4 M58.5 49.4 v3.8 M61.5 49.4 v3.8" stroke="#2b1d14" stroke-width="0.6"/>
-    <!-- sweat drop -->
-    <path d="M70 28.5 q-2.4 3.6 0 4.8 q2.4 -1.2 0 -4.8 Z" fill="#8fd0f7" stroke="#4a9fd6" stroke-width="0.5"/>
+    <ellipse cx="60" cy="49" rx="8" ry="6" fill="#fde6c8"/>
+    <!-- the face from the app (src/ui/TabbyCat.tsx) -->
+    <circle cx="52" cy="41" r="2.8" fill="#2b1d14"/><circle cx="68" cy="41" r="2.8" fill="#2b1d14"/>
+    <circle cx="53" cy="40" r="0.9" fill="#fff"/><circle cx="69" cy="40" r="0.9" fill="#fff"/>
+    <path d="M58 46 h4 l-2 2.2 Z" fill="#e0707a"/>
+    <path d="M60 48.2 v1.4 M56.8 50.6 q1.6 1.6 3.2 0 q1.6 1.6 3.2 0" fill="none" stroke="#2b1d14" stroke-width="1" stroke-linecap="round"/>
+    <path d="M48 49 l-9 -1 M48 51 l-9 2 M72 49 l9 -1 M72 51 l9 2" stroke="#8a6a55" stroke-width="0.7" stroke-linecap="round"/>
   </g>
 </svg>
