@@ -1,10 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#1f6feb"/>
-  <g fill="#ffffff">
-    <rect x="96" y="176" width="40" height="160" rx="12"/>
-    <rect x="146" y="146" width="44" height="220" rx="14"/>
-    <rect x="322" y="146" width="44" height="220" rx="14"/>
-    <rect x="376" y="176" width="40" height="160" rx="12"/>
-    <rect x="190" y="238" width="132" height="36" rx="8"/>
+  <!-- Pump: the tabby mascot's face over a dumbbell, on charcoal. Keep the drawing inside the
+       central 80% circle so the maskable (Android) crop does not cut it. -->
+  <rect width="512" height="512" fill="#2b2b31"/>
+  <g transform="translate(256 262) scale(0.88) translate(-256 -256)">
+  <!-- dumbbell behind the chin -->
+  <g transform="translate(256 372)">
+    <rect x="-150" y="-11" width="300" height="22" rx="11" fill="#8a8a95"/>
+    <rect x="-168" y="-52" width="40" height="104" rx="13" fill="#e8822e"/>
+    <rect x="128" y="-52" width="40" height="104" rx="13" fill="#e8822e"/>
+    <rect x="-198" y="-34" width="26" height="68" rx="10" fill="#e8822e"/>
+    <rect x="172" y="-34" width="26" height="68" rx="10" fill="#e8822e"/>
+  </g>
+  <g transform="translate(256 226) scale(7.2) translate(-60 -38)">
+    <path d="M43 36 L44 16 L56 27 Z M77 36 L76 16 L64 27 Z" fill="#f08c3a" stroke="#f08c3a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M46 31 L46.5 21 L53 27 Z M74 31 L73.5 21 L67 27 Z" fill="#f6a5a0"/>
+    <ellipse cx="60" cy="42" rx="20" ry="17" fill="#f08c3a"/>
+    <path d="M55 27 l1 6 M60 26 l0 7 M65 27 l-1 6" stroke="#b5541b" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M40.5 41 l5 1 M41 46 l5 0 M79.5 41 l-5 1 M79 46 l-5 0" stroke="#b5541b" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="60" cy="49" rx="8" ry="6" fill="#fde6c8"/>
+    <circle cx="52" cy="41" r="2.8" fill="#2b1d14"/>
+    <circle cx="68" cy="41" r="2.8" fill="#2b1d14"/>
+    <circle cx="53" cy="40" r="0.9" fill="#fff"/>
+    <circle cx="69" cy="40" r="0.9" fill="#fff"/>
+    <path d="M58 46 h4 l-2 2.2 Z" fill="#e0707a"/>
+    <path d="M60 48.2 v1.4 M56.8 50.6 q1.6 1.6 3.2 0 q1.6 1.6 3.2 0" fill="none" stroke="#2b1d14" stroke-width="1" stroke-linecap="round"/>
+  </g>
   </g>
 </svg>

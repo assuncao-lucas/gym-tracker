@@ -21,14 +21,14 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg'],
       manifest: {
-        name: 'Gym Tracker',
-        short_name: 'Gym',
+        name: 'Pump',
+        short_name: 'Pump',
         description: 'Track the weights you lift, set by set.',
         display: 'standalone',
         start_url: '.',
         scope: '.',
         background_color: '#000000',
-        theme_color: '#1f6feb',
+        theme_color: '#2b2b31',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

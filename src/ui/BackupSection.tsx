@@ -83,13 +83,13 @@ export function BackupSection() {
     try {
       if (kind === 'json') {
         const json = JSON.stringify(makeBackup(data, now, __APP_VERSION__))
-        if (await saveFile(`gym-tracker-backup-${fileDate(now)}.json`, 'application/json', json)) {
+        if (await saveFile(`pump-backup-${fileDate(now)}.json`, 'application/json', json)) {
           prefs.markBackedUp(now)
           setMessage({ text: t('backup.saved') })
         }
       } else {
         const csv = toCsv(csvRows(prefs, data), prefs.lang === 'pt-BR' ? ';' : ',')
-        await saveFile(`gym-tracker-${fileDate(now)}.csv`, 'text/csv', csv)
+        await saveFile(`pump-${fileDate(now)}.csv`, 'text/csv', csv)
       }
     } catch (e) {
       setMessage({ text: t('backup.error.save', { message: (e as Error).message }), error: true })

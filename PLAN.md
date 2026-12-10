@@ -1,4 +1,4 @@
-# Gym Tracker — plan
+# Pump (gym tracker) — plan
 
 A personal app for tracking weight × reps per exercise over time, used on an iPhone.
 

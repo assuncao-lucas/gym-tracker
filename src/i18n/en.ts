@@ -126,7 +126,7 @@ export const en = {
   'backup.confirmImport': 'Backup from {date}, with {workouts} workouts. Merge it with the data on this phone?',
   'backup.imported': 'Restored: {added} new workouts, {updated} updated.',
   'backup.nothingNew': 'This backup has nothing that is not already on this phone.',
-  'backup.error.notBackup': 'This file is not a Gym Tracker backup.',
+  'backup.error.notBackup': 'This file is not a Pump backup.',
   'backup.error.newerFormat': 'This backup was made by a newer version of the app. Close and reopen the app to update it, then try again.',
   'backup.error.invalid': 'This backup file is damaged, so nothing was imported.',
   'backup.error.save': 'Something went wrong: {message}',

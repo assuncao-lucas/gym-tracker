@@ -1,4 +1,4 @@
-# Gym Tracker
+# Pump
 
 A small personal app for logging gym workouts — weight × reps, set by set — and seeing how each
 exercise progresses. It is a web app (PWA) meant to be installed on an iPhone home screen, in

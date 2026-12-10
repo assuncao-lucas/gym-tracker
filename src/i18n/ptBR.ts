@@ -126,7 +126,7 @@ export const ptBR: Messages = {
   'backup.confirmImport': 'Backup de {date}, com {workouts} treinos. Juntar com os dados deste celular?',
   'backup.imported': 'Restaurado: {added} treinos novos, {updated} atualizados.',
   'backup.nothingNew': 'Este backup não tem nada que já não esteja neste celular.',
-  'backup.error.notBackup': 'Este arquivo não é um backup do Gym Tracker.',
+  'backup.error.notBackup': 'Este arquivo não é um backup do Pump.',
   'backup.error.newerFormat': 'Este backup foi feito por uma versão mais nova do app. Feche e abra o app para atualizá-lo e tente de novo.',
   'backup.error.invalid': 'Este arquivo de backup está danificado; nada foi importado.',
   'backup.error.save': 'Algo deu errado: {message}',
