@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { estimatedOneRepMax, fromDisplayWeight, parseDecimal, summarizeSets, toDisplayWeight, volumeKg } from './calc'
+import {
+  estimatedOneRepMax,
+  fromDisplayWeight,
+  parseDecimal,
+  roundToStep,
+  summarizeSets,
+  toDisplayWeight,
+  volumeKg,
+  weightForReps,
+} from './calc'
 
 describe('parseDecimal', () => {
   it('accepts a dot or a comma as decimal separator', () => {
@@ -49,5 +58,27 @@ describe('summarizeSets', () => {
   })
   it('returns an empty string for no sets', () => {
     expect(summarizeSets([], kg)).toBe('')
+  })
+})
+
+describe('weightForReps', () => {
+  it('inverts the Epley estimate', () => {
+    expect(weightForReps(100, 1)).toBe(100)
+    expect(weightForReps(120, 6)).toBe(100) // 100 × (1 + 6/30) = 120
+    for (const reps of [2, 5, 8, 12]) {
+      expect(estimatedOneRepMax(weightForReps(140, reps), reps)).toBeCloseTo(140)
+    }
+  })
+  it('is 0 for missing input', () => {
+    expect(weightForReps(0, 5)).toBe(0)
+    expect(weightForReps(100, 0)).toBe(0)
+  })
+})
+
+describe('roundToStep', () => {
+  it('rounds to the nearest plate step', () => {
+    expect(roundToStep(83.3, 2.5)).toBe(82.5)
+    expect(roundToStep(83.8, 2.5)).toBe(85)
+    expect(roundToStep(183, 5)).toBe(185)
   })
 })

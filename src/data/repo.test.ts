@@ -88,3 +88,29 @@ describe('Repo', () => {
     expect(await repo.previousSets(bench)).toEqual([])
   })
 })
+
+describe('Repo.exerciseSessions', () => {
+  it('returns finished workouts with this exercise, oldest first, without the active or deleted ones', async () => {
+    const bench = await exerciseId('benchPress')
+    const log = async (weightKg: number) => {
+      await new Promise((r) => setTimeout(r, 3)) // distinct start times, so the order is defined
+      const w = await repo.startWorkout()
+      const we = await repo.addExerciseToWorkout(w.id, bench)
+      const s = await repo.addSet(we.id)
+      await repo.updateSet(s.id, { weightKg, reps: 5 })
+      return w
+    }
+    const w1 = await log(80)
+    await repo.finishWorkout(w1.id)
+    const w2 = await log(85)
+    await repo.finishWorkout(w2.id)
+    const w3 = await log(90)
+    await repo.finishWorkout(w3.id)
+    await repo.deleteWorkout(w2.id)
+    await log(95) // still in progress
+
+    const sessions = await repo.exerciseSessions(bench)
+    expect(sessions.map((s) => s.workoutId)).toEqual([w1.id, w3.id])
+    expect(sessions.map((s) => s.sets.map((x) => x.weightKg))).toEqual([[80], [90]])
+  })
+})

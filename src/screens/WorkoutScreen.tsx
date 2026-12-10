@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, summarizeSets, toDisplayWeight } from '../domain/calc'
+import { markPersonalRecords, personalRecords, summarizeSessions, type PrKind } from '../domain/progress'
 import type { Exercise, SetEntry, Workout, WorkoutExercise } from '../domain/types'
+import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { NumberField } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
@@ -103,6 +105,13 @@ function ExerciseCard({
     () => repo.previousSets(exercise.id, workoutExercise.workoutId),
     [exercise.id, workoutExercise.workoutId],
   )
+  // Records from finished workouts; the sets of this workout that beat them get a PR badge.
+  const sessions = useLiveQuery(() => repo.exerciseSessions(exercise.id), [exercise.id])
+  const prMarks = useMemo(
+    () => markPersonalRecords(sets, personalRecords(summarizeSessions(sessions ?? []))),
+    [sets, sessions],
+  )
+  const { openExercise } = useNav()
   const name = prefs.exName(exercise)
 
   const remove = async () => {
@@ -114,7 +123,11 @@ function ExerciseCard({
   return (
     <section className="card">
       <div className="card-header">
-        <h2>{name}</h2>
+        <h2>
+          <button className="link-button" onClick={() => openExercise(exercise.id)}>
+            {name}
+          </button>
+        </h2>
         <button className="button small danger-text" onClick={() => void remove()}>
           {t('workout.removeExercise')}
         </button>
@@ -138,7 +151,7 @@ function ExerciseCard({
           </thead>
           <tbody>
             {sets.map((s, i) => (
-              <SetRow key={s.id} set={s} index={i + 1} />
+              <SetRow key={s.id} set={s} index={i + 1} pr={prMarks[i]} />
             ))}
           </tbody>
         </table>
@@ -150,12 +163,19 @@ function ExerciseCard({
   )
 }
 
-function SetRow({ set, index }: { set: SetEntry; index: number }) {
+function SetRow({ set, index, pr }: { set: SetEntry; index: number; pr: PrKind[] }) {
   const prefs = usePrefs()
   const { t, unit } = prefs
   return (
     <tr>
-      <td className="set-index">{index}</td>
+      <td className="set-index">
+        {index}
+        {pr.length > 0 && (
+          <span className="tag pr" title={pr.map((k) => t(k === 'weight' ? 'pr.weight' : 'pr.e1rm')).join(' · ')}>
+            {t('pr.badge')}
+          </span>
+        )}
+      </td>
       <td>
         <NumberField
           ariaLabel={`${t('workout.set')} ${index}: ${unit}`}

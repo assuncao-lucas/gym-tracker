@@ -79,5 +79,6 @@ Derived values (computed, never stored):
 
 ## Status
 
-- **Done (v0.1.0):** M0 setup; M1 exercises (standard list in both languages, create/rename/archive, "add to workout" from the list, and "create and add to workout" from the picker); M2 workout logging; a basic history list (M3 without charts/PRs).
-- **Next:** M3 progress charts and PRs, then M4 backup export/import.
+- **v0.1.0:** M0 setup; M1 exercises (standard list in both languages, create/rename/archive, "add to workout" from the list, and "create and add to workout" from the picker); M2 workout logging; a basic history list.
+- **v0.2.0:** M3. Each exercise has a progress page (tap it in Exercises, in a workout or in History): personal records (heaviest, best estimated 1RM, best volume), a chart of estimated 1RM / top weight / volume over time with 3M/6M/1Y/All, and the list of workouts. PR badges on record sets while logging and in History. **Load estimate**: the weight for 1–15 reps from the latest, best or a typed-in 1RM (inverse Epley, rounded to 2.5 kg / 5 lb).
+- **Next:** M4 backup export/import.

@@ -1,0 +1,66 @@
+import { repo } from '../data/instance'
+import type { Exercise } from '../domain/types'
+import { usePrefs } from '../prefsContext'
+import { Sheet } from './common'
+import { ExerciseForm } from './ExerciseForm'
+
+/** Rename an exercise, change its muscle group, archive or restore it. */
+export function ExerciseEditSheet({
+  exercise,
+  allExercises,
+  onClose,
+}: {
+  exercise: Exercise
+  allExercises: readonly Exercise[]
+  onClose(): void
+}) {
+  const prefs = usePrefs()
+  const { t } = prefs
+  return (
+    <Sheet title={t('exerciseForm.editTitle')} onClose={onClose}>
+      <ExerciseForm
+        initialName={prefs.exName(exercise)}
+        initialMuscleGroup={exercise.muscleGroup}
+        allExercises={allExercises}
+        editingId={exercise.id}
+        actions={[
+          {
+            label: t('common.save'),
+            primary: true,
+            onSubmit: async ({ name, muscleGroup }) => {
+              // Keep a built-in exercise translatable unless it was actually renamed.
+              const renamed = name !== prefs.exName({ builtinKey: exercise.builtinKey })
+              await repo.updateExercise(exercise.id, {
+                name: exercise.builtinKey && !renamed ? undefined : name,
+                muscleGroup,
+              })
+              onClose()
+            },
+          },
+        ]}
+      />
+      <div className="button-column">
+        {exercise.builtinKey && exercise.name && (
+          <button
+            className="button"
+            onClick={async () => {
+              await repo.updateExercise(exercise.id, { name: undefined })
+              onClose()
+            }}
+          >
+            {t('exercises.useStandardName')}
+          </button>
+        )}
+        <button
+          className="button danger-text"
+          onClick={async () => {
+            await repo.updateExercise(exercise.id, { archived: !exercise.archived })
+            onClose()
+          }}
+        >
+          {exercise.archived ? t('exercises.unarchive') : t('exercises.archive')}
+        </button>
+      </div>
+    </Sheet>
+  )
+}

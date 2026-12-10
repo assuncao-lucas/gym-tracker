@@ -1,0 +1,124 @@
+// Per-exercise progress: what one workout achieved for an exercise, and personal records.
+import { estimatedOneRepMax, volumeKg } from './calc'
+import type { SetEntry } from './types'
+
+type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
+
+/** One exercise in one finished workout. */
+export interface Session {
+  workoutId: string
+  date: number // workout start, epoch ms
+  sets: Lift[] // in order, only sets with reps > 0
+}
+
+export interface SessionSummary extends Session {
+  /** Heaviest weight lifted, and the most reps done at that weight. */
+  topWeightKg: number
+  topWeightReps: number
+  /** Best estimated one-rep max over the sets, and the set that gave it. */
+  bestE1rmKg: number
+  bestE1rmSet: Lift
+  volumeKg: number
+}
+
+export const METRICS = ['e1rm', 'topWeight', 'volume'] as const
+export type Metric = (typeof METRICS)[number]
+
+export function metricValue(s: SessionSummary, metric: Metric): number {
+  return metric === 'e1rm' ? s.bestE1rmKg : metric === 'topWeight' ? s.topWeightKg : s.volumeKg
+}
+
+/** Returns undefined for a session with no completed sets. */
+export function summarizeSession(session: Session): SessionSummary | undefined {
+  const sets = session.sets.filter((s) => s.reps > 0)
+  if (sets.length === 0) return undefined
+  let top = sets[0]
+  let best = sets[0]
+  for (const s of sets) {
+    if (s.weightKg > top.weightKg || (s.weightKg === top.weightKg && s.reps > top.reps)) top = s
+    if (estimatedOneRepMax(s.weightKg, s.reps) > estimatedOneRepMax(best.weightKg, best.reps)) best = s
+  }
+  return {
+    ...session,
+    sets,
+    topWeightKg: top.weightKg,
+    topWeightReps: top.reps,
+    bestE1rmKg: estimatedOneRepMax(best.weightKg, best.reps),
+    bestE1rmSet: best,
+    volumeKg: volumeKg(sets),
+  }
+}
+
+/** Summaries in chronological order, skipping sessions with no completed sets. */
+export function summarizeSessions(sessions: readonly Session[]): SessionSummary[] {
+  return sessions
+    .map(summarizeSession)
+    .filter((s): s is SessionSummary => !!s)
+    .sort((a, b) => a.date - b.date)
+}
+
+export interface PersonalRecords {
+  heaviest?: { weightKg: number; reps: number; date: number }
+  bestE1rm?: { valueKg: number; set: Lift; date: number }
+  mostVolume?: { volumeKg: number; date: number }
+}
+
+/** All-time bests over the sessions. Ties keep the earliest, which is when the record was set. */
+export function personalRecords(summaries: readonly SessionSummary[]): PersonalRecords {
+  const records: PersonalRecords = {}
+  for (const s of [...summaries].sort((a, b) => a.date - b.date)) {
+    const h = records.heaviest
+    if (!h || s.topWeightKg > h.weightKg || (s.topWeightKg === h.weightKg && s.topWeightReps > h.reps)) {
+      records.heaviest = { weightKg: s.topWeightKg, reps: s.topWeightReps, date: s.date }
+    }
+    if (!records.bestE1rm || s.bestE1rmKg > records.bestE1rm.valueKg) {
+      records.bestE1rm = { valueKg: s.bestE1rmKg, set: s.bestE1rmSet, date: s.date }
+    }
+    if (!records.mostVolume || s.volumeKg > records.mostVolume.volumeKg) {
+      records.mostVolume = { volumeKg: s.volumeKg, date: s.date }
+    }
+  }
+  return records
+}
+
+export type PrKind = 'weight' | 'e1rm'
+
+/**
+ * Which sets of a workout beat the records so far: the heaviest weight ever, or the best
+ * estimated 1RM ever. Earlier sets of the same workout count, so only the set that actually
+ * raised a record is marked. Nothing is marked without previous history: a first session is
+ * not a record.
+ */
+export function markPersonalRecords(sets: readonly Lift[], before: PersonalRecords): PrKind[][] {
+  if (!before.heaviest || !before.bestE1rm) return sets.map(() => [])
+  let heaviest = before.heaviest.weightKg
+  let bestE1rm = before.bestE1rm.valueKg
+  return sets.map((s) => {
+    const kinds: PrKind[] = []
+    if (s.reps <= 0) return kinds
+    if (s.weightKg > heaviest) {
+      kinds.push('weight')
+      heaviest = s.weightKg
+    }
+    const e1rm = estimatedOneRepMax(s.weightKg, s.reps)
+    // A small tolerance so a float round-off is never shown as a record.
+    if (e1rm > bestE1rm + 1e-9) {
+      kinds.push('e1rm')
+      bestE1rm = e1rm
+    }
+    return kinds
+  })
+}
+
+/** The workouts in which this exercise set a new weight or estimated-1RM record (never the first one). */
+export function recordWorkoutIds(summaries: readonly SessionSummary[]): Set<string> {
+  const ids = new Set<string>()
+  const chronological = [...summaries].sort((a, b) => a.date - b.date)
+  for (let i = 1; i < chronological.length; i++) {
+    const before = personalRecords(chronological.slice(0, i))
+    if (markPersonalRecords(chronological[i].sets, before).some((k) => k.length > 0)) {
+      ids.add(chronological[i].workoutId)
+    }
+  }
+  return ids
+}

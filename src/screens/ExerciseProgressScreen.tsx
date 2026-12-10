@@ -1,0 +1,210 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useMemo, useState } from 'react'
+import { repo } from '../data/instance'
+import { summarizeSets, toDisplayWeight } from '../domain/calc'
+import {
+  METRICS,
+  metricValue,
+  personalRecords,
+  recordWorkoutIds,
+  summarizeSessions,
+  type Metric,
+} from '../domain/progress'
+import { usePrefs } from '../prefsContext'
+import { LineChart } from '../ui/chart/LineChart'
+import { ExerciseEditSheet } from '../ui/ExerciseEditSheet'
+import { LoadEstimate } from '../ui/LoadEstimate'
+import { useExercisesInWorkout } from '../ui/useExercisesInWorkout'
+import { useToast } from '../ui/useToast'
+
+const RANGES = ['3m', '6m', '1y', 'all'] as const
+type Range = (typeof RANGES)[number]
+const RANGE_MONTHS: Record<Range, number | undefined> = { '3m': 3, '6m': 6, '1y': 12, all: undefined }
+
+function rangeStart(range: Range, now = new Date()): number {
+  const months = RANGE_MONTHS[range]
+  if (months === undefined) return -Infinity
+  const d = new Date(now)
+  d.setMonth(d.getMonth() - months)
+  return d.getTime()
+}
+
+/** Progress of one exercise: personal records, a chart over time and the list of workouts. */
+export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: string; onBack(): void }) {
+  const prefs = usePrefs()
+  const { t, unit, lang } = prefs
+  const exercises = useLiveQuery(() => repo.listExercises(), [], [])
+  const sessions = useLiveQuery(() => repo.exerciseSessions(exerciseId), [exerciseId])
+  const inWorkout = useExercisesInWorkout()
+  const [metric, setMetric] = useState<Metric>('e1rm')
+  const [range, setRange] = useState<Range>('all')
+  const [editing, setEditing] = useState(false)
+  const [toast, setToast] = useToast()
+
+  const summaries = useMemo(() => summarizeSessions(sessions ?? []), [sessions])
+  const records = useMemo(() => personalRecords(summaries), [summaries])
+  const recordIds = useMemo(() => recordWorkoutIds(summaries), [summaries])
+
+  const exercise = exercises.find((e) => e.id === exerciseId)
+  if (!exercise) return null
+
+  const name = prefs.exName(exercise)
+  const start = rangeStart(range)
+  const inRange = summaries.filter((s) => s.date >= start)
+  const display = (kg: number) => toDisplayWeight(kg, unit)
+  const decimals = metric === 'volume' ? 0 : 1
+  const compact = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
+  const shortDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' })
+  const monthYear = new Intl.DateTimeFormat(lang, { month: 'short', year: '2-digit' })
+  const fullDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' })
+  const metricName = t(`progress.metric.${metric}`)
+  const helpKey = metric === 'e1rm' ? 'progress.e1rmHelp' : metric === 'topWeight' ? 'progress.topWeightHelp' : 'progress.volumeHelp'
+
+  const addToWorkout = async () => {
+    await repo.addExerciseToActiveWorkout(exercise.id)
+    setToast(t('exercises.addedToWorkout'))
+  }
+
+  return (
+    <>
+      <header className="app-header detail-header">
+        <button className="back-button" onClick={onBack}>
+          ‹ {t('common.back')}
+        </button>
+        <h1>{name}</h1>
+        <p className="muted small">{t(`muscle.${exercise.muscleGroup}`)}</p>
+      </header>
+
+      <main className="app-main progress">
+        <div className="action-row">
+          {exercise.archived ? (
+            <span className="tag">{t('exercises.archived')}</span>
+          ) : inWorkout.has(exercise.id) ? (
+            <span className="tag">{t('picker.inWorkout')}</span>
+          ) : (
+            <button className="button primary" onClick={() => void addToWorkout()}>
+              + {t('exercises.addToWorkout')}
+            </button>
+          )}
+          <button className="button" onClick={() => setEditing(true)}>
+            {t('common.edit')}
+          </button>
+        </div>
+
+        {sessions && summaries.length === 0 && (
+          <>
+            <p className="muted center">{t('progress.empty')}</p>
+            <LoadEstimate />
+          </>
+        )}
+
+        {summaries.length > 0 && (
+          <>
+            <section aria-label={t('progress.records')}>
+              <h3 className="group-title">{t('progress.records')}</h3>
+              <div className="stat-row">
+                {records.heaviest && (
+                  <div className="stat-tile">
+                    <span className="stat-label">{t('progress.pr.heaviest')}</span>
+                    <span className="stat-value">{prefs.weight(records.heaviest.weightKg)}</span>
+                    <span className="stat-sub">
+                      {t('progress.repsShort', { reps: records.heaviest.reps })} · {shortDate.format(records.heaviest.date)}
+                    </span>
+                  </div>
+                )}
+                {records.bestE1rm && (
+                  <div className="stat-tile">
+                    <span className="stat-label">{t('progress.pr.e1rm')}</span>
+                    <span className="stat-value">{prefs.weight(records.bestE1rm.valueKg, 1)}</span>
+                    <span className="stat-sub">
+                      {prefs.weight(records.bestE1rm.set.weightKg)} {t('progress.repsShort', { reps: records.bestE1rm.set.reps })}
+                    </span>
+                  </div>
+                )}
+                {records.mostVolume && (
+                  <div className="stat-tile">
+                    <span className="stat-label">{t('progress.pr.volume')}</span>
+                    <span className="stat-value">{prefs.weight(records.mostVolume.volumeKg, 0)}</span>
+                    <span className="stat-sub">{shortDate.format(records.mostVolume.date)}</span>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <div className="segmented range-filter" role="group" aria-label={t('progress.rangeLabel')}>
+              {RANGES.map((r) => (
+                <button key={r} className={r === range ? 'selected' : undefined} aria-pressed={r === range} onClick={() => setRange(r)}>
+                  {t(`progress.range.${r}`)}
+                </button>
+              ))}
+            </div>
+
+            <section className="card">
+              <h2>{t('progress.chartTitle', { metric: metricName })}</h2>
+              <div className="segmented small" role="group" aria-label={t('progress.metricLabel')}>
+                {METRICS.map((m) => (
+                  <button key={m} className={m === metric ? 'selected' : undefined} aria-pressed={m === metric} onClick={() => setMetric(m)}>
+                    {t(`progress.metric.${m}`)}
+                  </button>
+                ))}
+              </div>
+              {inRange.length === 0 ? (
+                <p className="muted center chart-empty">{t('progress.noneInRange')}</p>
+              ) : (
+                <LineChart
+                  points={inRange.map((s) => ({ x: s.date, y: display(metricValue(s, metric)) }))}
+                  ariaLabel={`${t('progress.chartTitle', { metric: metricName })} (${unit})`}
+                  formatY={(v) => `${prefs.num(v, decimals)} ${unit}`}
+                  formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v, 1))}
+                  formatAxisX={(x, span) => (span > 300 * 86400000 ? monthYear : shortDate).format(x)}
+                  formatDate={(x) => fullDate.format(x)}
+                />
+              )}
+              {summaries.length === 1 && <p className="muted small">{t('progress.onePoint')}</p>}
+              <p className="muted small">{t(helpKey)}</p>
+            </section>
+
+            <LoadEstimate
+              latestKg={summaries[summaries.length - 1].bestE1rmKg}
+              bestKg={records.bestE1rm?.valueKg}
+            />
+
+            {inRange.length > 0 && (
+              <section>
+                <h3 className="group-title">{t('progress.sessions')}</h3>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{t('progress.col.date')}</th>
+                      <th>{t('progress.col.sets')}</th>
+                      <th className="num">{metricName}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...inRange].reverse().map((s) => (
+                      <tr key={s.workoutId}>
+                        <td className="nowrap">
+                          {fullDate.format(s.date)}
+                          {recordIds.has(s.workoutId) && (
+                            <span className="tag pr" title={t('pr.session')}>
+                              {t('pr.badge')}
+                            </span>
+                          )}
+                        </td>
+                        <td>{summarizeSets(s.sets, (kg) => prefs.weight(kg))}</td>
+                        <td className="num nowrap">{prefs.num(display(metricValue(s, metric)), decimals)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+          </>
+        )}
+      </main>
+
+      {editing && <ExerciseEditSheet exercise={exercise} allExercises={exercises} onClose={() => setEditing(false)} />}
+      {toast && <div className="toast">{toast}</div>}
+    </>
+  )
+}

@@ -1,6 +1,7 @@
 // All reads and writes of app data go through here, so the UI never touches Dexie
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
 import type { Exercise, MuscleGroup, SetEntry, Workout, WorkoutExercise } from '../domain/types'
+import type { Session } from '../domain/progress'
 import { newId, type GymDB } from './db'
 
 const alive = <T extends { deletedAt?: number }>(r: T | undefined): r is T => !!r && !r.deletedAt
@@ -148,6 +149,18 @@ export class Repo {
     if (!sets.length) return []
     const latest = sets.reduce((a, b) => (b.createdAt > a.createdAt ? b : a))
     return sets.filter((s) => s.workoutId === latest.workoutId).sort(byOrder)
+  }
+
+  /** Every finished workout that has sets of this exercise, oldest first (for progress and records). */
+  async exerciseSessions(exerciseId: string): Promise<Session[]> {
+    const sets = (await this.db.sets.where({ exerciseId }).toArray()).filter(alive).sort(byOrder)
+    const workoutIds = [...new Set(sets.map((s) => s.workoutId))]
+    const workouts = (await this.db.workouts.bulkGet(workoutIds)).filter(
+      (w): w is Workout => alive(w) && w.finishedAt !== undefined,
+    )
+    return workouts
+      .map((w) => ({ workoutId: w.id, date: w.startedAt, sets: sets.filter((s) => s.workoutId === w.id) }))
+      .sort((a, b) => a.date - b.date)
   }
 
   /** Adds a set, pre-filled from the previous set of this exercise in this workout, or else from last time. */

@@ -49,3 +49,21 @@ export function summarizeSets(
   }
   return groups.map((g) => `${formatWeight(g.weightKg)} × ${g.reps.join(', ')}`).join(' · ')
 }
+
+/**
+ * The weight that should allow `reps` reps to failure for a given one-rep max: the inverse of
+ * the Epley formula used by estimatedOneRepMax, so the two always agree.
+ */
+export function weightForReps(oneRepMaxKg: number, reps: number): number {
+  if (oneRepMaxKg <= 0 || reps <= 0) return 0
+  if (reps === 1) return oneRepMaxKg
+  return oneRepMaxKg / (1 + reps / 30)
+}
+
+/** Rounds to the nearest multiple of `step` (e.g. 2.5 kg, the smallest usual plate pair). */
+export function roundToStep(value: number, step: number): number {
+  return Math.round(value / step) * step
+}
+
+/** Smallest weight jump for the unit: 2.5 kg or 5 lb (a pair of the smallest common plates). */
+export const WEIGHT_STEP = { kg: 2.5, lb: 5 } as const

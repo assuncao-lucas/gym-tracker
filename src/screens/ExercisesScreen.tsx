@@ -1,35 +1,24 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { repo } from '../data/instance'
-import type { Exercise } from '../domain/types'
+import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
-import { groupByMuscle, matchesSearch, nameFromSearch } from '../ui/exerciseList'
 import { Sheet } from '../ui/common'
 import { ExerciseForm } from '../ui/ExerciseForm'
+import { groupByMuscle, matchesSearch, nameFromSearch } from '../ui/exerciseList'
+import { useExercisesInWorkout } from '../ui/useExercisesInWorkout'
+import { useToast } from '../ui/useToast'
 
 export function ExercisesScreen() {
   const prefs = usePrefs()
   const { t } = prefs
+  const { openExercise } = useNav()
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
-  const inWorkout = useLiveQuery(
-    async () => {
-      const w = await repo.activeWorkout()
-      return new Set(w ? (await repo.workoutExercises(w.id)).map((we) => we.exerciseId) : [])
-    },
-    [],
-    new Set<string>(),
-  )
+  const inWorkout = useExercisesInWorkout()
   const [query, setQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
-  const [editing, setEditing] = useState<Exercise | null>(null)
   const [creating, setCreating] = useState(false)
-  const [toast, setToast] = useState<string>()
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(undefined), 2500)
-    return () => clearTimeout(timer)
-  }, [toast])
+  const [toast, setToast] = useToast()
 
   const addToWorkout = async (id: string) => {
     await repo.addExerciseToActiveWorkout(id)
@@ -62,12 +51,21 @@ export function ExercisesScreen() {
           <h3 className="group-title">{t(`muscle.${group}`)}</h3>
           <ul className="list">
             {list.map((e) => (
-              <li key={e.id}>
-                <button className="list-row" onClick={() => setEditing(e)}>
+              <li key={e.id} className="list-item">
+                <button className="list-row" onClick={() => openExercise(e.id)}>
                   <span className={e.archived ? 'muted' : undefined}>{prefs.exName(e)}</span>
                   {e.archived && <span className="tag">{t('exercises.archived')}</span>}
                   {!e.archived && inWorkout.has(e.id) && <span className="tag">{t('picker.inWorkout')}</span>}
                 </button>
+                {!e.archived && !inWorkout.has(e.id) && (
+                  <button
+                    className="icon-button add-button"
+                    aria-label={`${t('exercises.addToWorkout')}: ${prefs.exName(e)}`}
+                    onClick={() => void addToWorkout(e.id)}
+                  >
+                    +
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -98,66 +96,6 @@ export function ExercisesScreen() {
               },
             ]}
           />
-        </Sheet>
-      )}
-
-      {editing && (
-        <Sheet title={t('exerciseForm.editTitle')} onClose={() => setEditing(null)}>
-          <ExerciseForm
-            initialName={prefs.exName(editing)}
-            initialMuscleGroup={editing.muscleGroup}
-            allExercises={exercises}
-            editingId={editing.id}
-            actions={[
-              {
-                label: t('common.save'),
-                primary: true,
-                onSubmit: async ({ name, muscleGroup }) => {
-                  // Keep a built-in exercise translatable unless it was actually renamed.
-                  const renamed = name !== prefs.exName({ builtinKey: editing.builtinKey })
-                  await repo.updateExercise(editing.id, {
-                    name: editing.builtinKey && !renamed ? undefined : name,
-                    muscleGroup,
-                  })
-                  setEditing(null)
-                },
-              },
-            ]}
-          />
-          <div className="button-column">
-            {!editing.archived && (
-              <button
-                className="button"
-                disabled={inWorkout.has(editing.id)}
-                onClick={async () => {
-                  await addToWorkout(editing.id)
-                  setEditing(null)
-                }}
-              >
-                {inWorkout.has(editing.id) ? t('exercises.inWorkout') : t('exercises.addToWorkout')}
-              </button>
-            )}
-            {editing.builtinKey && editing.name && (
-              <button
-                className="button"
-                onClick={async () => {
-                  await repo.updateExercise(editing.id, { name: undefined })
-                  setEditing(null)
-                }}
-              >
-                {t('exercises.useStandardName')}
-              </button>
-            )}
-            <button
-              className="button danger-text"
-              onClick={async () => {
-                await repo.updateExercise(editing.id, { archived: !editing.archived })
-                setEditing(null)
-              }}
-            >
-              {editing.archived ? t('exercises.unarchive') : t('exercises.archive')}
-            </button>
-          </div>
         </Sheet>
       )}
 
