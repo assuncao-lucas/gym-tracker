@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { DUMBBELL } from '../dumbbell'
 import { nearestIndex, niceScale, placeEndLabel, timeTicks } from './scale'
 
 export interface ChartPoint {
@@ -12,7 +13,7 @@ const MARGIN = { top: 56, right: 20, bottom: 28 }
 const MAX_MARKERS = 40
 
 /**
- * A single-series line over time: 2px line, dumbbell markers (15×10px) with a surface ring, hairline grid,
+ * A single-series line over time: 2px line, dumbbell markers (the Workout tab icon, ~16px), hairline grid,
  * the latest value labelled at the line end, and a crosshair + tooltip that follows a finger
  * or the mouse (and the arrow keys when focused). One series, so no legend: the title says
  * what is plotted. Every value is also in the sessions table under the chart.
@@ -146,11 +147,15 @@ export function LineChart({
 
           {points.map((p, i) =>
             showMarkers || i === lastIndex || i === activeIndex ? (
-              // drawn as a small dumbbell centred on the point; bigger when selected
-              <g key={i} className="chart-marker" transform={`translate(${xs[i]} ${sy(p.y)}) scale(${i === activeIndex ? 1.45 : 1})`}>
-                <rect x="-4.5" y="-1.1" width="9" height="2.2" rx="1" />
-                <rect x="-7.5" y="-4.75" width="3.6" height="9.5" rx="1.3" />
-                <rect x="3.9" y="-4.75" width="3.6" height="9.5" rx="1.3" />
+              // the Workout tab's dumbbell, centred on the point; bigger and filled when selected
+              <g
+                key={i}
+                className={i === activeIndex ? 'chart-marker active' : 'chart-marker'}
+                transform={`translate(${xs[i]} ${sy(p.y)}) scale(${i === activeIndex ? 1.05 : 0.85}) translate(-12 -12)`}
+              >
+                {/* a patch of card colour, so the line stops at the dumbbell */}
+                <rect className="chart-marker-bg" x="1" y="4.5" width="22" height="15" rx="4" />
+                {DUMBBELL}
               </g>
             ) : null,
           )}

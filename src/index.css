@@ -731,12 +731,22 @@ legend {
   stroke-linecap: round;
 }
 
-/* dumbbell markers, with a surface ring where they cross the line */
-.chart-marker rect {
+/* dumbbell markers drawn like the tab icon: outlined plates, hollow (surface) inside so the
+   line does not show through */
+.chart-marker {
+  fill: var(--surface);
+  stroke: var(--series-1);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-marker .chart-marker-bg {
+  stroke: none;
+}
+
+.chart-marker.active rect:not(.chart-marker-bg) {
   fill: var(--series-1);
-  stroke: var(--surface);
-  stroke-width: 1.5;
-  paint-order: stroke;
 }
 
 .chart-end-label {
