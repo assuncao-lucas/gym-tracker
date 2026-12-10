@@ -6,6 +6,12 @@ import { PrefsContext, type Prefs } from './prefsContext'
 
 const LANG_KEY = 'gym-tracker.lang'
 const UNIT_KEY = 'gym-tracker.unit'
+const BACKUP_KEY = 'gym-tracker.lastBackupAt'
+
+function loadLastBackup(): number | undefined {
+  const value = Number(localStorage.getItem(BACKUP_KEY))
+  return value > 0 ? value : undefined
+}
 
 function loadLanguage(): Language {
   const saved = localStorage.getItem(LANG_KEY)
@@ -20,6 +26,7 @@ function loadUnit(): WeightUnit {
 export function PrefsProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(loadLanguage)
   const [unit, setUnitState] = useState<WeightUnit>(loadUnit)
+  const [lastBackupAt, setLastBackupAt] = useState<number | undefined>(loadLastBackup)
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -45,6 +52,11 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(UNIT_KEY, u)
         setUnitState(u)
       },
+      lastBackupAt,
+      markBackedUp(at) {
+        localStorage.setItem(BACKUP_KEY, String(at))
+        setLastBackupAt(at)
+      },
       t: (key, params) => translate(lang, key, params),
       exName: (exercise) => exerciseName(lang, exercise),
       num,
@@ -53,7 +65,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       time: (ms) => timeFormat.format(ms),
       date: (ms) => dateFormat.format(ms),
     }
-  }, [lang, unit])
+  }, [lang, unit, lastBackupAt])
 
   return <PrefsContext.Provider value={prefs}>{children}</PrefsContext.Provider>
 }

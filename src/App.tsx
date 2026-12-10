@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { MessageKey } from './i18n/en'
-import { NavContext, type Nav } from './nav'
+import { NavContext, type Nav, type TabId } from './nav'
 import { usePrefs } from './prefsContext'
 import { ExerciseProgressScreen } from './screens/ExerciseProgressScreen'
 import { ExercisesScreen } from './screens/ExercisesScreen'
@@ -13,9 +13,7 @@ const TABS = [
   { id: 'history', label: 'tab.history', icon: '📅', Screen: HistoryScreen },
   { id: 'exercises', label: 'tab.exercises', icon: '📋', Screen: ExercisesScreen },
   { id: 'settings', label: 'tab.settings', icon: '⚙️', Screen: SettingsScreen },
-] as const satisfies readonly { id: string; label: MessageKey; icon: string; Screen: () => unknown }[]
-
-type TabId = (typeof TABS)[number]['id']
+] as const satisfies readonly { id: TabId; label: MessageKey; icon: string; Screen: () => unknown }[]
 
 export default function App() {
   const { t } = usePrefs()
@@ -28,6 +26,11 @@ export default function App() {
     () => ({
       openExercise(id) {
         setExerciseId(id)
+        window.scrollTo(0, 0)
+      },
+      openTab(id) {
+        setTab(id)
+        setExerciseId(null)
         window.scrollTo(0, 0)
       },
     }),

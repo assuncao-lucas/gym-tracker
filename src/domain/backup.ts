@@ -1,0 +1,236 @@
+// Backup file format, validation, and merging a backup into the data already on the device.
+import { MUSCLE_GROUPS, type Exercise, type MuscleGroup, type SetEntry, type Workout, type WorkoutExercise } from './types'
+
+export const BACKUP_FORMAT = 1
+
+/** Every record, soft-deleted ones included (a deletion must survive a restore too). */
+export interface BackupData {
+  exercises: Exercise[]
+  workouts: Workout[]
+  workoutExercises: WorkoutExercise[]
+  sets: SetEntry[]
+}
+
+export interface BackupFile extends BackupData {
+  app: 'gym-tracker'
+  format: number
+  exportedAt: number
+  appVersion: string
+}
+
+export function makeBackup(data: BackupData, exportedAt: number, appVersion: string): BackupFile {
+  return { app: 'gym-tracker', format: BACKUP_FORMAT, exportedAt, appVersion, ...data }
+}
+
+export type BackupErrorCode = 'notJson' | 'notBackup' | 'newerFormat' | 'invalid'
+
+export class BackupError extends Error {
+  readonly code: BackupErrorCode
+  constructor(code: BackupErrorCode, detail?: string) {
+    super(detail ? `${code}: ${detail}` : code)
+    this.code = code
+  }
+}
+
+// ---- validation ------------------------------------------------------------
+
+type Raw = Record<string, unknown>
+
+const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+
+function req<T>(r: Raw, key: string, check: (v: unknown) => v is T, where: string): T {
+  const v = r[key]
+  if (!check(v)) throw new BackupError('invalid', `${where}.${key}`)
+  return v
+}
+
+function opt<T>(r: Raw, key: string, check: (v: unknown) => v is T, where: string): T | undefined {
+  return r[key] === undefined || r[key] === null ? undefined : req(r, key, check, where)
+}
+
+const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 500
+const text = (v: unknown): v is string => typeof v === 'string' && v.length <= 5000
+const bool = (v: unknown): v is boolean => typeof v === 'boolean'
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 100000
+const weight = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 10000
+
+/** Keeps only known fields, so nothing unexpected from a file ends up in the database. */
+function syncFields(r: Raw, where: string) {
+  const deletedAt = opt(r, 'deletedAt', isTime, where)
+  return { id: req(r, 'id', str, where), updatedAt: req(r, 'updatedAt', isTime, where), ...(deletedAt !== undefined && { deletedAt }) }
+}
+
+function parseExercise(r: Raw, where: string): Exercise {
+  const builtinKey = opt(r, 'builtinKey', str, where)
+  const name = opt(r, 'name', str, where)
+  if (!builtinKey && !name) throw new BackupError('invalid', `${where}: no name`)
+  const group = r.muscleGroup
+  const archived = opt(r, 'archived', bool, where)
+  return {
+    ...syncFields(r, where),
+    ...(builtinKey && { builtinKey }),
+    ...(name && { name }),
+    muscleGroup: (MUSCLE_GROUPS as readonly unknown[]).includes(group) ? (group as MuscleGroup) : 'other',
+    ...(archived && { archived }),
+    createdAt: req(r, 'createdAt', isTime, where),
+  }
+}
+
+function parseWorkout(r: Raw, where: string): Workout {
+  const finishedAt = opt(r, 'finishedAt', isTime, where)
+  const notes = opt(r, 'notes', text, where)
+  return {
+    ...syncFields(r, where),
+    startedAt: req(r, 'startedAt', isTime, where),
+    ...(finishedAt !== undefined && { finishedAt }),
+    ...(notes && { notes }),
+  }
+}
+
+function parseWorkoutExercise(r: Raw, where: string): WorkoutExercise {
+  return {
+    ...syncFields(r, where),
+    workoutId: req(r, 'workoutId', str, where),
+    exerciseId: req(r, 'exerciseId', str, where),
+    order: req(r, 'order', count, where),
+  }
+}
+
+function parseSet(r: Raw, where: string): SetEntry {
+  return {
+    ...syncFields(r, where),
+    workoutId: req(r, 'workoutId', str, where),
+    workoutExerciseId: req(r, 'workoutExerciseId', str, where),
+    exerciseId: req(r, 'exerciseId', str, where),
+    order: req(r, 'order', count, where),
+    weightKg: req(r, 'weightKg', weight, where),
+    reps: req(r, 'reps', count, where),
+    createdAt: req(r, 'createdAt', isTime, where),
+  }
+}
+
+function parseList<T>(file: Raw, key: keyof BackupData, parse: (r: Raw, where: string) => T): T[] {
+  const list = file[key]
+  if (!Array.isArray(list)) throw new BackupError('notBackup', key)
+  return list.map((r, i) => {
+    if (!isObject(r)) throw new BackupError('invalid', `${key}[${i}]`)
+    return parse(r, `${key}[${i}]`)
+  })
+}
+
+/** Reads a backup file's text. Throws a BackupError saying what is wrong with it. */
+export function parseBackup(fileText: string): BackupFile {
+  let raw: unknown
+  try {
+    raw = JSON.parse(fileText)
+  } catch {
+    throw new BackupError('notJson')
+  }
+  if (!isObject(raw) || raw.app !== 'gym-tracker') throw new BackupError('notBackup')
+  if (typeof raw.format !== 'number') throw new BackupError('notBackup', 'format')
+  if (raw.format > BACKUP_FORMAT) throw new BackupError('newerFormat')
+  return {
+    app: 'gym-tracker',
+    format: raw.format,
+    exportedAt: isTime(raw.exportedAt) ? raw.exportedAt : 0,
+    appVersion: typeof raw.appVersion === 'string' ? raw.appVersion : '?',
+    exercises: parseList(raw, 'exercises', parseExercise),
+    workouts: parseList(raw, 'workouts', parseWorkout),
+    workoutExercises: parseList(raw, 'workoutExercises', parseWorkoutExercise),
+    sets: parseList(raw, 'sets', parseSet),
+  }
+}
+
+// ---- merging ---------------------------------------------------------------
+
+export interface MergeCounts {
+  added: number
+  updated: number
+}
+
+export interface MergePlan {
+  /** Records to write (new ones, and ones the backup has a newer version of). */
+  writes: BackupData
+  counts: Record<keyof BackupData, MergeCounts>
+}
+
+/**
+ * Merges a backup into the local data. Nothing is deleted: a record only in the backup is
+ * added, a record in both keeps whichever was changed last (`updatedAt`), and a deletion
+ * travels as a newer record with `deletedAt` set.
+ *
+ * Built-in exercises get a fresh id on every device, so a backup's built-in exercise is matched
+ * to the local one with the same `builtinKey`, and the backup's workouts are pointed at it.
+ */
+export function planMerge(local: BackupData, incoming: BackupData): MergePlan {
+  const localBuiltin = new Map(local.exercises.filter((e) => e.builtinKey).map((e) => [e.builtinKey!, e.id]))
+  const exerciseId = new Map<string, string>()
+  for (const e of incoming.exercises) {
+    const localId = e.builtinKey ? localBuiltin.get(e.builtinKey) : undefined
+    if (localId && localId !== e.id) exerciseId.set(e.id, localId)
+  }
+  const remap = (id: string) => exerciseId.get(id) ?? id
+
+  const merge = <T extends { id: string; updatedAt: number }>(mine: readonly T[], theirs: readonly T[]) => {
+    const byId = new Map(mine.map((r) => [r.id, r]))
+    const writes: T[] = []
+    const counts: MergeCounts = { added: 0, updated: 0 }
+    for (const r of theirs) {
+      const existing = byId.get(r.id)
+      if (!existing) counts.added++
+      else if (r.updatedAt > existing.updatedAt) counts.updated++
+      else continue
+      writes.push(r)
+      byId.set(r.id, r) // a record listed twice in a file counts once
+    }
+    return { writes, counts }
+  }
+
+  const exercises = merge(
+    local.exercises,
+    incoming.exercises.map((e) => ({ ...e, id: remap(e.id) })),
+  )
+  const workouts = merge(local.workouts, incoming.workouts)
+  const workoutExercises = merge(
+    local.workoutExercises,
+    incoming.workoutExercises.map((we) => ({ ...we, exerciseId: remap(we.exerciseId) })),
+  )
+  const sets = merge(
+    local.sets,
+    incoming.sets.map((s) => ({ ...s, exerciseId: remap(s.exerciseId) })),
+  )
+  return {
+    writes: {
+      exercises: exercises.writes,
+      workouts: workouts.writes,
+      workoutExercises: workoutExercises.writes,
+      sets: sets.writes,
+    },
+    counts: {
+      exercises: exercises.counts,
+      workouts: workouts.counts,
+      workoutExercises: workoutExercises.counts,
+      sets: sets.counts,
+    },
+  }
+}
+
+// ---- reminder ----------------------------------------------------------------
+
+export const BACKUP_REMINDER_DAYS = 7
+
+/**
+ * How many finished workouts are not in any backup yet, if it is time to remind about it:
+ * there is something new, and no backup was made in the last week. Undefined when no reminder.
+ */
+export function workoutsNeedingBackup(
+  finishedAt: readonly number[],
+  lastBackupAt: number | undefined,
+  now: number,
+): number | undefined {
+  const pending = finishedAt.filter((t) => lastBackupAt === undefined || t > lastBackupAt).length
+  if (pending === 0) return undefined
+  if (lastBackupAt !== undefined && now - lastBackupAt < BACKUP_REMINDER_DAYS * 86400000) return undefined
+  return pending
+}

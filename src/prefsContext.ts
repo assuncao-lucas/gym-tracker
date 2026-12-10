@@ -16,6 +16,9 @@ export interface Prefs {
   weight(kg: number, maxDecimals?: number): string
   /** A weight stored in kg as a bare number in the display unit, e.g. "82,5". */
   weightValue(kg: number): string
+  /** When the last backup file was saved (this device), if ever. */
+  lastBackupAt: number | undefined
+  markBackedUp(at: number): void
   time(epochMs: number): string
   date(epochMs: number): string
 }

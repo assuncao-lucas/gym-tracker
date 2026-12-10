@@ -1,6 +1,7 @@
 // All reads and writes of app data go through here, so the UI never touches Dexie
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
 import type { Exercise, MuscleGroup, SetEntry, Workout, WorkoutExercise } from '../domain/types'
+import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import type { Session } from '../domain/progress'
 import { newId, type GymDB } from './db'
 
@@ -198,5 +199,30 @@ export class Repo {
   async deleteSet(id: string) {
     const now = Date.now()
     await this.db.sets.update(id, { deletedAt: now, updatedAt: now })
+  }
+
+  // ---- backup -------------------------------------------------------------
+
+  /** Every record, deleted ones included, for a backup file. */
+  async exportData(): Promise<BackupData> {
+    return this.db.transaction('r', [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets], async () => ({
+      exercises: await this.db.exercises.toArray(),
+      workouts: await this.db.workouts.toArray(),
+      workoutExercises: await this.db.workoutExercises.toArray(),
+      sets: await this.db.sets.toArray(),
+    }))
+  }
+
+  /** Merges a backup into the database in one transaction (see planMerge); returns what changed. */
+  async importData(incoming: BackupData): Promise<MergePlan['counts']> {
+    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets]
+    return this.db.transaction('rw', tables, async () => {
+      const plan = planMerge(await this.exportData(), incoming)
+      await this.db.exercises.bulkPut(plan.writes.exercises)
+      await this.db.workouts.bulkPut(plan.writes.workouts)
+      await this.db.workoutExercises.bulkPut(plan.writes.workoutExercises)
+      await this.db.sets.bulkPut(plan.writes.sets)
+      return plan.counts
+    })
   }
 }

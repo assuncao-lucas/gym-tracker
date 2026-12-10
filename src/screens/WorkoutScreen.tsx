@@ -5,6 +5,7 @@ import { fromDisplayWeight, summarizeSets, toDisplayWeight } from '../domain/cal
 import { markPersonalRecords, personalRecords, summarizeSessions, type PrKind } from '../domain/progress'
 import type { Exercise, SetEntry, Workout, WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
+import { workoutsNeedingBackup } from '../domain/backup'
 import { usePrefs } from '../prefsContext'
 import { NumberField } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
@@ -18,6 +19,7 @@ export function WorkoutScreen() {
   if (workout === null) {
     return (
       <div className="empty-state">
+        <BackupReminder />
         <p className="muted">{t('workout.noActive')}</p>
         <button className="button primary large" onClick={() => void repo.startWorkout()}>
           {t('workout.start')}
@@ -26,6 +28,25 @@ export function WorkoutScreen() {
     )
   }
   return <ActiveWorkout workout={workout} />
+}
+
+/** A nudge to save a backup when finished workouts exist only on this phone. */
+function BackupReminder() {
+  const { t, lastBackupAt } = usePrefs()
+  const { openTab } = useNav()
+  const count = useLiveQuery(async () => {
+    const finished = (await repo.finishedWorkouts()).map((w) => w.finishedAt!)
+    return workoutsNeedingBackup(finished, lastBackupAt, Date.now())
+  }, [lastBackupAt])
+  if (!count) return null
+  return (
+    <div className="notice" role="status">
+      <p>{t('backup.reminder', { count })}</p>
+      <button className="button small" onClick={() => openTab('settings')}>
+        {t('backup.reminderAction')}
+      </button>
+    </div>
+  )
 }
 
 function ActiveWorkout({ workout }: { workout: Workout }) {

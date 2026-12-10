@@ -11,6 +11,10 @@ English or Portuguese (Brazil). All data stays on the phone; there is no server.
 Open the link above in **Safari**, tap **Share**, then **Add to Home Screen**. Once installed it
 opens full-screen, works offline, and the browser will not clear its data.
 
+**Back up regularly** (Settings → Backup → Save backup, then save the file in Files or iCloud
+Drive): the phone holds the only copy of the data. Restoring a backup merges it with what is on
+the phone and never deletes anything.
+
 ## Develop
 
 Requires Node.js (LTS).

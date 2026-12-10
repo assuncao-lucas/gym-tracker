@@ -114,3 +114,35 @@ describe('Repo.exerciseSessions', () => {
     expect(sessions.map((s) => s.sets.map((x) => x.weightKg))).toEqual([[80], [90]])
   })
 })
+
+describe('Repo backup', () => {
+  it('restores a backup into another device without duplicating built-in exercises', async () => {
+    const bench = await exerciseId('benchPress')
+    const custom = await repo.createExercise({ name: 'Smith Squat', muscleGroup: 'legs' })
+    const w = await repo.startWorkout()
+    for (const id of [bench, custom.id]) {
+      const we = await repo.addExerciseToWorkout(w.id, id)
+      const s = await repo.addSet(we.id)
+      await repo.updateSet(s.id, { weightKg: 100, reps: 5 })
+    }
+    await repo.finishWorkout(w.id)
+    const backup = JSON.parse(JSON.stringify(await repo.exportData())) // as if through a file
+
+    // A second device: its own database, its own ids for the built-in exercises.
+    const other = new Repo(openDatabase(`test-${newId()}`))
+    await other.db.open()
+    const otherBench = (await other.listExercises()).find((e) => e.builtinKey === 'benchPress')!.id
+    expect(otherBench).not.toBe(bench)
+
+    const counts = await other.importData(backup)
+    expect(counts.workouts).toEqual({ added: 1, updated: 0 })
+    expect(counts.exercises).toEqual({ added: 1, updated: 0 }) // only the custom one
+    expect(await other.listExercises()).toHaveLength(BUILTIN_EXERCISES.length + 1)
+    expect((await other.exerciseSessions(otherBench)).map((s) => s.sets.map((x) => x.weightKg))).toEqual([[100]])
+    expect(await other.finishedWorkouts()).toHaveLength(1)
+
+    // Importing it again changes nothing.
+    const again = await other.importData(backup)
+    expect(Object.values(again).every((c) => c.added === 0 && c.updated === 0)).toBe(true)
+  })
+})

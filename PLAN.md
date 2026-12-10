@@ -81,4 +81,5 @@ Derived values (computed, never stored):
 
 - **v0.1.0:** M0 setup; M1 exercises (standard list in both languages, create/rename/archive, "add to workout" from the list, and "create and add to workout" from the picker); M2 workout logging; a basic history list.
 - **v0.2.0:** M3. Each exercise has a progress page (tap it in Exercises, in a workout or in History): personal records (heaviest, best estimated 1RM, best volume), a chart of estimated 1RM / top weight / volume over time with 3M/6M/1Y/All, and the list of workouts. PR badges on record sets while logging and in History. **Load estimate**: the weight for 1–15 reps from the latest, best or a typed-in 1RM (inverse Epley, rounded to 2.5 kg / 5 lb).
-- **Next:** M4 backup export/import.
+- **v0.3.0:** M4. Settings → Backup: save a JSON backup (share sheet on the phone: Files, iCloud Drive, mail), restore one (merged into the phone's data, newest version of each record wins, nothing deleted; built-in exercises matched by key so nothing is duplicated), and export a CSV with one row per set (`;` and decimal comma in Portuguese). The Workout screen reminds to back up when finished workouts are in no backup and the last one is over a week old.
+- **Next (M5 ideas):** rest timer, workout templates/routines, progression hints.

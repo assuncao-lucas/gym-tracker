@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGE_LABELS, LANGUAGES, type Language } from '../i18n/translate'
 import { usePrefs } from '../prefsContext'
+import { BackupSection } from '../ui/BackupSection'
 
 function isInstalled(): boolean {
   return (
@@ -40,6 +41,8 @@ export function SettingsScreen() {
           ))}
         </div>
       </fieldset>
+
+      <BackupSection />
 
       <section>
         <h3>{t('settings.storage')}</h3>

@@ -786,3 +786,39 @@ legend {
 .strong {
   font-weight: 600;
 }
+
+/* ---- backup ------------------------------------------------------------- */
+
+.backup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings .backup p {
+  margin: 0;
+}
+
+.success {
+  color: var(--text);
+  margin: 0;
+  font-weight: 500;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.notice p {
+  margin: 0;
+  flex: 1;
+  font-size: 15px;
+}
