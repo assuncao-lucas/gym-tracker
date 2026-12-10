@@ -1,6 +1,6 @@
 // All reads and writes of app data go through here, so the UI never touches Dexie
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
-import type { Exercise, MuscleGroup, SetEntry, Workout, WorkoutExercise } from '../domain/types'
+import { isDone, type Exercise, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import type { Session } from '../domain/progress'
 import { newId, type GymDB } from './db'
@@ -61,12 +61,15 @@ export class Repo {
     })
   }
 
-  /** Finishes a workout. Sets left at 0 reps are dropped; a workout with no sets is discarded. */
+  /**
+   * Finishes a workout. Sets not ticked off as done (or left at 0 reps) are dropped; a workout
+   * with no done sets is discarded.
+   */
   async finishWorkout(workoutId: string): Promise<'finished' | 'discarded'> {
     return this.db.transaction('rw', [this.db.workouts, this.db.workoutExercises, this.db.sets], async () => {
       const now = Date.now()
       const sets = (await this.db.sets.where({ workoutId }).toArray()).filter(alive)
-      const empty = sets.filter((s) => s.reps <= 0)
+      const empty = sets.filter((s) => !isDone(s))
       await Promise.all(empty.map((s) => this.db.sets.update(s.id, { deletedAt: now, updatedAt: now })))
       if (sets.length === empty.length) {
         await this.deleteWorkout(workoutId)
@@ -145,7 +148,7 @@ export class Repo {
    */
   async previousSets(exerciseId: string, excludeWorkoutId?: string): Promise<SetEntry[]> {
     const sets = (await this.db.sets.where({ exerciseId }).toArray()).filter(
-      (s) => alive(s) && s.workoutId !== excludeWorkoutId && s.reps > 0,
+      (s) => alive(s) && s.workoutId !== excludeWorkoutId && isDone(s),
     )
     if (!sets.length) return []
     const latest = sets.reduce((a, b) => (b.createdAt > a.createdAt ? b : a))
@@ -154,7 +157,7 @@ export class Repo {
 
   /** Every finished workout that has sets of this exercise, oldest first (for progress and records). */
   async exerciseSessions(exerciseId: string): Promise<Session[]> {
-    const sets = (await this.db.sets.where({ exerciseId }).toArray()).filter(alive).sort(byOrder)
+    const sets = (await this.db.sets.where({ exerciseId }).toArray()).filter((s) => alive(s) && isDone(s)).sort(byOrder)
     const workoutIds = [...new Set(sets.map((s) => s.workoutId))]
     const workouts = (await this.db.workouts.bulkGet(workoutIds)).filter(
       (w): w is Workout => alive(w) && w.finishedAt !== undefined,
@@ -164,17 +167,17 @@ export class Repo {
       .sort((a, b) => a.date - b.date)
   }
 
-  /** Adds a set, pre-filled from the previous set of this exercise in this workout, or else from last time. */
+  /**
+   * Adds a planned set, pre-filled from the previous set of this exercise in this workout, or
+   * else from the same set last time. It counts once ticked off (setDone).
+   */
   async addSet(workoutExerciseId: string): Promise<SetEntry> {
     return this.db.transaction('rw', [this.db.workoutExercises, this.db.sets], async () => {
       const we = await this.db.workoutExercises.get(workoutExerciseId)
       if (!alive(we)) throw new Error('Exercise is no longer in the workout')
       const mine = (await this.db.sets.where({ workoutExerciseId }).toArray()).filter(alive).sort(byOrder)
       let template: Pick<SetEntry, 'weightKg' | 'reps'> | undefined = mine[mine.length - 1]
-      if (!template) {
-        const previous = await this.previousSets(we.exerciseId, we.workoutId)
-        template = previous[0]
-      }
+      if (!template) template = (await this.previousSets(we.exerciseId, we.workoutId))[0]
       const now = Date.now()
       const set: SetEntry = {
         id: newId(),
@@ -184,6 +187,7 @@ export class Repo {
         order: mine.length ? mine[mine.length - 1].order + 1 : 0,
         weightKg: template?.weightKg ?? 0,
         reps: template?.reps ?? 0,
+        pending: true,
         createdAt: now,
         updatedAt: now,
       }
@@ -196,32 +200,104 @@ export class Repo {
     await this.db.sets.update(id, { ...patch, updatedAt: Date.now() })
   }
 
+  /** Ticks a set off as done (or back to planned). */
+  async setDone(id: string, done: boolean) {
+    await this.db.sets.update(id, { pending: done ? undefined : true, updatedAt: Date.now() })
+  }
+
   async deleteSet(id: string) {
     const now = Date.now()
     await this.db.sets.update(id, { deletedAt: now, updatedAt: now })
+  }
+
+  // ---- routines -----------------------------------------------------------
+
+  async listRoutines(): Promise<Routine[]> {
+    const all = (await this.db.routines.toArray()).filter(alive)
+    return all.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+  }
+
+  /** Creates a routine, or updates it when `id` is given. */
+  async saveRoutine(input: { id?: string; name: string; exerciseIds: string[] }): Promise<Routine> {
+    const now = Date.now()
+    const existing = input.id ? await this.db.routines.get(input.id) : undefined
+    const routine: Routine = {
+      id: existing?.id ?? newId(),
+      name: input.name.trim(),
+      exerciseIds: [...new Set(input.exerciseIds)],
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    }
+    await this.db.routines.put(routine)
+    return routine
+  }
+
+  async deleteRoutine(id: string) {
+    const now = Date.now()
+    await this.db.routines.update(id, { deletedAt: now, updatedAt: now })
+  }
+
+  /**
+   * Starts a workout with the routine's exercises, each with as many planned sets as last time,
+   * pre-filled with last time's weight and reps (one empty set for an exercise never done).
+   */
+  async startRoutine(routineId: string): Promise<Workout> {
+    const tables = [this.db.routines, this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets]
+    return this.db.transaction('rw', tables, async () => {
+      const routine = await this.db.routines.get(routineId)
+      if (!alive(routine)) throw new Error('Routine not found')
+      const exercises = new Map((await this.listExercises()).map((e) => [e.id, e]))
+      const workout = await this.startWorkout()
+      for (const exerciseId of routine.exerciseIds) {
+        if (!exercises.has(exerciseId)) continue // deleted since the routine was saved
+        const we = await this.addExerciseToWorkout(workout.id, exerciseId)
+        if ((await this.db.sets.where({ workoutExerciseId: we.id }).filter(alive).count()) > 0) continue
+        const previous = await this.previousSets(exerciseId, workout.id)
+        const now = Date.now()
+        const plan = previous.length ? previous : [{ weightKg: 0, reps: 0 }]
+        await this.db.sets.bulkAdd(
+          plan.map((p, i) => ({
+            id: newId(),
+            workoutId: workout.id,
+            workoutExerciseId: we.id,
+            exerciseId,
+            order: i,
+            weightKg: p.weightKg,
+            reps: p.reps,
+            pending: true,
+            createdAt: now + i,
+            updatedAt: now,
+          })),
+        )
+      }
+      return workout
+    })
   }
 
   // ---- backup -------------------------------------------------------------
 
   /** Every record, deleted ones included, for a backup file. */
   async exportData(): Promise<BackupData> {
-    return this.db.transaction('r', [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets], async () => ({
+    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines]
+    return this.db.transaction('r', tables, async () => ({
       exercises: await this.db.exercises.toArray(),
       workouts: await this.db.workouts.toArray(),
       workoutExercises: await this.db.workoutExercises.toArray(),
       sets: await this.db.sets.toArray(),
+      routines: await this.db.routines.toArray(),
     }))
   }
 
   /** Merges a backup into the database in one transaction (see planMerge); returns what changed. */
   async importData(incoming: BackupData): Promise<MergePlan['counts']> {
-    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets]
+    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines]
     return this.db.transaction('rw', tables, async () => {
       const plan = planMerge(await this.exportData(), incoming)
       await this.db.exercises.bulkPut(plan.writes.exercises)
       await this.db.workouts.bulkPut(plan.writes.workouts)
       await this.db.workoutExercises.bulkPut(plan.writes.workoutExercises)
       await this.db.sets.bulkPut(plan.writes.sets)
+      await this.db.routines.bulkPut(plan.writes.routines)
       return plan.counts
     })
   }

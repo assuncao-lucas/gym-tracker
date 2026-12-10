@@ -1,5 +1,5 @@
 // Backup file format, validation, and merging a backup into the data already on the device.
-import { MUSCLE_GROUPS, type Exercise, type MuscleGroup, type SetEntry, type Workout, type WorkoutExercise } from './types'
+import { MUSCLE_GROUPS, type Exercise, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from './types'
 
 export const BACKUP_FORMAT = 1
 
@@ -9,6 +9,7 @@ export interface BackupData {
   workouts: Workout[]
   workoutExercises: WorkoutExercise[]
   sets: SetEntry[]
+  routines: Routine[]
 }
 
 export interface BackupFile extends BackupData {
@@ -98,7 +99,9 @@ function parseWorkoutExercise(r: Raw, where: string): WorkoutExercise {
 }
 
 function parseSet(r: Raw, where: string): SetEntry {
+  const pending = opt(r, 'pending', bool, where)
   return {
+    ...(pending && { pending }),
     ...syncFields(r, where),
     workoutId: req(r, 'workoutId', str, where),
     workoutExerciseId: req(r, 'workoutExerciseId', str, where),
@@ -106,6 +109,17 @@ function parseSet(r: Raw, where: string): SetEntry {
     order: req(r, 'order', count, where),
     weightKg: req(r, 'weightKg', weight, where),
     reps: req(r, 'reps', count, where),
+    createdAt: req(r, 'createdAt', isTime, where),
+  }
+}
+
+function parseRoutine(r: Raw, where: string): Routine {
+  const ids = r.exerciseIds
+  if (!Array.isArray(ids) || !ids.every(str) || ids.length > 200) throw new BackupError('invalid', `${where}.exerciseIds`)
+  return {
+    ...syncFields(r, where),
+    name: req(r, 'name', str, where),
+    exerciseIds: [...ids],
     createdAt: req(r, 'createdAt', isTime, where),
   }
 }
@@ -139,6 +153,8 @@ export function parseBackup(fileText: string): BackupFile {
     workouts: parseList(raw, 'workouts', parseWorkout),
     workoutExercises: parseList(raw, 'workoutExercises', parseWorkoutExercise),
     sets: parseList(raw, 'sets', parseSet),
+    // Routines arrived in v0.4.0; older backups have none.
+    routines: raw.routines === undefined ? [] : parseList(raw, 'routines', parseRoutine),
   }
 }
 
@@ -200,18 +216,24 @@ export function planMerge(local: BackupData, incoming: BackupData): MergePlan {
     local.sets,
     incoming.sets.map((s) => ({ ...s, exerciseId: remap(s.exerciseId) })),
   )
+  const routines = merge(
+    local.routines,
+    incoming.routines.map((r) => ({ ...r, exerciseIds: r.exerciseIds.map(remap) })),
+  )
   return {
     writes: {
       exercises: exercises.writes,
       workouts: workouts.writes,
       workoutExercises: workoutExercises.writes,
       sets: sets.writes,
+      routines: routines.writes,
     },
     counts: {
       exercises: exercises.counts,
       workouts: workouts.counts,
       workoutExercises: workoutExercises.counts,
       sets: sets.counts,
+      routines: routines.counts,
     },
   }
 }

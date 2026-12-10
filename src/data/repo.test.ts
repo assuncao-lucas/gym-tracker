@@ -42,9 +42,11 @@ describe('Repo', () => {
     const first = await repo.addSet(we1.id)
     expect(first).toMatchObject({ weightKg: 0, reps: 0 })
     await repo.updateSet(first.id, { weightKg: 80, reps: 8 })
+    await repo.setDone(first.id, true)
     const second = await repo.addSet(we1.id)
     expect(second).toMatchObject({ weightKg: 80, reps: 8, order: 1 })
     await repo.updateSet(second.id, { reps: 6 })
+    await repo.setDone(second.id, true)
     expect(await repo.finishWorkout(w1.id)).toBe('finished')
 
     const w2 = await repo.startWorkout()
@@ -83,6 +85,7 @@ describe('Repo', () => {
     const we = await repo.addExerciseToWorkout(w.id, bench)
     const s = await repo.addSet(we.id)
     await repo.updateSet(s.id, { weightKg: 60, reps: 10 })
+    await repo.setDone(s.id, true)
     await repo.finishWorkout(w.id)
     await repo.deleteWorkout(w.id)
     expect(await repo.previousSets(bench)).toEqual([])
@@ -98,6 +101,7 @@ describe('Repo.exerciseSessions', () => {
       const we = await repo.addExerciseToWorkout(w.id, bench)
       const s = await repo.addSet(we.id)
       await repo.updateSet(s.id, { weightKg, reps: 5 })
+      await repo.setDone(s.id, true)
       return w
     }
     const w1 = await log(80)
@@ -124,6 +128,7 @@ describe('Repo backup', () => {
       const we = await repo.addExerciseToWorkout(w.id, id)
       const s = await repo.addSet(we.id)
       await repo.updateSet(s.id, { weightKg: 100, reps: 5 })
+      await repo.setDone(s.id, true)
     }
     await repo.finishWorkout(w.id)
     const backup = JSON.parse(JSON.stringify(await repo.exportData())) // as if through a file
@@ -144,5 +149,51 @@ describe('Repo backup', () => {
     // Importing it again changes nothing.
     const again = await other.importData(backup)
     expect(Object.values(again).every((c) => c.added === 0 && c.updated === 0)).toBe(true)
+  })
+})
+
+describe('Repo planned sets and routines', () => {
+  it('only ticked-off sets count: finishing drops the planned ones', async () => {
+    const bench = await exerciseId('benchPress')
+    const w = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(w.id, bench)
+    const done = await repo.addSet(we.id)
+    expect(done.pending).toBe(true)
+    await repo.updateSet(done.id, { weightKg: 60, reps: 10 })
+    await repo.setDone(done.id, true)
+    await repo.addSet(we.id) // planned 60 × 10, never done
+    expect(await repo.finishWorkout(w.id)).toBe('finished')
+    expect((await repo.exerciseSessions(bench))[0].sets).toHaveLength(1)
+  })
+
+  it('starts a workout from a routine with last time\'s sets planned', async () => {
+    const bench = await exerciseId('benchPress')
+    const squat = await exerciseId('squat')
+    const w1 = await repo.startWorkout()
+    const we1 = await repo.addExerciseToWorkout(w1.id, bench)
+    for (const [weightKg, reps] of [[80, 8], [80, 6]]) {
+      const s = await repo.addSet(we1.id)
+      await repo.updateSet(s.id, { weightKg, reps })
+      await repo.setDone(s.id, true)
+    }
+    await repo.finishWorkout(w1.id)
+
+    const routine = await repo.saveRoutine({ name: ' Treino A ', exerciseIds: [bench, squat, bench] })
+    expect(routine).toMatchObject({ name: 'Treino A', exerciseIds: [bench, squat] })
+    expect((await repo.listRoutines()).map((r) => r.name)).toEqual(['Treino A'])
+
+    const w2 = await repo.startRoutine(routine.id)
+    const wes = await repo.workoutExercises(w2.id)
+    expect(wes.map((we) => we.exerciseId)).toEqual([bench, squat])
+    const sets = await repo.workoutSets(w2.id)
+    const of = (id: string) => sets.filter((s) => s.workoutExerciseId === id).map((s) => [s.weightKg, s.reps, s.pending])
+    expect(of(wes[0].id)).toEqual([[80, 8, true], [80, 6, true]])
+    expect(of(wes[1].id)).toEqual([[0, 0, true]])
+
+    // Renaming keeps the id; deleting hides it.
+    await repo.saveRoutine({ id: routine.id, name: 'A', exerciseIds: [squat] })
+    expect((await repo.listRoutines()).map((r) => [r.id, r.name])).toEqual([[routine.id, 'A']])
+    await repo.deleteRoutine(routine.id)
+    expect(await repo.listRoutines()).toEqual([])
   })
 })

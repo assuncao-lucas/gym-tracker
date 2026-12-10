@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   markPersonalRecords,
+  recordTargets,
   metricValue,
   personalRecords,
   recordWorkoutIds,
@@ -8,6 +9,7 @@ import {
   summarizeSessions,
   type Session,
 } from './progress'
+import { estimatedOneRepMax } from './calc'
 
 const day = (n: number) => Date.UTC(2026, 0, n)
 const session = (id: string, d: number, sets: [number, number][]): Session => ({
@@ -83,5 +85,23 @@ describe('recordWorkoutIds', () => {
       session('d', 4, [[100, 8]]),
     ])
     expect([...recordWorkoutIds(summaries)].sort()).toEqual(['c', 'd'])
+  })
+})
+
+describe('recordTargets', () => {
+  it('finds the fewest reps that beat the best estimated 1RM', () => {
+    // best 100 × (1 + 5/30) ≈ 116.67
+    const best = 100 * (1 + 5 / 30)
+    expect(recordTargets(best, [100, 102.5])).toEqual([
+      { weightKg: 100, reps: 6 }, // 120 > 116.67 (5 reps only ties)
+      { weightKg: 102.5, reps: 5 }, // 119.6
+    ])
+    for (const t of recordTargets(best, [60, 80, 100, 115, 120])) {
+      expect(estimatedOneRepMax(t.weightKg, t.reps)).toBeGreaterThan(best)
+      if (t.reps > 1) expect(estimatedOneRepMax(t.weightKg, t.reps - 1)).toBeLessThanOrEqual(best + 1e-9)
+    }
+  })
+  it('leaves out weights needing too many reps, and zero', () => {
+    expect(recordTargets(120, [0, 50, 100])).toEqual([{ weightKg: 100, reps: 7 }])
   })
 })

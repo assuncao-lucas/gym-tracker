@@ -2,11 +2,18 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { toDisplayWeight } from './domain/calc'
 import type { WeightUnit } from './domain/types'
 import { detectLanguage, exerciseName, LANGUAGES, translate, type Language } from './i18n/translate'
-import { PrefsContext, type Prefs } from './prefsContext'
+import { PrefsContext, REST_OPTIONS, type Prefs } from './prefsContext'
 
 const LANG_KEY = 'gym-tracker.lang'
 const UNIT_KEY = 'gym-tracker.unit'
 const BACKUP_KEY = 'gym-tracker.lastBackupAt'
+const REST_KEY = 'gym-tracker.restSeconds'
+const REST_AUTO_KEY = 'gym-tracker.restAuto'
+
+function loadRestSeconds(): number {
+  const value = Number(localStorage.getItem(REST_KEY))
+  return (REST_OPTIONS as readonly number[]).includes(value) ? value : 90
+}
 
 function loadLastBackup(): number | undefined {
   const value = Number(localStorage.getItem(BACKUP_KEY))
@@ -27,6 +34,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(loadLanguage)
   const [unit, setUnitState] = useState<WeightUnit>(loadUnit)
   const [lastBackupAt, setLastBackupAt] = useState<number | undefined>(loadLastBackup)
+  const [restSeconds, setRestSecondsState] = useState(loadRestSeconds)
+  const [restAuto, setRestAutoState] = useState(() => localStorage.getItem(REST_AUTO_KEY) !== 'off')
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -52,6 +61,16 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(UNIT_KEY, u)
         setUnitState(u)
       },
+      restSeconds,
+      setRestSeconds(seconds) {
+        localStorage.setItem(REST_KEY, String(seconds))
+        setRestSecondsState(seconds)
+      },
+      restAuto,
+      setRestAuto(on) {
+        localStorage.setItem(REST_AUTO_KEY, on ? 'on' : 'off')
+        setRestAutoState(on)
+      },
       lastBackupAt,
       markBackedUp(at) {
         localStorage.setItem(BACKUP_KEY, String(at))
@@ -65,7 +84,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       time: (ms) => timeFormat.format(ms),
       date: (ms) => dateFormat.format(ms),
     }
-  }, [lang, unit, lastBackupAt])
+  }, [lang, unit, lastBackupAt, restSeconds, restAuto])
 
   return <PrefsContext.Provider value={prefs}>{children}</PrefsContext.Provider>
 }

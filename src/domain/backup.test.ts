@@ -22,10 +22,11 @@ function sample(benchId = 'bench-A'): BackupData {
     sets: [
       { id: 's1', workoutId: 'w1', workoutExerciseId: 'we1', exerciseId: benchId, order: 0, weightKg: 80, reps: 8, createdAt: T, updatedAt: T },
     ],
+    routines: [{ id: 'r1', name: 'Treino A', exerciseIds: [benchId, 'smith'], createdAt: T, updatedAt: T }],
   }
 }
 
-const empty = (): BackupData => ({ exercises: [], workouts: [], workoutExercises: [], sets: [] })
+const empty = (): BackupData => ({ exercises: [], workouts: [], workoutExercises: [], sets: [], routines: [] })
 
 describe('parseBackup', () => {
   it('round-trips a backup', () => {
@@ -53,6 +54,12 @@ describe('parseBackup', () => {
     expect(code(JSON.stringify(noName))).toBe('invalid')
   })
 
+  it('reads a backup from before routines existed', () => {
+    const old = makeBackup(sample(), T, '0.3.0') as unknown as Record<string, unknown>
+    delete old.routines
+    expect(parseBackup(JSON.stringify(old)).routines).toEqual([])
+  })
+
   it('drops unknown fields and maps an unknown muscle group to "other"', () => {
     const file = makeBackup(sample(), T, 'x') as unknown as { exercises: Record<string, unknown>[] }
     file.exercises[1].muscleGroup = 'glutes'
@@ -72,6 +79,7 @@ describe('planMerge', () => {
     expect(plan.writes.exercises.map((e) => e.id)).toEqual(['smith'])
     expect(plan.writes.workoutExercises[0].exerciseId).toBe('bench-B')
     expect(plan.writes.sets[0].exerciseId).toBe('bench-B')
+    expect(plan.writes.routines[0].exerciseIds).toEqual(['bench-B', 'smith'])
     expect(plan.counts.workouts).toEqual({ added: 1, updated: 0 })
     expect(plan.counts.sets).toEqual({ added: 1, updated: 0 })
   })

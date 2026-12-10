@@ -822,3 +822,156 @@ legend {
   flex: 1;
   font-size: 15px;
 }
+
+/* ---- M5: sets done, hints, rest timer, routines ------------------------ */
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.check-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.check-button.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.set-done .number-field {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.small-icon {
+  min-width: 32px;
+  font-size: 15px;
+}
+
+.sets td {
+  padding: 3px 2px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text);
+}
+
+.rest-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
+  z-index: 6;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 0.08);
+}
+
+.rest-progress {
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+.rest-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.rest-label {
+  flex: 1;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.rest-clock {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 72px;
+  text-align: right;
+}
+
+.rest-bar.finished {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.rest-bar.finished .rest-label,
+.rest-bar.finished .icon-button {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* leave room for the rest bar */
+.app-main {
+  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 96px);
+}
+
+.start-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.section-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.section-header .group-title {
+  margin-bottom: 6px;
+}
+
+.routine-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.routine-card h2 {
+  font-size: 18px;
+}
+
+.routine-exercises li {
+  display: flex;
+  align-items: center;
+  padding: 4px 4px 4px 14px;
+}
+
+.routine-exercise-name {
+  flex: 1;
+}
+
+.settings label.setting-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--text);
+}
+
+.setting-check input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--accent);
+}

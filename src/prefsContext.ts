@@ -3,6 +3,9 @@ import type { Exercise, WeightUnit } from './domain/types'
 import type { MessageKey } from './i18n/en'
 import type { Language, Params } from './i18n/translate'
 
+/** The rest lengths offered in Settings, in seconds. */
+export const REST_OPTIONS = [60, 90, 120, 180, 240] as const
+
 export interface Prefs {
   lang: Language
   unit: WeightUnit
@@ -16,6 +19,11 @@ export interface Prefs {
   weight(kg: number, maxDecimals?: number): string
   /** A weight stored in kg as a bare number in the display unit, e.g. "82,5". */
   weightValue(kg: number): string
+  /** Default rest between sets, in seconds, and whether ticking a set off starts it. */
+  restSeconds: number
+  setRestSeconds(seconds: number): void
+  restAuto: boolean
+  setRestAuto(on: boolean): void
   /** When the last backup file was saved (this device), if ever. */
   lastBackupAt: number | undefined
   markBackedUp(at: number): void

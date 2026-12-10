@@ -41,6 +41,23 @@ export interface SetEntry extends Syncable {
   order: number
   weightKg: number
   reps: number
+  /**
+   * A planned set, pre-filled but not done yet (ticked off in the workout). Absent means done,
+   * which is also what every set from before this field existed is.
+   */
+  pending?: boolean
+  createdAt: number
+}
+
+/** True for a set that was actually done: ticked off, with at least one rep. */
+export function isDone(s: Pick<SetEntry, 'pending' | 'reps'>): boolean {
+  return !s.pending && s.reps > 0
+}
+
+/** A saved list of exercises to start a workout from ("Treino A", "Pernas"…). */
+export interface Routine extends Syncable {
+  name: string
+  exerciseIds: string[]
   createdAt: number
 }
 

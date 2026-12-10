@@ -1,33 +1,79 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { repo } from '../data/instance'
-import { fromDisplayWeight, summarizeSets, toDisplayWeight } from '../domain/calc'
-import { markPersonalRecords, personalRecords, summarizeSessions, type PrKind } from '../domain/progress'
-import type { Exercise, SetEntry, Workout, WorkoutExercise } from '../domain/types'
-import { useNav } from '../nav'
 import { workoutsNeedingBackup } from '../domain/backup'
+import { fromDisplayWeight, summarizeSets, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
+import { markPersonalRecords, personalRecords, recordTargets, summarizeSessions, type PrKind } from '../domain/progress'
+import { isDone, type Exercise, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
+import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
-import { NumberField } from '../ui/common'
+import { useRestTimer } from '../restTimerContext'
+import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
+import { RoutineEditor } from '../ui/RoutineEditor'
 
 export function WorkoutScreen() {
-  const { t } = usePrefs()
   // undefined while loading, null when there is no workout in progress
   const workout = useLiveQuery(async () => (await repo.activeWorkout()) ?? null, [])
-
   if (workout === undefined) return null
-  if (workout === null) {
-    return (
-      <div className="empty-state">
-        <BackupReminder />
-        <p className="muted">{t('workout.noActive')}</p>
-        <button className="button primary large" onClick={() => void repo.startWorkout()}>
-          {t('workout.start')}
-        </button>
-      </div>
-    )
-  }
-  return <ActiveWorkout workout={workout} />
+  return workout === null ? <StartScreen /> : <ActiveWorkout workout={workout} />
+}
+
+/** No workout running: start an empty one, or one from a routine. */
+function StartScreen() {
+  const prefs = usePrefs()
+  const { t } = prefs
+  const routines = useLiveQuery(() => repo.listRoutines(), [], [])
+  const exercises = useLiveQuery(() => repo.listExercises(), [], [])
+  const exerciseById = new Map(exercises.map((e) => [e.id, e]))
+  // null: closed; 'new': creating; a routine: editing it
+  const [editing, setEditing] = useState<Routine | 'new' | null>(null)
+
+  return (
+    <div className="start-screen">
+      <BackupReminder />
+      <button className="button primary large" onClick={() => void repo.startWorkout()}>
+        {t('workout.start')}
+      </button>
+
+      <section>
+        <div className="section-header">
+          <h3 className="group-title">{t('routines.title')}</h3>
+          <button className="button small" onClick={() => setEditing('new')}>
+            + {t('routines.new')}
+          </button>
+        </div>
+        {routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>}
+        <ul className="routine-list">
+          {routines.map((r) => (
+            <li key={r.id} className="card routine-card">
+              <div className="card-header">
+                <h2>
+                  <button className="link-button" onClick={() => setEditing(r)}>
+                    {r.name}
+                  </button>
+                </h2>
+                <button className="button primary small" onClick={() => void repo.startRoutine(r.id)}>
+                  {t('routines.start')}
+                </button>
+              </div>
+              <p className="muted small">
+                {r.exerciseIds
+                  .map((id) => exerciseById.get(id))
+                  .filter((e): e is Exercise => !!e)
+                  .map((e) => prefs.exName(e))
+                  .join(' · ')}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {editing && (
+        <RoutineEditor routine={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+      )}
+    </div>
+  )
 }
 
 /** A nudge to save a backup when finished workouts exist only on this phone. */
@@ -51,27 +97,44 @@ function BackupReminder() {
 
 function ActiveWorkout({ workout }: { workout: Workout }) {
   const { t, time } = usePrefs()
+  const timer = useRestTimer()
   const [picking, setPicking] = useState(false)
+  const [savingRoutine, setSavingRoutine] = useState(false)
   const workoutExercises = useLiveQuery(() => repo.workoutExercises(workout.id), [workout.id], [])
   const sets = useLiveQuery(() => repo.workoutSets(workout.id), [workout.id], [])
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
 
   const finish = async () => {
-    if (!sets.some((s) => s.reps > 0) && !confirm(t('workout.confirmFinishEmpty'))) return
+    const done = sets.filter(isDone).length
+    const planned = sets.filter((s) => s.pending && s.reps > 0).length
+    if (done === 0) {
+      if (!confirm(t('workout.confirmFinishEmpty'))) return
+    } else if (planned > 0 && !confirm(t('workout.confirmFinishPending', { count: planned }))) {
+      return
+    }
     await repo.finishWorkout(workout.id)
+    timer.stop()
   }
   const discard = async () => {
-    if (confirm(t('workout.confirmDiscard'))) await repo.deleteWorkout(workout.id)
+    if (confirm(t('workout.confirmDiscard'))) {
+      await repo.deleteWorkout(workout.id)
+      timer.stop()
+    }
   }
 
   return (
     <div className="workout">
       <div className="workout-header">
         <span className="muted">{t('workout.startedAt', { time: time(workout.startedAt) })}</span>
-        <button className="button primary" onClick={() => void finish()}>
-          {t('workout.finish')}
-        </button>
+        <div className="header-actions">
+          <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
+            ⏱ {t('rest.label')}
+          </button>
+          <button className="button primary" onClick={() => void finish()}>
+            {t('workout.finish')}
+          </button>
+        </div>
       </div>
 
       {workoutExercises.length === 0 && <p className="muted center">{t('workout.empty')}</p>}
@@ -91,6 +154,11 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
       <button className="button large" onClick={() => setPicking(true)}>
         + {t('workout.addExercise')}
       </button>
+      {workoutExercises.length > 0 && (
+        <button className="button" onClick={() => setSavingRoutine(true)}>
+          {t('routines.saveFromWorkout')}
+        </button>
+      )}
       <button className="button danger-text" onClick={() => void discard()}>
         {t('workout.discard')}
       </button>
@@ -107,7 +175,43 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
           }}
         />
       )}
+      {savingRoutine && (
+        <SaveRoutineSheet exerciseIds={workoutExercises.map((we) => we.exerciseId)} onClose={() => setSavingRoutine(false)} />
+      )}
     </div>
+  )
+}
+
+function SaveRoutineSheet({ exerciseIds, onClose }: { exerciseIds: string[]; onClose(): void }) {
+  const { t } = usePrefs()
+  const [name, setName] = useState('')
+  return (
+    <Sheet title={t('routines.saveFromWorkout')} onClose={onClose}>
+      <form
+        className="form"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (!name.trim()) return
+          await repo.saveRoutine({ name, exerciseIds })
+          onClose()
+        }}
+      >
+        <label>
+          {t('routines.name')}
+          <input
+            type="text"
+            value={name}
+            autoFocus
+            placeholder={t('routines.namePlaceholder')}
+            enterKeyHint="done"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <button className="button primary" type="submit" disabled={!name.trim()}>
+          {t('common.save')}
+        </button>
+      </form>
+    </Sheet>
   )
 }
 
@@ -121,19 +225,27 @@ function ExerciseCard({
   sets: SetEntry[]
 }) {
   const prefs = usePrefs()
-  const { t } = prefs
+  const { t, unit } = prefs
   const previous = useLiveQuery(
     () => repo.previousSets(exercise.id, workoutExercise.workoutId),
     [exercise.id, workoutExercise.workoutId],
   )
-  // Records from finished workouts; the sets of this workout that beat them get a PR badge.
+  // Records from finished workouts; the done sets of this workout that beat them get a PR badge.
   const sessions = useLiveQuery(() => repo.exerciseSessions(exercise.id), [exercise.id])
+  const records = useMemo(() => personalRecords(summarizeSessions(sessions ?? [])), [sessions])
   const prMarks = useMemo(
-    () => markPersonalRecords(sets, personalRecords(summarizeSessions(sessions ?? []))),
-    [sets, sessions],
+    () => markPersonalRecords(sets.map((s) => (isDone(s) ? s : { ...s, reps: 0 })), records),
+    [sets, records],
   )
   const { openExercise } = useNav()
   const name = prefs.exName(exercise)
+
+  // What would beat the best estimated 1RM: at last time's top weight, and one plate step up.
+  const hint = useMemo(() => {
+    if (!records.bestE1rm || !previous?.length) return []
+    const top = Math.max(...previous.map((s) => s.weightKg))
+    return recordTargets(records.bestE1rm.valueKg, [top, top + fromDisplayWeight(WEIGHT_STEP[unit], unit)], 12)
+  }, [records, previous, unit])
 
   const remove = async () => {
     if (sets.length === 0 || confirm(t('workout.confirmRemoveExercise', { name }))) {
@@ -160,6 +272,13 @@ function ExerciseCard({
             : t('workout.firstTime')}
         </p>
       )}
+      {hint.length > 0 && (
+        <p className="hint small">
+          {t('workout.recordHint', {
+            targets: hint.map((h) => `${prefs.weight(h.weightKg)} × ${h.reps}`).join(` ${t('common.or')} `),
+          })}
+        </p>
+      )}
       {sets.length > 0 && (
         <table className="sets">
           <thead>
@@ -167,6 +286,9 @@ function ExerciseCard({
               <th>{t('workout.set')}</th>
               <th>{prefs.unit}</th>
               <th>{t('workout.reps')}</th>
+              <th>
+                <span className="visually-hidden">{t('workout.done')}</span>
+              </th>
               <th />
             </tr>
           </thead>
@@ -186,9 +308,19 @@ function ExerciseCard({
 
 function SetRow({ set, index, pr }: { set: SetEntry; index: number; pr: PrKind[] }) {
   const prefs = usePrefs()
-  const { t, unit } = prefs
+  const { t, unit, restAuto } = prefs
+  const timer = useRestTimer()
+  const done = !set.pending
+
+  const toggle = () => {
+    // Ticking off a set with no reps makes no sense; leave it planned.
+    if (!done && set.reps <= 0) return
+    void repo.setDone(set.id, !done)
+    if (!done && restAuto) timer.start()
+  }
+
   return (
-    <tr>
+    <tr className={done ? 'set-done' : undefined}>
       <td className="set-index">
         {index}
         {pr.length > 0 && (
@@ -215,7 +347,18 @@ function SetRow({ set, index, pr }: { set: SetEntry; index: number; pr: PrKind[]
         />
       </td>
       <td>
-        <button className="icon-button" aria-label={t('workout.deleteSet')} onClick={() => void repo.deleteSet(set.id)}>
+        <button
+          className={done ? 'check-button checked' : 'check-button'}
+          aria-pressed={done}
+          aria-label={`${t('workout.set')} ${index}: ${t('workout.done')}`}
+          disabled={!done && set.reps <= 0}
+          onClick={toggle}
+        >
+          ✓
+        </button>
+      </td>
+      <td>
+        <button className="icon-button small-icon" aria-label={t('workout.deleteSet')} onClick={() => void repo.deleteSet(set.id)}>
           ✕
         </button>
       </td>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGE_LABELS, LANGUAGES, type Language } from '../i18n/translate'
-import { usePrefs } from '../prefsContext'
+
+import { REST_OPTIONS, usePrefs } from '../prefsContext'
 import { BackupSection } from '../ui/BackupSection'
 
 function isInstalled(): boolean {
@@ -11,7 +12,7 @@ function isInstalled(): boolean {
 }
 
 export function SettingsScreen() {
-  const { t, lang, setLang, unit, setUnit } = usePrefs()
+  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto } = usePrefs()
   const [persistent, setPersistent] = useState<boolean>()
 
   useEffect(() => {
@@ -40,6 +41,22 @@ export function SettingsScreen() {
             </button>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{t('settings.rest')}</legend>
+        <div className="segmented">
+          {REST_OPTIONS.map((s) => (
+            <button key={s} className={s === restSeconds ? 'selected' : undefined} aria-pressed={s === restSeconds} onClick={() => setRestSeconds(s)}>
+              {s % 60 === 0 ? `${s / 60} min` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}
+            </button>
+          ))}
+        </div>
+        <label className="checkbox setting-check">
+          <input type="checkbox" checked={restAuto} onChange={(e) => setRestAuto(e.target.checked)} />
+          {t('settings.restAuto')}
+        </label>
+        <p className="muted small">{t('settings.restHint')}</p>
       </fieldset>
 
       <BackupSection />

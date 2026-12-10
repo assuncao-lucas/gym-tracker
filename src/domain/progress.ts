@@ -122,3 +122,22 @@ export function recordWorkoutIds(summaries: readonly SessionSummary[]): Set<stri
   }
   return ids
 }
+
+/**
+ * The fewest reps at each weight that would beat the best estimated 1RM (a new record):
+ * the smallest r with w × (1 + r/30) > best. Weights needing more than `maxReps` are left out.
+ */
+export function recordTargets(
+  bestE1rmKg: number,
+  weightsKg: readonly number[],
+  maxReps = 15,
+): { weightKg: number; reps: number }[] {
+  const targets: { weightKg: number; reps: number }[] = []
+  for (const w of new Set(weightsKg)) {
+    if (w <= 0) continue
+    // A single rep counts as its own weight (see estimatedOneRepMax), so below the best it takes 2+.
+    const reps = w > bestE1rmKg ? 1 : Math.max(2, Math.floor(30 * (bestE1rmKg / w - 1) + 1e-9) + 1)
+    if (reps <= maxReps) targets.push({ weightKg: w, reps })
+  }
+  return targets
+}

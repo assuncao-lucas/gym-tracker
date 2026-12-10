@@ -1,12 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
-import type { Exercise, SetEntry, Workout, WorkoutExercise } from '../domain/types'
+import type { Exercise, Routine, SetEntry, Workout, WorkoutExercise } from '../domain/types'
 
 export type GymDB = Dexie & {
   exercises: EntityTable<Exercise, 'id'>
   workouts: EntityTable<Workout, 'id'>
   workoutExercises: EntityTable<WorkoutExercise, 'id'>
   sets: EntityTable<SetEntry, 'id'>
+  routines: EntityTable<Routine, 'id'>
 }
 
 export function newId(): string {
@@ -38,6 +39,7 @@ export function openDatabase(name = 'gym-tracker'): GymDB {
     workoutExercises: 'id, workoutId, exerciseId',
     sets: 'id, workoutId, workoutExerciseId, exerciseId',
   })
+  db.version(2).stores({ routines: 'id' })
   // Runs once, when the database is first created.
   db.on('populate', (tx) => {
     void tx.table('exercises').bulkAdd(builtinExerciseRecords(Date.now()))

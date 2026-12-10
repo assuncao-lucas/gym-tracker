@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { MessageKey } from './i18n/en'
 import { NavContext, type Nav, type TabId } from './nav'
 import { usePrefs } from './prefsContext'
+import { RestTimerBar } from './restTimer'
 import { ExerciseProgressScreen } from './screens/ExerciseProgressScreen'
 import { ExercisesScreen } from './screens/ExercisesScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
@@ -52,6 +53,7 @@ export default function App() {
             </main>
           </>
         )}
+        <RestTimerBar />
         <nav className="tab-bar">
           {TABS.map((x) => (
             <button
