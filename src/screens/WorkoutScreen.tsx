@@ -12,6 +12,7 @@ import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
 import { DumbbellIcon } from '../ui/icons'
 import { TabbyCat } from '../ui/TabbyCat'
+import { useSync } from '../syncContext'
 import { RoutineEditor } from '../ui/RoutineEditor'
 
 export function WorkoutScreen() {
@@ -86,10 +87,13 @@ function StartScreen() {
 function BackupReminder() {
   const { t, lastBackupAt } = usePrefs()
   const { openTab } = useNav()
+  // A workout already synced to the account is as safe as one in a backup file.
+  const { lastSyncAt } = useSync().status
+  const safeUntil = Math.max(lastBackupAt ?? 0, lastSyncAt ?? 0) || undefined
   const count = useLiveQuery(async () => {
     const finished = (await repo.finishedWorkouts()).map((w) => w.finishedAt!)
-    return workoutsNeedingBackup(finished, lastBackupAt, Date.now())
-  }, [lastBackupAt])
+    return workoutsNeedingBackup(finished, safeUntil, Date.now())
+  }, [safeUntil])
   if (!count) return null
   return (
     <div className="notice" role="status">

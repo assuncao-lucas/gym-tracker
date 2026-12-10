@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import type { Exercise, Routine, SetEntry, Workout, WorkoutExercise } from '../domain/types'
 
@@ -8,6 +8,45 @@ export type GymDB = Dexie & {
   workoutExercises: EntityTable<WorkoutExercise, 'id'>
   sets: EntityTable<SetEntry, 'id'>
   routines: EntityTable<Routine, 'id'>
+  /** Cloud sync bookkeeping: pull cursors, the account the data belongs to, last sync time. */
+  syncState: EntityTable<{ key: string; value: unknown }, 'key'>
+}
+
+/** Local tables that sync to the server (see domain/syncRows). */
+export const SYNCED_TABLES = ['exercises', 'workouts', 'workoutExercises', 'sets', 'routines'] as const
+
+/**
+ * Every write made by the app marks the record with `syncPending: 1` (an indexed field), so the
+ * sync engine knows what to push. Writes made by the sync engine itself run inside
+ * `syncTransaction` and are not marked. The field never leaves the phone: it is stripped from
+ * backups and from rows sent to the server.
+ */
+export const PENDING = 'syncPending'
+
+const syncTransactions = new WeakSet<object>()
+
+function madeBySync(trans: Transaction | undefined): boolean {
+  for (let t: (Transaction & { parent?: Transaction }) | undefined = trans; t; t = t.parent) {
+    if (syncTransactions.has(t)) return true
+  }
+  return false
+}
+
+/** Runs `fn` in a read-write transaction over the synced tables whose writes are not marked pending. */
+export function syncTransaction<T>(db: GymDB, fn: () => Promise<T>): Promise<T> {
+  const tables = [...SYNCED_TABLES.map((t) => db[t]), db.syncState]
+  return db.transaction('rw', tables, (tx) => {
+    syncTransactions.add(tx)
+    return fn()
+  })
+}
+
+/** A record without the local-only sync marker. */
+export function withoutPending<T extends object>(record: T): T {
+  if (!(PENDING in record)) return record
+  const copy = { ...record } as Record<string, unknown>
+  delete copy[PENDING]
+  return copy as T
 }
 
 export function newId(): string {
@@ -40,6 +79,25 @@ export function openDatabase(name = 'gym-tracker'): GymDB {
     sets: 'id, workoutId, workoutExerciseId, exerciseId',
   })
   db.version(2).stores({ routines: 'id' })
+  db.version(3).stores({
+    exercises: 'id, builtinKey, syncPending',
+    workouts: 'id, startedAt, syncPending',
+    workoutExercises: 'id, workoutId, exerciseId, syncPending',
+    sets: 'id, workoutId, workoutExerciseId, exerciseId, syncPending',
+    routines: 'id, syncPending',
+    syncState: 'key',
+  })
+  for (const name of SYNCED_TABLES) {
+    const table = db.table(name)
+    table.hook('creating', (_key, obj: Record<string, unknown>, trans) => {
+      if (!madeBySync(trans)) obj[PENDING] = 1
+    })
+    table.hook('updating', (mods, _key, _obj, trans) => {
+      // a write that only clears the marker (made by sync) must not set it again
+      if (madeBySync(trans) || PENDING in mods) return undefined
+      return { [PENDING]: 1 }
+    })
+  }
   // Runs once, when the database is first created.
   db.on('populate', (tx) => {
     void tx.table('exercises').bulkAdd(builtinExerciseRecords(Date.now()))

@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { useAccount, type AccountError } from '../accountContext'
 import { usePrefs } from '../prefsContext'
+import { useSync } from '../syncContext'
 
 /** Settings → Account: sign in or create an account (e-mail and password), or sign out. */
 export function AccountSection() {
   const { t } = usePrefs()
   const account = useAccount()
+  const sync = useSync()
   const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -19,15 +21,25 @@ export function AccountSection() {
       <section className="account">
         <h3>{t('account.title')}</h3>
         <p>{t('account.signedInAs', { email: account.user.email })}</p>
-        <p className="muted small">{t('account.syncSoon')}</p>
-        <button
-          className="button"
-          onClick={() => {
-            if (confirm(t('account.confirmSignOut'))) void account.signOut()
-          }}
-        >
-          {t('account.signOut')}
-        </button>
+        <SyncStatusLine />
+        <div className="account-actions">
+          <button
+            className="button"
+            disabled={sync.status.state === 'syncing' || sync.status.state === 'otherAccount'}
+            onClick={sync.syncNow}
+          >
+            {t('sync.now')}
+          </button>
+          <button
+            className="button"
+            onClick={() => {
+              const warning = sync.pending > 0 ? `${t('sync.signOutPending', { count: sync.pending })}\n\n` : ''
+              if (confirm(warning + t('account.confirmSignOut'))) void account.signOut()
+            }}
+          >
+            {t('account.signOut')}
+          </button>
+        </div>
       </section>
     )
   }
@@ -93,5 +105,38 @@ export function AccountSection() {
         {mode === 'signIn' ? t('account.toSignUp') : t('account.toSignIn')}
       </button>
     </section>
+  )
+}
+
+/** "Synced at 15:32", "Syncing…", changes waiting, or what went wrong. */
+function SyncStatusLine() {
+  const { t, time, date } = usePrefs()
+  const { status, pending } = useSync()
+  const synced = (ms: number) =>
+    new Date(ms).toDateString() === new Date().toDateString()
+      ? t('sync.syncedAt', { time: time(ms) })
+      : t('sync.syncedOn', { date: date(ms) })
+  let text: string
+  let error = false
+  switch (status.state) {
+    case 'syncing':
+      text = t('sync.syncing')
+      break
+    case 'otherAccount':
+      text = t('sync.otherAccount')
+      error = true
+      break
+    case 'error':
+      text = status.error === 'network' ? t('sync.offline') : t('sync.failed')
+      error = status.error !== 'network'
+      break
+    default:
+      text = status.lastSyncAt ? synced(status.lastSyncAt) : t('sync.never')
+  }
+  return (
+    <div className="sync-status" role="status">
+      <p className={error ? 'error small' : 'muted small'}>{text}</p>
+      {pending > 0 && status.state !== 'syncing' && <p className="muted small">{t('sync.pending', { count: pending })}</p>}
+    </div>
   )
 }

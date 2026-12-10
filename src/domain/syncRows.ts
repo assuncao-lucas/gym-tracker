@@ -1,0 +1,137 @@
+// Conversion between the app's records and the rows of the Supabase tables
+// (supabase/migrations), plus the rule that decides which version of a record wins.
+import type { Exercise, MuscleGroup, Routine, SetEntry, Workout, WorkoutExercise } from './types'
+
+export interface SyncedRecords {
+  exercises: Exercise
+  workouts: Workout
+  workoutExercises: WorkoutExercise
+  sets: SetEntry
+  routines: Routine
+}
+export type SyncTable = keyof SyncedRecords
+
+/** Local table → server table. Pushed and pulled in this order. */
+export const SYNC_TABLES = {
+  exercises: 'exercises',
+  workouts: 'workouts',
+  workoutExercises: 'workout_exercises',
+  sets: 'sets',
+  routines: 'routines',
+} as const satisfies Record<SyncTable, string>
+
+export const SYNC_TABLE_NAMES = Object.keys(SYNC_TABLES) as SyncTable[]
+
+/** A server row: snake_case columns, nulls for absent values. */
+export type Row = Record<string, unknown> & { id: string; updated_at: number; server_updated_at?: string }
+
+const opt = <T>(value: T | null | undefined): T | undefined => (value === null ? undefined : value)
+const num = (value: unknown): number => Number(value)
+const optNum = (value: unknown): number | undefined => (value === null || value === undefined ? undefined : Number(value))
+
+/** Drops undefined fields, so records compare and store like the ones the app writes. */
+function clean<T extends object>(record: T): T {
+  for (const key of Object.keys(record) as (keyof T)[]) if (record[key] === undefined) delete record[key]
+  return record
+}
+
+export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId: string): Row {
+  const common = { user_id: userId, id: record.id, updated_at: record.updatedAt, deleted_at: record.deletedAt ?? null }
+  switch (table) {
+    case 'exercises': {
+      const r = record as Exercise
+      return {
+        ...common,
+        builtin_key: r.builtinKey ?? null,
+        name: r.name ?? null,
+        muscle_group: r.muscleGroup,
+        archived: r.archived ?? false,
+        created_at: r.createdAt,
+      }
+    }
+    case 'workouts': {
+      const r = record as Workout
+      return { ...common, started_at: r.startedAt, finished_at: r.finishedAt ?? null, notes: r.notes ?? null }
+    }
+    case 'workoutExercises': {
+      const r = record as WorkoutExercise
+      return { ...common, workout_id: r.workoutId, exercise_id: r.exerciseId, sort_order: r.order }
+    }
+    case 'sets': {
+      const r = record as SetEntry
+      return {
+        ...common,
+        workout_id: r.workoutId,
+        workout_exercise_id: r.workoutExerciseId,
+        exercise_id: r.exerciseId,
+        sort_order: r.order,
+        weight_kg: r.weightKg,
+        reps: r.reps,
+        pending: r.pending ?? false,
+        created_at: r.createdAt,
+      }
+    }
+    case 'routines': {
+      const r = record as Routine
+      return { ...common, name: r.name, exercise_ids: r.exerciseIds, created_at: r.createdAt }
+    }
+  }
+}
+
+export function fromRow<T extends SyncTable>(table: T, row: Row): SyncedRecords[T]
+export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
+  const common = { id: String(row.id), updatedAt: num(row.updated_at), deletedAt: optNum(row.deleted_at) }
+  switch (table) {
+    case 'exercises':
+      return clean<Exercise>({
+        ...common,
+        builtinKey: opt(row.builtin_key as string | null),
+        name: opt(row.name as string | null),
+        muscleGroup: row.muscle_group as MuscleGroup,
+        archived: row.archived ? true : undefined,
+        createdAt: num(row.created_at),
+      })
+    case 'workouts':
+      return clean<Workout>({
+        ...common,
+        startedAt: num(row.started_at),
+        finishedAt: optNum(row.finished_at),
+        notes: opt(row.notes as string | null),
+      })
+    case 'workoutExercises':
+      return clean<WorkoutExercise>({
+        ...common,
+        workoutId: String(row.workout_id),
+        exerciseId: String(row.exercise_id),
+        order: num(row.sort_order),
+      })
+    case 'sets':
+      return clean<SetEntry>({
+        ...common,
+        workoutId: String(row.workout_id),
+        workoutExerciseId: String(row.workout_exercise_id),
+        exerciseId: String(row.exercise_id),
+        order: num(row.sort_order),
+        weightKg: num(row.weight_kg),
+        reps: num(row.reps),
+        pending: row.pending ? true : undefined,
+        createdAt: num(row.created_at),
+      })
+    case 'routines':
+      return clean<Routine>({
+        ...common,
+        name: String(row.name),
+        exerciseIds: Array.isArray(row.exercise_ids) ? row.exercise_ids.map(String) : [],
+        createdAt: num(row.created_at),
+      })
+  }
+}
+
+/**
+ * Whether a version from the server replaces the local one: only when it is strictly newer,
+ * the same rule the server applies to pushes (see the sync_guard trigger), so every device
+ * ends up with the same version.
+ */
+export function remoteWins(local: { updatedAt: number } | undefined, remote: { updatedAt: number }): boolean {
+  return !local || remote.updatedAt > local.updatedAt
+}

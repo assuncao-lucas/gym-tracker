@@ -3,7 +3,7 @@
 import { isDone, type Exercise, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import type { Session } from '../domain/progress'
-import { newId, type GymDB } from './db'
+import { newId, withoutPending, type GymDB } from './db'
 
 const alive = <T extends { deletedAt?: number }>(r: T | undefined): r is T => !!r && !r.deletedAt
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order
@@ -279,12 +279,13 @@ export class Repo {
   /** Every record, deleted ones included, for a backup file. */
   async exportData(): Promise<BackupData> {
     const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines]
+    const all = async <T extends object>(table: { toArray(): Promise<T[]> }) => (await table.toArray()).map(withoutPending)
     return this.db.transaction('r', tables, async () => ({
-      exercises: await this.db.exercises.toArray(),
-      workouts: await this.db.workouts.toArray(),
-      workoutExercises: await this.db.workoutExercises.toArray(),
-      sets: await this.db.sets.toArray(),
-      routines: await this.db.routines.toArray(),
+      exercises: await all(this.db.exercises),
+      workouts: await all(this.db.workouts),
+      workoutExercises: await all(this.db.workoutExercises),
+      sets: await all(this.db.sets),
+      routines: await all(this.db.routines),
     }))
   }
 

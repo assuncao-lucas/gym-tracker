@@ -1141,3 +1141,13 @@ legend {
 .account .form {
   margin-top: 8px;
 }
+
+.account-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sync-status p {
+  margin: 4px 0;
+}
