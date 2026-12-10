@@ -1,0 +1,83 @@
+# Gym Tracker — plan
+
+A personal app for tracking weight × reps per exercise over time, used on an iPhone.
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Platform | **PWA** (web app installed on the iPhone home screen) | Built and tested entirely from Windows, free, no App Store. |
+| Users | Just me for now; maybe others later | Keep the core logic portable (see "Future-proofing"). |
+| Devices | Phone only, no sync, no backend | Data stays on the phone, in IndexedDB. |
+| What is tracked | Weight × reps only | No cardio, timed sets or bodyweight-only sets. |
+| Stack | Vite + React + TypeScript, `vite-plugin-pwa`, Dexie.js (IndexedDB), a small chart library, Vitest | Small, fast and widely used. |
+| Location | `C:\Users\lucas\Documents\gym-tracker` | Kept separate from research code. |
+| Languages | English and Portuguese (Brazil), chosen from the phone language, switchable in Settings | Built-in exercise names are translated too; names I give my own exercises are kept as typed. |
+| Hosting | Public repo `assuncao-lucas/gym-tracker` on my personal GitHub, deployed to GitHub Pages | Free; the code is public but the workout data never leaves the phone. |
+
+## Data model
+
+All ids are UUIDs, and every record carries `updatedAt` plus a `deletedAt` (soft delete), so sync can be added later without migrating ids.
+
+```ts
+Exercise { id, name, muscleGroup?, notes?, createdAt, updatedAt, deletedAt? }
+Workout  { id, startedAt, finishedAt?, notes?, updatedAt, deletedAt? }
+SetEntry { id, workoutId, exerciseId, order, weightKg, reps, createdAt, updatedAt, deletedAt? }
+Settings { unit: 'kg' | 'lb', ... }
+```
+
+Weight is always stored in kg and converted for display.
+
+Derived values (computed, never stored):
+- Estimated 1RM per set: Epley, `w × (1 + reps/30)`, with `w` itself when reps = 1
+- Per exercise per session: top set (heaviest weight), best estimated 1RM, volume (Σ weight × reps)
+- PRs: heaviest weight, best estimated 1RM, and most reps at a given weight
+
+## Future-proofing (for possibly sharing it later)
+
+- `src/domain/`: plain TypeScript (types, 1RM/PR/volume calculations, unit conversion), with no React or Dexie imports. Unit-tested with Vitest.
+- `src/data/`: a repository interface (`ExerciseRepo`, `WorkoutRepo`, …) plus a Dexie implementation. The UI only talks to the interface.
+- If it later becomes an App Store app (Expo/React Native), `domain/` carries over unchanged, and only `data/` (to SQLite) and the UI change.
+
+## iPhone-specific points
+
+- Install from **Safari**: Share → Add to Home Screen. Offline support needs **HTTPS**, so every milestone is deployed and tested on the phone.
+- Request `navigator.storage.persist()`. iOS may still delete storage for sites that go unused for weeks unless they are installed, which is one reason for the backup export in M4.
+- Large touch targets, a +/- stepper for weight and reps, and the numeric keypad (`inputmode="decimal"`). It has to be usable between sets with sweaty hands.
+- Respect safe areas (`env(safe-area-inset-*)`) and support dark mode.
+
+## Milestones
+
+**M0 — Setup**
+1. Install Node.js LTS (`winget install OpenJS.NodeJS.LTS`).
+2. Scaffold Vite + React + TS, add the PWA plugin, Dexie, Vitest, and a linter/formatter.
+3. Create the git repo, push to GitHub, and deploy with a GitHub Actions workflow to GitHub Pages (or Cloudflare Pages / Netlify if the repo stays private).
+4. Install the "hello" app on the iPhone and check that it opens full-screen and offline.
+
+**M1 — Exercises**
+- List, add, rename and archive exercises. Seed a few common ones (bench press, squat, deadlift, overhead press, row).
+
+**M2 — Logging a workout** (the core screen)
+- Start a workout, add an exercise, and log sets.
+- Pre-fill each new set with the previous set's values, or with the last session's values for that exercise.
+- "Last time: 80 kg × 8, 8, 7" shown while logging.
+- Edit or delete a set, then finish the workout.
+- If the app is closed mid-workout, the session resumes when it is reopened.
+
+**M3 — History and progress**
+- History list by date, with workout details.
+- Per-exercise page: chart of top set / estimated 1RM / volume over time, plus a table of past sessions.
+- PR badges when a set beats a record.
+
+**M4 — Backup and settings**
+- Export everything to a JSON file (and CSV), and import JSON from a backup.
+- kg/lb setting.
+- Show the storage-persistence status, and remind me to back up if the last export is more than N days old.
+
+**M5 — Nice to have**
+- Rest timer, workout templates/routines, and progression hints (e.g. "you hit 3×10 last time, try +2.5 kg").
+
+## Status
+
+- **Done (v0.1.0):** M0 setup; M1 exercises (standard list in both languages, create/rename/archive, "add to workout" from the list, and "create and add to workout" from the picker); M2 workout logging; a basic history list (M3 without charts/PRs).
+- **Next:** M3 progress charts and PRs, then M4 backup export/import.

@@ -1,0 +1,29 @@
+import { createContext, useContext } from 'react'
+import type { Exercise, WeightUnit } from './domain/types'
+import type { MessageKey } from './i18n/en'
+import type { Language, Params } from './i18n/translate'
+
+export interface Prefs {
+  lang: Language
+  unit: WeightUnit
+  setLang(lang: Language): void
+  setUnit(unit: WeightUnit): void
+  t(key: MessageKey, params?: Params): string
+  exName(exercise: Pick<Exercise, 'name' | 'builtinKey'>): string
+  /** A number in the current language (decimal comma in Portuguese). */
+  num(value: number, maxDecimals?: number): string
+  /** A weight stored in kg, converted and formatted with its unit, e.g. "82,5 kg". */
+  weight(kg: number, maxDecimals?: number): string
+  /** A weight stored in kg as a bare number in the display unit, e.g. "82,5". */
+  weightValue(kg: number): string
+  time(epochMs: number): string
+  date(epochMs: number): string
+}
+
+export const PrefsContext = createContext<Prefs | null>(null)
+
+export function usePrefs(): Prefs {
+  const prefs = useContext(PrefsContext)
+  if (!prefs) throw new Error('usePrefs must be used inside <PrefsProvider>')
+  return prefs
+}

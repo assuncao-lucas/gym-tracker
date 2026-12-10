@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
+import { en } from './en'
+import { ptBR } from './ptBR'
+import { detectLanguage, exerciseName, findExerciseNamed, normalizeForSearch, translate } from './translate'
+
+describe('translations', () => {
+  it('Portuguese defines exactly the English keys, none empty', () => {
+    expect(Object.keys(ptBR).sort()).toEqual(Object.keys(en).sort())
+    for (const [key, value] of Object.entries(ptBR)) expect(value, key).not.toBe('')
+  })
+
+  it('Portuguese uses the same placeholders as English', () => {
+    const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
+    for (const key of Object.keys(en) as (keyof typeof en)[]) {
+      expect(placeholders(ptBR[key]), key).toEqual(placeholders(en[key]))
+    }
+  })
+
+  it('every built-in exercise has a name in both languages', () => {
+    for (const { key } of BUILTIN_EXERCISES) {
+      expect(en).toHaveProperty(`exercise.${key}`)
+      expect(ptBR).toHaveProperty(`exercise.${key}`)
+    }
+  })
+
+  it('built-in exercise keys are unique', () => {
+    const keys = BUILTIN_EXERCISES.map((e) => e.key)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('fills placeholders', () => {
+    expect(translate('en', 'workout.lastTime', { sets: '80 kg × 8' })).toBe('Last time: 80 kg × 8')
+    expect(translate('pt-BR', 'workout.lastTime', { sets: '80 kg × 8' })).toBe('Última vez: 80 kg × 8')
+  })
+})
+
+describe('detectLanguage', () => {
+  it('picks Portuguese for any pt-* language, English otherwise', () => {
+    expect(detectLanguage(['pt-BR'])).toBe('pt-BR')
+    expect(detectLanguage(['pt-PT', 'en'])).toBe('pt-BR')
+    expect(detectLanguage(['en-US', 'pt-BR'])).toBe('pt-BR')
+    expect(detectLanguage(['en-US'])).toBe('en')
+    expect(detectLanguage([])).toBe('en')
+  })
+})
+
+describe('exercise names', () => {
+  it('translates built-in exercises unless the user renamed them', () => {
+    expect(exerciseName('pt-BR', { builtinKey: 'benchPress' })).toBe('Supino reto com barra')
+    expect(exerciseName('en', { builtinKey: 'benchPress' })).toBe('Bench Press')
+    expect(exerciseName('en', { builtinKey: 'benchPress', name: 'Supino' })).toBe('Supino')
+    expect(exerciseName('en', { name: 'Smith Squat' })).toBe('Smith Squat')
+  })
+
+  it('search normalization ignores case and accents', () => {
+    expect(normalizeForSearch('  Elevação Pélvica ')).toBe('elevacao pelvica')
+  })
+
+  it('finds duplicates in either language, ignoring case and accents', () => {
+    const list = [
+      { id: 'a', builtinKey: 'benchPress' },
+      { id: 'b', name: 'Smith Squat' },
+    ]
+    expect(findExerciseNamed(list, 'bench press')?.id).toBe('a')
+    expect(findExerciseNamed(list, 'SUPINO RETO COM BARRA')?.id).toBe('a')
+    expect(findExerciseNamed(list, 'smith squat')?.id).toBe('b')
+    expect(findExerciseNamed(list, 'smith squat', 'b')).toBeUndefined()
+    expect(findExerciseNamed(list, 'Leg Press')).toBeUndefined()
+  })
+})
