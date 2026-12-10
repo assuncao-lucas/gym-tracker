@@ -1131,3 +1131,13 @@ legend {
   font-size: 19px;
   font-weight: 600;
 }
+
+/* ---- account ----------------------------------------------------------------- */
+
+.account .link-button {
+  margin-top: 12px;
+}
+
+.account .form {
+  margin-top: 8px;
+}

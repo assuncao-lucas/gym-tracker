@@ -3,6 +3,7 @@ import { LANGUAGE_LABELS, LANGUAGES, type Language } from '../i18n/translate'
 
 import { REST_OPTIONS, usePrefs } from '../prefsContext'
 import { APPEARANCES, THEMES } from '../theme'
+import { AccountSection } from '../ui/AccountSection'
 import { BackupSection } from '../ui/BackupSection'
 
 function isInstalled(): boolean {
@@ -83,6 +84,8 @@ export function SettingsScreen() {
         </label>
         <p className="muted small">{t('settings.restHint')}</p>
       </fieldset>
+
+      <AccountSection />
 
       <BackupSection />
 

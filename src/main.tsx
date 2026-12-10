@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { AccountProvider } from './account.tsx'
 import App from './App.tsx'
 import './index.css'
 import { PrefsProvider } from './prefs.tsx'
@@ -11,9 +12,11 @@ void navigator.storage?.persist?.()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PrefsProvider>
-      <RestTimerProvider>
-        <App />
-      </RestTimerProvider>
+      <AccountProvider>
+        <RestTimerProvider>
+          <App />
+        </RestTimerProvider>
+      </AccountProvider>
     </PrefsProvider>
   </StrictMode>,
 )
