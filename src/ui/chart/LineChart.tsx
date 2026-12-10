@@ -12,7 +12,7 @@ const MARGIN = { top: 56, right: 20, bottom: 28 }
 const MAX_MARKERS = 40
 
 /**
- * A single-series line over time: 2px line, 8px markers with a surface ring, hairline grid,
+ * A single-series line over time: 2px line, dumbbell markers (15×10px) with a surface ring, hairline grid,
  * the latest value labelled at the line end, and a crosshair + tooltip that follows a finger
  * or the mouse (and the arrow keys when focused). One series, so no legend: the title says
  * what is plotted. Every value is also in the sessions table under the chart.
@@ -58,12 +58,16 @@ export function LineChart({
   const last = points[points.length - 1].x
   const span = last - first
 
-  const sx = (x: number) => (span === 0 ? left + plotW / 2 : left + ((x - first) / span) * plotW)
+  // Points sit a little inside the grid so the end dumbbells clear the y-axis labels.
+  const inset = 10
+  const sx = (x: number) =>
+    span === 0 ? left + plotW / 2 : left + inset + ((x - first) / span) * (plotW - 2 * inset)
   const sy = (y: number) => MARGIN.top + (1 - (y - scale.min) / (scale.max - scale.min)) * plotH
   const xs = points.map((p) => sx(p.x))
 
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${xs[i].toFixed(1)},${sy(p.y).toFixed(1)}`).join('')
-  const xTicks = timeTicks(first, last, Math.min(4, Math.floor(plotW / 80) + 1))
+  // about 100px per date label ("28 de out." is ~75px wide), so neighbours never touch
+  const xTicks = timeTicks(first, last, Math.min(4, Math.floor(plotW / 100) + 1))
 
   const pick = (e: PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -142,10 +146,11 @@ export function LineChart({
 
           {points.map((p, i) =>
             showMarkers || i === lastIndex || i === activeIndex ? (
-              // drawn as a small weight plate: a disc with a hole
-              <g key={i} className="chart-marker">
-                <circle cx={xs[i]} cy={sy(p.y)} r={i === activeIndex ? 7 : 5} />
-                <circle className="chart-marker-hole" cx={xs[i]} cy={sy(p.y)} r={i === activeIndex ? 2 : 1.5} />
+              // drawn as a small dumbbell centred on the point; bigger when selected
+              <g key={i} className="chart-marker" transform={`translate(${xs[i]} ${sy(p.y)}) scale(${i === activeIndex ? 1.45 : 1})`}>
+                <rect x="-4.5" y="-1.1" width="9" height="2.2" rx="1" />
+                <rect x="-7.5" y="-4.75" width="3.6" height="9.5" rx="1.3" />
+                <rect x="3.9" y="-4.75" width="3.6" height="9.5" rx="1.3" />
               </g>
             ) : null,
           )}

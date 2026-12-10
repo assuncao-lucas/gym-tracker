@@ -50,7 +50,7 @@ describe('placeEndLabel', () => {
 
   it('puts it to the left when the line comes from above and the point is at the bottom', () => {
     const c = placeEndLabel([{ x: 300, y: 120 }, { x: 340, y: 195 }], 50, plot)
-    expect(c).toEqual({ x: 330, y: 200, anchor: 'end' })
+    expect(c).toEqual({ x: 327, y: 200, anchor: 'end' })
   })
 
   it('keeps clear of a steep last segment ending near the bottom (seen in the app)', () => {
@@ -59,6 +59,12 @@ describe('placeEndLabel', () => {
       45,
       { left: 52, right: 310, top: 56, bottom: 222 },
     )
-    expect(c).toEqual({ x: 302, y: 221.4, anchor: 'end' })
+    expect(c).toEqual({ x: 297, y: 210.4, anchor: 'end' })
+  })
+
+  it('goes up and right when a line comes down to the bottom-right corner (seen in the app)', () => {
+    // 2 points, from top-left to bottom-right: above, below, left and right all touch the line or the edges
+    const c = placeEndLabel([{ x: 62, y: 112 }, { x: 340, y: 240 }], 37.5, { left: 62, right: 340, top: 56, bottom: 240 })
+    expect(c).toEqual({ x: 354, y: 222, anchor: 'end' })
   })
 })

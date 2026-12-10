@@ -731,15 +731,12 @@ legend {
   stroke-linecap: round;
 }
 
-.chart-marker {
+/* dumbbell markers, with a surface ring where they cross the line */
+.chart-marker rect {
   fill: var(--series-1);
   stroke: var(--surface);
-  stroke-width: 2;
-}
-
-.chart-marker-hole {
-  fill: var(--surface);
-  stroke: none;
+  stroke-width: 1.5;
+  paint-order: stroke;
 }
 
 .chart-end-label {

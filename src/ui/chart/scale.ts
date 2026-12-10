@@ -65,9 +65,12 @@ export function placeEndLabel(
   const candidates: LabelPlacement[] = [
     { x: p.x, y: p.y - 12, anchor: centredAnchor },
     { x: p.x, y: p.y + 22, anchor: centredAnchor },
-    { x: p.x - 10, y: p.y + 5, anchor: 'end' },
-    { x: p.x - 8, y: p.y + 16, anchor: 'end' },
-    { x: p.x + 10, y: p.y + 5, anchor: 'start' },
+    { x: p.x - 13, y: p.y + 5, anchor: 'end' },
+    { x: p.x - 10, y: p.y + 18, anchor: 'end' },
+    { x: p.x + 13, y: p.y + 5, anchor: 'start' },
+    // further up and nudged right: clears a line that comes down to the last point from the left
+    { x: p.x + 14, y: p.y - 18, anchor: 'end' },
+    { x: p.x, y: p.y - 26, anchor: centredAnchor },
   ]
   const box = (c: LabelPlacement) => {
     const x0 = c.anchor === 'start' ? c.x : c.anchor === 'end' ? c.x - textWidth : c.x - textWidth / 2
