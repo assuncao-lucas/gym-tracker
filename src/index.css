@@ -530,8 +530,14 @@ legend {
 }
 
 .segmented button {
-  flex: 1;
+  /* equal shares that never grow past the row: long words (French, Spanish) wrap instead of being cut off */
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 44px;
+  padding: 4px 6px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   border: none;
   background: var(--surface);
 }
@@ -1025,8 +1031,21 @@ legend {
 
 .section-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.section-header .header-actions {
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.section-header .header-actions .button {
+  white-space: nowrap;
 }
 
 .section-header .group-title {
@@ -1404,4 +1423,16 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* very narrow phones (320 px): keep the rest bar's buttons on screen */
+@media (max-width: 359px) {
+  .rest-content {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .rest-clock {
+    min-width: 0;
+    font-size: 22px;
+  }
 }
