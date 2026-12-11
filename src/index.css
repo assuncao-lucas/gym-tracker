@@ -1148,6 +1148,15 @@ legend {
   font-weight: 600;
 }
 
+/* The handwriting: Caveat Bold (SIL OFL, see assets/fonts/Caveat-OFL.txt), embedded so it looks the
+   same on every device; subset to Latin with the pt/fr accents. */
+@font-face {
+  font-family: 'Pump Hand';
+  src: url('./assets/fonts/caveat-bold.woff') format('woff');
+  font-weight: 700;
+  font-display: block;
+}
+
 /* "Bora treinar hoje?" with "treinar" struck through and "malhar" written over it by hand. */
 .hero-line:has(.pun) {
   margin-top: 22px;
@@ -1179,9 +1188,9 @@ legend {
 
 .pun-fix,
 .hand-smile {
-  font-family: 'Marker Felt', 'Chalkboard SE', 'Segoe Print', 'Comic Sans MS', cursive;
-  font-size: 1.2em;
-  font-weight: 600;
+  font-family: 'Pump Hand', cursive;
+  font-size: 1.35em;
+  font-weight: 700;
   color: var(--accent);
 }
 

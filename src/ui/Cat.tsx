@@ -25,6 +25,8 @@ interface Coat {
   earInner: string
   muzzle: string
   belly: string
+  /** The six-pack lines drawn on the belly: a shade darker than it. */
+  abs: string
   paw: string
   nose: string
   iris: string
@@ -50,6 +52,7 @@ const ORANGE: Coat = {
   earInner: '#f4b9aa',
   muzzle: '#fff4e6',
   belly: '#fde9cf',
+  abs: '#e3b88a',
   paw: '#fff4e6',
   nose: '#e8958b',
   iris: '#c3c77e',
@@ -84,6 +87,7 @@ const TORTIE: Coat = {
   earInner: '#7d554b',
   muzzle: '#634433',
   belly: '#3a2a23',
+  abs: '#7a4424',
   paw: '#2f221c',
   nose: '#1c1310',
   iris: '#d2c64a',
@@ -103,7 +107,7 @@ const TORTIE: Coat = {
     ),
     body: (
       <>
-        <ellipse cx="60" cy="72" rx="6" ry="10" fill={RUST} />
+        <ellipse cx="60" cy="77" rx="8.5" ry="13" fill={RUST} />
         <ellipse cx="59" cy="66" rx="3.5" ry="4" fill={HONEY} />
         <ellipse cx="46" cy="66" rx="7" ry="5" transform="rotate(-20 46 66)" fill={CARAMEL} />
         <ellipse cx="74" cy="82" rx="7" ry="8" fill={RUST} />
@@ -151,6 +155,7 @@ const WHITE_TABBY: Coat = {
   earInner: '#f2bab2',
   muzzle: '#ffffff',
   belly: '#ffffff',
+  abs: '#d9d1c7',
   paw: '#ffffff',
   nose: '#e8a08c',
   iris: '#c8d23a',
@@ -210,6 +215,7 @@ const DILUTE: Coat = {
   earInner: '#f0bab0',
   muzzle: '#ffffff',
   belly: '#ffffff',
+  abs: '#d9d1c7',
   paw: '#ffffff',
   nose: '#e4a796',
   iris: '#a8c6dc',
@@ -404,6 +410,14 @@ export function Cat({ cat, pose, className, title }: Props) {
       <g clipPath={`url(#${id}body)`}>
         <ellipse cx="60" cy="78" rx="11" ry="14" fill={coat.belly} />
         {coat.lift.body}
+        {/* defined chest and six-pack */}
+        <g fill="none" stroke={coat.abs} strokeWidth="1.1" strokeLinecap="round">
+          <path d="M52.5 68.6 Q56.3 71.2 60 69.6 Q63.7 71.2 67.5 68.6" />
+          <path d="M60 70.6 V88.6" />
+          <path d="M54 75.4 Q57 76.8 60 75.8 Q63 76.8 66 75.4" />
+          <path d="M54.4 81.2 Q57 82.5 60 81.6 Q63 82.5 65.6 81.2" />
+          <path d="M55.6 86.8 Q57.6 87.8 60 87.2 Q62.4 87.8 64.4 86.8" />
+        </g>
       </g>
       <ellipse cx="50" cy="93" rx="7" ry="4" fill={coat.paw} {...edge(coat, 1)} />
       <ellipse cx="70" cy="93" rx="7" ry="4" fill={coat.paw} {...edge(coat, 1)} />
