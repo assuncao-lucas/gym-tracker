@@ -210,6 +210,26 @@ describe('Repo planned sets and routines', () => {
     expect(await repo.listRoutines()).toEqual([])
   })
 
+  it('gives a new weight to the planned sets below that were empty or at the old weight', async () => {
+    const bench = await exerciseId('benchPress')
+    const w = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(w.id, bench)
+    const sets = [await repo.addSet(we.id), await repo.addSet(we.id), await repo.addSet(we.id), await repo.addSet(we.id)]
+    const weights = async () => (await repo.workoutSets(w.id)).sort((a, b) => a.order - b.order).map((s) => s.weightKg)
+
+    // all empty: the first weight fills every set below
+    await repo.updateSet(sets[0].id, { weightKg: 40 })
+    expect(await weights()).toEqual([40, 40, 40, 40])
+    // a done set and a different (pyramid) weight are left alone
+    await repo.setDone(sets[1].id, true)
+    await repo.updateSet(sets[3].id, { weightKg: 50 })
+    await repo.updateSet(sets[0].id, { weightKg: 45 })
+    expect(await weights()).toEqual([45, 40, 45, 50])
+    // reps alone change nothing else
+    await repo.updateSet(sets[2].id, { reps: 8 })
+    expect(await weights()).toEqual([45, 40, 45, 50])
+  })
+
   it('imports a routine with prescriptions, creating new exercises, and plans the prescribed sets', async () => {
     const bench = await exerciseId('benchPress')
     const curl = await exerciseId('ezBarCurl')

@@ -238,6 +238,29 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 
    Then the same setup on `pump` and a release.
 
+## Next: feedback from the first real workout (2026-12-12)
+
+Done in v0.12.1: Finish also at the bottom of the workout; set fields saved while typing and when the
+app goes to the background; a new weight fills the planned sets below that were empty or at the old
+weight. Already there: the language follows the phone's until one is picked in Settings.
+
+To do, one release each, in this order (user's choices):
+
+1. **Workout summary** after Finish: duration, exercises and sets done, volume, muscle groups,
+   weight records, exercises whose top weight went down, against the last time. With a record, a
+   celebration: the cat lifts dumbbells with an extra plate per record, and beside it, in the log
+   sheet's handwriting, the old weight is struck through and the new one written, with "Record!".
+   The same summary, without the celebration, opens from the history.
+2. **History by calendar:** the latest workout on top; below, a month calendar with a dot on each
+   day trained (arrows to change month); a day opens its workout's summary.
+3. **Tutorial** for newcomers: a guided tour through each screen (pairs with the "first impression"
+   idea below).
+4. **Supersets and drop sets** (answers to the user's open questions, to confirm before building):
+   - superset: exercises grouped in the workout or routine; the rest timer starts only after the
+     set of the group's last exercise; grouped cards joined by a bar;
+   - drop set: each drop logged as a short set marked "drop", attached to the set before it and
+     starting no rest (pyramids already work: each set has its own weight).
+
 ## Later: ideas for the start screen (to do)
 
 - **Progress summary:** a short line on the start screen about recent progress, e.g. "this week: 2 records, +5 kg on the bench press", so the progress (now inside each exercise's page) is visible every day.
@@ -283,4 +306,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.11.1:** the cat starts lifting at once when coming back to the start screen (SMIL animations without an explicit begin sat out their first cycle in an SVG added by script); the log sheet is drawn at once from the last data of the session.
 - **v0.11.2:** the handwriting animation plays each time the app is opened (instead of once a day); coming back to the start screen shows it already written.
 - **v0.12.0:** a workout started empty offers a routine dropdown ("Or load a routine"), which loads the routine into it like starting the routine would (prescriptions, last time's sets).
+- **v0.12.1:** Finish also at the bottom of the workout; set fields saved while typing and when the app goes to the background; a new weight fills the planned sets below that were empty or at the old weight.
 - **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups). M7 is on hold until the native app.

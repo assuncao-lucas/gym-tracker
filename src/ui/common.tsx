@@ -33,12 +33,15 @@ export function NumberField({
   onCommit,
   integer,
   ariaLabel,
+  live,
 }: {
   value: number
   format(value: number): string
   onCommit(value: number): void
   integer?: boolean
   ariaLabel: string
+  /** Also commit while typing (after a short pause), so a closed or crashed app loses nothing. */
+  live?: boolean
 }) {
   const shown = value === 0 ? '' : format(value)
   const [text, setText] = useState(shown)
@@ -47,16 +50,45 @@ export function NumberField({
     if (!focused.current) setText(shown)
   }, [shown])
 
+  const parse = (raw: string) => {
+    const parsed = raw.trim() === '' ? 0 : parseDecimal(raw)
+    return parsed === undefined || (integer && !Number.isInteger(parsed)) ? undefined : parsed
+  }
+  // the last value handed to onCommit, so that saving while typing and on blur commit it once
+  const committed = useRef(value)
+  useEffect(() => {
+    committed.current = value
+  }, [value])
+  const save = (raw: string) => {
+    const parsed = parse(raw)
+    if (parsed === undefined || parsed === committed.current) return
+    committed.current = parsed
+    onCommit(parsed)
+  }
+
   const commit = () => {
     focused.current = false
-    const parsed = text.trim() === '' ? 0 : parseDecimal(text)
-    if (parsed === undefined || (integer && !Number.isInteger(parsed))) {
+    const parsed = parse(text)
+    if (parsed === undefined) {
       setText(shown)
       return
     }
-    if (parsed !== value) onCommit(parsed)
+    if (parsed !== committed.current) save(text)
     else setText(shown)
   }
+
+  // Save what is being typed when the app goes to the background (it may be closed there) and,
+  // for live fields, after a short pause in typing.
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && focused.current && save(text)
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  })
+  useEffect(() => {
+    if (!live || !focused.current) return
+    const timer = setTimeout(() => save(text), 600)
+    return () => clearTimeout(timer)
+  })
 
   return (
     <input

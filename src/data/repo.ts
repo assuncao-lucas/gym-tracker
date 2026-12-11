@@ -219,8 +219,23 @@ export class Repo {
     })
   }
 
+  /**
+   * Changes a set. A new weight also goes to the planned sets below it in the same exercise that
+   * were still empty or at this set's old weight (not to done sets, nor to a pyramid's other weights).
+   */
   async updateSet(id: string, patch: Partial<Pick<SetEntry, 'weightKg' | 'reps'>>) {
-    await this.db.sets.update(id, { ...patch, updatedAt: Date.now() })
+    await this.db.transaction('rw', this.db.sets, async () => {
+      const set = await this.db.sets.get(id)
+      if (!alive(set)) return
+      const now = Date.now()
+      await this.db.sets.update(id, { ...patch, updatedAt: now })
+      const weightKg = patch.weightKg
+      if (weightKg === undefined || weightKg === set.weightKg) return
+      const below = (await this.db.sets.where({ workoutExerciseId: set.workoutExerciseId }).toArray()).filter(
+        (s) => alive(s) && s.pending && s.order > set.order && (s.weightKg === 0 || s.weightKg === set.weightKg),
+      )
+      for (const s of below) await this.db.sets.update(s.id, { weightKg, updatedAt: now })
+    })
   }
 
   /** Ticks a set off as done (or back to planned). */

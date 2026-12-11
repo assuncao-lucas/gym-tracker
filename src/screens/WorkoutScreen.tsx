@@ -292,6 +292,11 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
           {t('routines.saveFromWorkout')}
         </button>
       )}
+      {workoutExercises.length > 0 && (
+        <button className="button primary large" onClick={() => void finish()}>
+          {t('workout.finish')}
+        </button>
+      )}
       <button className="button danger-text" onClick={() => void discard()}>
         {t('workout.discard')}
       </button>
@@ -470,6 +475,7 @@ function SetRow({ set, index, pr, restSeconds }: { set: SetEntry; index: number;
           value={toDisplayWeight(set.weightKg, unit)}
           format={(v) => prefs.num(v)}
           onCommit={(v) => void repo.updateSet(set.id, { weightKg: fromDisplayWeight(v, unit) })}
+          live
         />
       </td>
       <td>
@@ -479,6 +485,7 @@ function SetRow({ set, index, pr, restSeconds }: { set: SetEntry; index: number;
           value={set.reps}
           format={(v) => String(v)}
           onCommit={(v) => void repo.updateSet(set.id, { reps: v })}
+          live
         />
       </td>
       <td>
