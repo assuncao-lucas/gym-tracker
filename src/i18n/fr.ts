@@ -152,7 +152,7 @@ export const fr: Messages = {
   'rest.skip': 'Terminer le repos',
   'rest.startManual': 'Lancer le minuteur de repos',
   'settings.rest': 'Repos entre les séries',
-  'workout.heroLine': 'Prêt pour la séance du jour ?',
+  'workout.heroLine': 'Prêt à [s’entraîner|monter en charge] aujourd’hui ?',
   'account.title': 'Compte',
   'account.why': 'Connectez-vous pour garder vos séances dans le cloud, à l’abri si vous perdez ou changez de téléphone.',
   'account.email': 'E-mail',

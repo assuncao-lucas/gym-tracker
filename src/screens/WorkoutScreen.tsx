@@ -28,7 +28,7 @@ export function WorkoutScreen() {
 
 /**
  * The start screen's line, signed with a handwritten ":)". When the language has a handwritten
- * correction ("Bora [treinar|malhar] hoje?"), the old word is struck through and the new one
+ * correction ("Bora [treinar|subir carga] hoje?"), the old word is struck through and the new one
  * written over it first.
  */
 function HeroLine({ text }: { text: string }) {

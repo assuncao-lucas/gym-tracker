@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import { en } from './en'
+import { es } from './es'
 import { fr } from './fr'
 import { ptBR } from './ptBR'
 import { detectLanguage, exerciseName, findExerciseNamed, normalizeForSearch, translate } from './translate'
 
 describe('translations', () => {
-  it.each([['Portuguese', ptBR], ['French', fr]])('%s defines exactly the English keys, none empty', (_, dict) => {
+  it.each([['Portuguese', ptBR], ['French', fr], ['Spanish', es]])('%s defines exactly the English keys, none empty', (_, dict) => {
     expect(Object.keys(dict).sort()).toEqual(Object.keys(en).sort())
     for (const [key, value] of Object.entries(dict)) expect(value, key).not.toBe('')
   })
 
-  it.each([['Portuguese', ptBR], ['French', fr]])('%s uses the same placeholders as English', (_, dict) => {
+  it.each([['Portuguese', ptBR], ['French', fr], ['Spanish', es]])('%s uses the same placeholders as English', (_, dict) => {
     const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
       expect(placeholders(dict[key]), key).toEqual(placeholders(en[key]))
@@ -23,6 +24,7 @@ describe('translations', () => {
       expect(en).toHaveProperty(`exercise.${key}`)
       expect(ptBR).toHaveProperty(`exercise.${key}`)
       expect(fr).toHaveProperty(`exercise.${key}`)
+      expect(es).toHaveProperty(`exercise.${key}`)
     }
   })
 
@@ -46,6 +48,9 @@ describe('detectLanguage', () => {
     expect(detectLanguage(['en-US'])).toBe('en')
     expect(detectLanguage(['fr-FR', 'en'])).toBe('fr')
     expect(detectLanguage(['fr-CA', 'pt-BR'])).toBe('pt-BR')
+    expect(detectLanguage(['es-AR', 'en'])).toBe('es')
+    expect(detectLanguage(['es-ES', 'fr-FR'])).toBe('es')
+    expect(detectLanguage(['de-DE'])).toBe('en')
     expect(detectLanguage([])).toBe('en')
   })
 })

@@ -151,7 +151,7 @@ export const ptBR: Messages = {
   'rest.plus': '15 segundos a mais',
   'rest.skip': 'Encerrar descanso',
   'rest.startManual': 'Iniciar o descanso',
-  'workout.heroLine': 'Bora [treinar|malhar] hoje?',
+  'workout.heroLine': 'Bora [treinar|subir carga] hoje?',
   'account.title': 'Conta',
   'account.why': 'Entre para guardar seus treinos na nuvem, seguros se você perder ou trocar de celular.',
   'account.email': 'E-mail',

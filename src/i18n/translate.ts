@@ -1,23 +1,27 @@
 import type { Exercise } from '../domain/types'
 import { en, type MessageKey, type Messages } from './en'
+import { es } from './es'
 import { fr } from './fr'
 import { ptBR } from './ptBR'
 
-export const LANGUAGES = ['en', 'pt-BR', 'fr'] as const
+export const LANGUAGES = ['en', 'pt-BR', 'fr', 'es'] as const
 export type Language = (typeof LANGUAGES)[number]
 
 export const LANGUAGE_LABELS: Record<Language, string> = {
   en: 'English',
   'pt-BR': 'Português (Brasil)',
   fr: 'Français',
+  es: 'Español',
 }
 
-const DICTIONARIES: Record<Language, Messages> = { en, 'pt-BR': ptBR, fr }
+const DICTIONARIES: Record<Language, Messages> = { en, 'pt-BR': ptBR, fr, es }
 
-/** Portuguese if any browser language is pt-*, else French if any is fr-*, else English. */
+/** Portuguese if any browser language is pt-*, else the first of French or Spanish listed, else English. */
 export function detectLanguage(browserLanguages: readonly string[]): Language {
-  const has = (prefix: string) => browserLanguages.some((l) => l.toLowerCase().startsWith(prefix))
-  return has('pt') ? 'pt-BR' : has('fr') ? 'fr' : 'en'
+  const langs = browserLanguages.map((l) => l.toLowerCase())
+  if (langs.some((l) => l.startsWith('pt'))) return 'pt-BR'
+  const other = langs.find((l) => l.startsWith('fr') || l.startsWith('es'))
+  return other?.startsWith('fr') ? 'fr' : other ? 'es' : 'en'
 }
 
 export type Params = Record<string, string | number>

@@ -1210,7 +1210,7 @@ textarea {
 
 /* "Bora treinar hoje?" with "treinar" struck through and "malhar" written over it by hand. */
 .hero-line:has(.pun) {
-  margin-top: 22px;
+  margin-top: 30px;
 }
 
 .pun {
@@ -1248,7 +1248,7 @@ textarea {
 .pun-fix {
   position: absolute;
   left: 50%;
-  bottom: 68%;
+  bottom: 76%;
   white-space: nowrap;
   transform: translateX(-50%) rotate(-7deg);
   animation: pun-write 0.35s ease-out 0.8s both;
