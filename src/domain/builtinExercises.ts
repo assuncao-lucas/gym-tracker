@@ -53,6 +53,13 @@ export const BUILTIN_EXERCISES: readonly { key: string; muscleGroup: MuscleGroup
   { key: 'skullCrusher', muscleGroup: 'arms' },
   { key: 'overheadTricepsExtension', muscleGroup: 'arms' },
   { key: 'closeGripBenchPress', muscleGroup: 'arms' },
+  { key: 'ezBarCurl', muscleGroup: 'arms' },
+  { key: 'machinePreacherCurl', muscleGroup: 'arms' },
+  { key: 'cableHammerCurl', muscleGroup: 'arms' },
+  { key: 'inclineDumbbellCurl', muscleGroup: 'arms' },
+  { key: 'cableSkullCrusher', muscleGroup: 'arms' },
+  { key: 'cableOverheadTricepsExtension', muscleGroup: 'arms' },
+  { key: 'ropePushdown', muscleGroup: 'arms' },
   // core
   { key: 'cableCrunch', muscleGroup: 'core' },
 ]

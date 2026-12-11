@@ -1,8 +1,9 @@
 // All reads and writes of app data go through here, so the UI never touches Dexie
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
-import { isDone, type Exercise, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
+import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import type { Session } from '../domain/progress'
+import { plannedReps } from '../domain/routineImport'
 import { newId, withoutPending, type GymDB } from './db'
 
 const alive = <T extends { deletedAt?: number }>(r: T | undefined): r is T => !!r && !r.deletedAt
@@ -218,13 +219,26 @@ export class Repo {
   }
 
   /** Creates a routine, or updates it when `id` is given. */
-  async saveRoutine(input: { id?: string; name: string; exerciseIds: string[] }): Promise<Routine> {
+  /** Creates or edits a routine; prescriptions are kept for the exercises it still has. */
+  async saveRoutine(input: {
+    id?: string
+    name: string
+    exerciseIds: string[]
+    targets?: Record<string, ExerciseTarget>
+    importedExerciseIds?: string[]
+  }): Promise<Routine> {
     const now = Date.now()
     const existing = input.id ? await this.db.routines.get(input.id) : undefined
+    const exerciseIds = [...new Set(input.exerciseIds)]
+    const given = input.targets ?? existing?.targets ?? {}
+    const targets = Object.fromEntries(exerciseIds.filter((id) => given[id]).map((id) => [id, given[id]]))
+    const imported = input.importedExerciseIds ?? existing?.importedExerciseIds
     const routine: Routine = {
       id: existing?.id ?? newId(),
       name: input.name.trim(),
-      exerciseIds: [...new Set(input.exerciseIds)],
+      exerciseIds,
+      ...(Object.keys(targets).length > 0 && { targets }),
+      ...(imported?.length && { importedExerciseIds: imported }),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     }
@@ -232,14 +246,69 @@ export class Repo {
     return routine
   }
 
-  async deleteRoutine(id: string) {
-    const now = Date.now()
-    await this.db.routines.update(id, { deletedAt: now, updatedAt: now })
+  /**
+   * Saves a routine read from a trainer's sheet: each item is an existing exercise or a new one to
+   * create, with its prescription. An exercise listed twice keeps its first prescription.
+   */
+  async importRoutine(input: {
+    name: string
+    items: { exerciseId?: string; newExercise?: { name: string; muscleGroup: MuscleGroup }; target: ExerciseTarget }[]
+  }): Promise<Routine> {
+    return this.db.transaction('rw', [this.db.exercises, this.db.routines], async () => {
+      const exerciseIds: string[] = []
+      const created: string[] = []
+      const targets: Record<string, ExerciseTarget> = {}
+      for (const item of input.items) {
+        let id = item.exerciseId
+        if (!id && item.newExercise) {
+          id = (await this.createExercise(item.newExercise)).id
+          created.push(id)
+        }
+        if (!id) continue
+        exerciseIds.push(id)
+        targets[id] ??= item.target
+      }
+      return this.saveRoutine({ name: input.name, exerciseIds, targets, importedExerciseIds: created })
+    })
+  }
+
+  /** The exercises the routine's import created that still exist (custom ones only, never built-ins). */
+  async importedExercises(routine: Routine): Promise<Exercise[]> {
+    const ids = new Set(routine.importedExerciseIds ?? [])
+    return (await this.listExercises()).filter((e) => ids.has(e.id) && !e.builtinKey)
   }
 
   /**
-   * Starts a workout with the routine's exercises, each with as many planned sets as last time,
-   * pre-filled with last time's weight and reps (one empty set for an exercise never done).
+   * Deletes a routine, and optionally the exercises its import created. Such an exercise that is
+   * in another routine stays; one with recorded sets is archived instead, so its history is kept.
+   */
+  async deleteRoutine(id: string, opts: { withImportedExercises?: boolean } = {}): Promise<{ deleted: number; archived: number }> {
+    const tables = [this.db.routines, this.db.exercises, this.db.sets]
+    return this.db.transaction('rw', tables, async () => {
+      const now = Date.now()
+      const routine = await this.db.routines.get(id)
+      await this.db.routines.update(id, { deletedAt: now, updatedAt: now })
+      const result = { deleted: 0, archived: 0 }
+      if (!routine || !opts.withImportedExercises) return result
+      const others = (await this.listRoutines()).filter((r) => r.id !== id)
+      for (const exercise of await this.importedExercises(routine)) {
+        if (others.some((r) => r.exerciseIds.includes(exercise.id))) continue
+        const used = (await this.db.sets.where({ exerciseId: exercise.id }).filter(alive).count()) > 0
+        if (used) {
+          await this.db.exercises.update(exercise.id, { archived: true, updatedAt: now })
+          result.archived++
+        } else {
+          await this.db.exercises.update(exercise.id, { deletedAt: now, updatedAt: now })
+          result.deleted++
+        }
+      }
+      return result
+    })
+  }
+
+  /**
+   * Starts a workout with the routine's exercises, each with its prescribed number of sets (or as
+   * many as last time), pre-filled with last time's weight and reps, or else the prescribed reps.
    */
   async startRoutine(routineId: string): Promise<Workout> {
     const tables = [this.db.routines, this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets]
@@ -251,10 +320,17 @@ export class Repo {
       for (const exerciseId of routine.exerciseIds) {
         if (!exercises.has(exerciseId)) continue // deleted since the routine was saved
         const we = await this.addExerciseToWorkout(workout.id, exerciseId)
+        const target = routine.targets?.[exerciseId]
+        if (target && !we.target) await this.db.workoutExercises.update(we.id, { target, updatedAt: Date.now() })
         if ((await this.db.sets.where({ workoutExerciseId: we.id }).filter(alive).count()) > 0) continue
         const previous = await this.previousSets(exerciseId, workout.id)
         const now = Date.now()
-        const plan = previous.length ? previous : [{ weightKg: 0, reps: 0 }]
+        const count = target?.sets ?? Math.max(previous.length, 1)
+        const reps = plannedReps(target, count)
+        const plan = Array.from({ length: count }, (_, i) => {
+          const last = previous[Math.min(i, previous.length - 1)]
+          return last ? { weightKg: last.weightKg, reps: last.reps } : { weightKg: 0, reps: reps[i] }
+        })
         await this.db.sets.bulkAdd(
           plan.map((p, i) => ({
             id: newId(),

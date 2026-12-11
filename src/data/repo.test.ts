@@ -196,4 +196,81 @@ describe('Repo planned sets and routines', () => {
     await repo.deleteRoutine(routine.id)
     expect(await repo.listRoutines()).toEqual([])
   })
+
+  it('imports a routine with prescriptions, creating new exercises, and plans the prescribed sets', async () => {
+    const bench = await exerciseId('benchPress')
+    const curl = await exerciseId('ezBarCurl')
+    const w1 = await repo.startWorkout()
+    const we1 = await repo.addExerciseToWorkout(w1.id, bench)
+    const s1 = await repo.addSet(we1.id)
+    await repo.updateSet(s1.id, { weightKg: 60, reps: 9 })
+    await repo.setDone(s1.id, true)
+    await repo.finishWorkout(w1.id)
+
+    const routine = await repo.importRoutine({
+      name: 'Treino E',
+      items: [
+        { exerciseId: bench, target: { sets: 3, reps: '12', restSeconds: 60 } },
+        { exerciseId: curl, target: { sets: 2, reps: '10+drop', restSeconds: 90, notes: '1x10\n1x8' } },
+        { newExercise: { name: 'Voador articulado', muscleGroup: 'chest' }, target: { sets: 1, reps: 'FST7' } },
+        { exerciseId: bench, target: { sets: 9 } },
+      ],
+    })
+    const created = (await repo.listExercises()).find((e) => e.name === 'Voador articulado')!
+    expect(created.muscleGroup).toBe('chest')
+    expect(routine.exerciseIds).toEqual([bench, curl, created.id])
+    expect(routine.targets![bench]).toEqual({ sets: 3, reps: '12', restSeconds: 60 })
+
+    const w2 = await repo.startRoutine(routine.id)
+    const wes = await repo.workoutExercises(w2.id)
+    expect(wes[1].target).toEqual(routine.targets![curl])
+    const sets = await repo.workoutSets(w2.id)
+    const of = (id: string) => sets.filter((s) => s.workoutExerciseId === id).map((s) => [s.weightKg, s.reps])
+    expect(of(wes[0].id)).toEqual([[60, 9], [60, 9], [60, 9]]) // last time's numbers, prescribed count
+    expect(of(wes[1].id)).toEqual([[0, 10], [0, 10]]) // never done: the prescribed reps
+    expect(of(wes[2].id)).toEqual([[0, 0]])
+
+    // editing the routine keeps the prescriptions of the exercises it still has
+    const edited = await repo.saveRoutine({ id: routine.id, name: 'E', exerciseIds: [curl, bench] })
+    expect(edited.targets).toEqual({ [curl]: routine.targets![curl], [bench]: routine.targets![bench] })
+  })
+
+  it('deleting an imported routine can take the exercises it created, never built-ins or ones still needed', async () => {
+    const bench = await exerciseId('benchPress')
+    const routine = await repo.importRoutine({
+      name: 'Plano',
+      items: [
+        { exerciseId: bench, target: { sets: 3 } },
+        { newExercise: { name: 'Voador articulado', muscleGroup: 'chest' }, target: {} },
+        { newExercise: { name: 'Remada máquina', muscleGroup: 'back' }, target: {} },
+        { newExercise: { name: 'Puxada triângulo', muscleGroup: 'back' }, target: {} },
+      ],
+    })
+    const byName = async (name: string) => (await repo.db.exercises.toArray()).find((e) => e.name === name)!
+    const [fly, row, pull] = await Promise.all(['Voador articulado', 'Remada máquina', 'Puxada triângulo'].map(byName))
+    expect(routine.importedExerciseIds).toEqual([fly.id, row.id, pull.id])
+    expect((await repo.importedExercises(routine)).map((e) => e.id).sort()).toEqual([fly.id, row.id, pull.id].sort())
+
+    // the rowing machine has history; the pulldown is also in another routine
+    const w = await repo.startWorkout()
+    const s = await repo.addSet((await repo.addExerciseToWorkout(w.id, row.id)).id)
+    await repo.updateSet(s.id, { weightKg: 40, reps: 10 })
+    await repo.setDone(s.id, true)
+    await repo.finishWorkout(w.id)
+    await repo.saveRoutine({ name: 'Outra', exerciseIds: [pull.id] })
+
+    expect(await repo.deleteRoutine(routine.id, { withImportedExercises: true })).toEqual({ deleted: 1, archived: 1 })
+    expect((await repo.db.exercises.get(fly.id))!.deletedAt).toBeDefined()
+    expect(await repo.db.exercises.get(row.id)).toMatchObject({ archived: true })
+    expect((await repo.db.exercises.get(row.id))!.deletedAt).toBeUndefined()
+    expect(await repo.db.exercises.get(pull.id)).not.toHaveProperty('deletedAt')
+    expect((await repo.db.exercises.get(bench))!.deletedAt).toBeUndefined()
+    expect((await repo.listRoutines()).map((r) => r.name)).toEqual(['Outra'])
+  })
+
+  it('deleting a routine keeps its exercises unless asked', async () => {
+    const routine = await repo.importRoutine({ name: 'P', items: [{ newExercise: { name: 'X', muscleGroup: 'other' }, target: {} }] })
+    expect(await repo.deleteRoutine(routine.id)).toEqual({ deleted: 0, archived: 0 })
+    expect((await repo.listExercises()).some((e) => e.name === 'X')).toBe(true)
+  })
 })

@@ -15,6 +15,7 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
   const [name, setName] = useState(routine?.name ?? '')
   const [ids, setIds] = useState<string[]>(routine?.exerciseIds ?? [])
   const [picking, setPicking] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const visible = ids.filter((id) => exerciseById.has(id))
   const move = (index: number, by: number) => {
@@ -38,6 +39,10 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
   }
 
   const canSave = name.trim() !== '' && visible.length > 0
+
+  if (routine && confirmingDelete) {
+    return <DeleteRoutineSheet routine={routine} onClose={() => setConfirmingDelete(false)} onDeleted={onClose} />
+  }
 
   return (
     <Sheet title={routine ? t('routines.edit') : t('routines.new')} onClose={onClose}>
@@ -99,16 +104,52 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
           <button
             type="button"
             className="button danger-text"
-            onClick={async () => {
-              if (!confirm(t('routines.confirmDelete', { name: routine.name }))) return
-              await repo.deleteRoutine(routine.id)
-              onClose()
-            }}
+            onClick={() => setConfirmingDelete(true)}
           >
             {t('routines.delete')}
           </button>
         )}
       </form>
+    </Sheet>
+  )
+}
+
+/**
+ * Confirms deleting a routine. When its import added exercises to the catalogue, offers to delete
+ * them too (built-ins never; see Repo.deleteRoutine for the ones that are kept or archived).
+ */
+export function DeleteRoutineSheet({ routine, onClose, onDeleted }: { routine: Routine; onClose(): void; onDeleted(): void }) {
+  const prefs = usePrefs()
+  const { t } = prefs
+  const imported = useLiveQuery(() => repo.importedExercises(routine), [routine], [])
+  const remove = async (withImportedExercises: boolean) => {
+    await repo.deleteRoutine(routine.id, { withImportedExercises })
+    onDeleted()
+  }
+  return (
+    <Sheet title={t('routines.delete')} onClose={onClose}>
+      <div className="form">
+        <p>{t('routines.confirmDelete', { name: routine.name })}</p>
+        {imported.length > 0 && (
+          <>
+            <p className="muted small">{t('routines.deleteImportedHint', { count: imported.length })}</p>
+            <ul className="routine-plan muted small">
+              {imported.map((e) => (
+                <li key={e.id}>{prefs.exName(e)}</li>
+              ))}
+            </ul>
+            <button type="button" className="button danger" onClick={() => void remove(true)}>
+              {t('routines.deleteWithExercises')}
+            </button>
+          </>
+        )}
+        <button type="button" className={imported.length > 0 ? 'button danger-text' : 'button danger'} onClick={() => void remove(false)}>
+          {imported.length > 0 ? t('routines.deleteOnlyRoutine') : t('routines.delete')}
+        </button>
+        <button type="button" className="button" onClick={onClose}>
+          {t('common.cancel')}
+        </button>
+      </div>
     </Sheet>
   )
 }

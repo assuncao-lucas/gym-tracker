@@ -1273,3 +1273,78 @@ legend {
 .sync-status p {
   margin: 4px 0;
 }
+
+/* ---- routine import and prescriptions ----------------------------------- */
+
+.prescription {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.prescription p {
+  margin: 0;
+}
+
+.prescription > p:first-child {
+  font-weight: 600;
+}
+
+.prescription-notes {
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+
+.routine-plan {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  line-height: 1.5;
+}
+
+.routine-plan li + li {
+  margin-top: 2px;
+}
+
+.import-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.import-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.import-source {
+  font-weight: 600;
+}
+
+.button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.icon-button.danger-text {
+  color: var(--danger);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.button-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.routine-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin: -6px -10px -10px 0;
+}

@@ -37,3 +37,21 @@ describe('sync markers', () => {
     expect([...data.exercises, ...data.workouts].some((r) => PENDING in r)).toBe(false)
   })
 })
+
+describe('built-in exercises', () => {
+  it('adds the ones introduced after the database was created, once', async () => {
+    const name = `test-${newId()}`
+    const first = openDatabase(name)
+    const all = await first.exercises.count()
+    await first.exercises.where({ builtinKey: 'ropePushdown' }).delete()
+    first.close()
+
+    const second = openDatabase(name)
+    expect(await second.exercises.count()).toBe(all)
+    expect(await second.exercises.get('builtin-ropePushdown')).toMatchObject({ builtinKey: 'ropePushdown', muscleGroup: 'arms' })
+    second.close()
+
+    const third = openDatabase(name)
+    expect(await third.exercises.count()).toBe(all)
+  })
+})

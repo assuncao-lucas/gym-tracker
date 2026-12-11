@@ -70,6 +70,19 @@ export function builtinExerciseRecords(now: number): Exercise[] {
   }))
 }
 
+/**
+ * Adds the built-in exercises this database does not have yet (new in an app update). Their ids
+ * are derived from the key, so two phones adding the same one agree on it.
+ */
+export async function addMissingBuiltins(db: GymDB): Promise<void> {
+  const have = new Set((await db.exercises.orderBy('builtinKey').keys()).map(String))
+  const now = Date.now()
+  const missing = BUILTIN_EXERCISES.filter(({ key }) => !have.has(key)).map(
+    ({ key, muscleGroup }): Exercise => ({ id: `builtin-${key}`, builtinKey: key, muscleGroup, createdAt: now, updatedAt: now }),
+  )
+  if (missing.length) await db.exercises.bulkPut(missing)
+}
+
 export function openDatabase(name = 'gym-tracker'): GymDB {
   const db = new Dexie(name) as GymDB
   db.version(1).stores({
@@ -102,5 +115,7 @@ export function openDatabase(name = 'gym-tracker'): GymDB {
   db.on('populate', (tx) => {
     void tx.table('exercises').bulkAdd(builtinExerciseRecords(Date.now()))
   })
+  // Runs on every open: adds built-in exercises introduced after the database was created.
+  db.on('ready', () => addMissingBuiltins(db))
   return db
 }

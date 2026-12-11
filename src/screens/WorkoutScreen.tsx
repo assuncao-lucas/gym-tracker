@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, summarizeSets, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
@@ -10,11 +10,14 @@ import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
-import { DumbbellIcon } from '../ui/icons'
+import { DumbbellIcon, TrashIcon } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { correctedText, parseCorrection } from '../ui/correction'
 import { useSync } from '../syncContext'
-import { RoutineEditor } from '../ui/RoutineEditor'
+import { DeleteRoutineSheet, RoutineEditor } from '../ui/RoutineEditor'
+import { RoutineImport } from '../ui/RoutineImport'
+import { Prescription } from '../ui/Prescription'
+import { prescriptionSummary } from '../ui/prescriptionSummary'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -66,6 +69,9 @@ function StartScreen() {
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   // null: closed; 'new': creating; a routine: editing it
   const [editing, setEditing] = useState<Routine | 'new' | null>(null)
+  const [importing, setImporting] = useState<File | null>(null)
+  const [deleting, setDeleting] = useState<Routine | null>(null)
+  const pdfInput = useRef<HTMLInputElement>(null)
 
   return (
     <div className="start-screen">
@@ -81,9 +87,25 @@ function StartScreen() {
       <section>
         <div className="section-header">
           <h3 className="group-title">{t('routines.title')}</h3>
-          <button className="button small" onClick={() => setEditing('new')}>
-            + {t('routines.new')}
-          </button>
+          <div className="header-actions">
+            <button className="button small" onClick={() => pdfInput.current?.click()}>
+              {t('routines.importPdf')}
+            </button>
+            <button className="button small" onClick={() => setEditing('new')}>
+              + {t('routines.new')}
+            </button>
+          </div>
+          <input
+            ref={pdfInput}
+            type="file"
+            accept="application/pdf,.pdf"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = '' // so the same file can be picked again
+              if (file) setImporting(file)
+            }}
+          />
         </div>
         {routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>}
         <ul className="routine-list">
@@ -99,13 +121,36 @@ function StartScreen() {
                   {t('routines.start')}
                 </button>
               </div>
-              <p className="muted small">
-                {r.exerciseIds
-                  .map((id) => exerciseById.get(id))
-                  .filter((e): e is Exercise => !!e)
-                  .map((e) => prefs.exName(e))
-                  .join(' · ')}
-              </p>
+              {r.targets ? (
+                <ul className="routine-plan muted small">
+                  {r.exerciseIds
+                    .map((id) => exerciseById.get(id))
+                    .filter((e): e is Exercise => !!e)
+                    .map((e) => {
+                      const target = r.targets![e.id]
+                      const summary = target && prescriptionSummary(t, target)
+                      return (
+                        <li key={e.id}>
+                          {prefs.exName(e)}
+                          {summary && <span className="routine-plan-target"> · {summary}</span>}
+                        </li>
+                      )
+                    })}
+                </ul>
+              ) : (
+                <p className="muted small">
+                  {r.exerciseIds
+                    .map((id) => exerciseById.get(id))
+                    .filter((e): e is Exercise => !!e)
+                    .map((e) => prefs.exName(e))
+                    .join(' · ')}
+                </p>
+              )}
+              <div className="routine-card-footer">
+                <button className="icon-button danger-text" onClick={() => setDeleting(r)} aria-label={t('routines.delete')}>
+                  <TrashIcon />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -114,6 +159,8 @@ function StartScreen() {
       {editing && (
         <RoutineEditor routine={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
       )}
+      {deleting && <DeleteRoutineSheet routine={deleting} onClose={() => setDeleting(null)} onDeleted={() => setDeleting(null)} />}
+      {importing && <RoutineImport file={importing} onClose={() => setImporting(null)} />}
     </div>
   )
 }
@@ -310,6 +357,7 @@ function ExerciseCard({
           {t('workout.removeExercise')}
         </button>
       </div>
+      {workoutExercise.target && <Prescription t={t} target={workoutExercise.target} />}
       {previous && (
         <p className="muted small">
           {previous.length
@@ -340,7 +388,7 @@ function ExerciseCard({
           </thead>
           <tbody>
             {sets.map((s, i) => (
-              <SetRow key={s.id} set={s} index={i + 1} pr={prMarks[i]} />
+              <SetRow key={s.id} set={s} index={i + 1} pr={prMarks[i]} restSeconds={workoutExercise.target?.restSeconds} />
             ))}
           </tbody>
         </table>
@@ -352,7 +400,7 @@ function ExerciseCard({
   )
 }
 
-function SetRow({ set, index, pr }: { set: SetEntry; index: number; pr: PrKind[] }) {
+function SetRow({ set, index, pr, restSeconds }: { set: SetEntry; index: number; pr: PrKind[]; restSeconds?: number }) {
   const prefs = usePrefs()
   const { t, unit, restAuto } = prefs
   const timer = useRestTimer()
@@ -362,7 +410,7 @@ function SetRow({ set, index, pr }: { set: SetEntry; index: number; pr: PrKind[]
     // Ticking off a set with no reps makes no sense; leave it planned.
     if (!done && set.reps <= 0) return
     void repo.setDone(set.id, !done)
-    if (!done && restAuto) timer.start()
+    if (!done && restAuto) timer.start(restSeconds) // the routine's rest, else the default
   }
 
   return (

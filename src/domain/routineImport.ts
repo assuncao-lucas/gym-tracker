@@ -1,0 +1,141 @@
+import { exerciseName, LANGUAGES, normalizeForSearch } from '../i18n/translate'
+import type { Exercise, ExerciseTarget, MuscleGroup } from './types'
+
+/** One exercise as a trainer's sheet prescribes it. */
+export interface ImportedItem {
+  name: string
+  target: ExerciseTarget
+}
+
+export interface ImportedRoutine {
+  name: string
+  items: ImportedItem[]
+}
+
+const SETS = /^s[ée]ries?\s*:\s*(\d+)/i
+const FIELD = /^(repeti[çc][ãa]o|repeti[çc][õo]es|velocidade|descanso|obs)\s*:\s*(.*)$/i
+const FOOTER = /^baixe o aplicativo/i
+const HEADER = /^(data\/hora|exerc[íi]cios)\b/i
+
+/**
+ * Reads the text of a routine exported by "O Personal Digital": a title line, then one block per
+ * exercise — its name, "Series: 3", "Repetição: 12", "Velocidade: Moderado", "Descanso: 01:00" and
+ * an optional "Obs: …" that may run over several lines. Returns null when no exercise is found.
+ */
+export function parseRoutineText(lines: readonly string[]): ImportedRoutine | null {
+  const text = lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l && !FOOTER.test(l))
+  const starts = text.flatMap((line, i) => (i > 0 && SETS.test(line) ? [i - 1] : []))
+  if (starts.length === 0) return null
+
+  const items = starts.map((start, n): ImportedItem => {
+    const end = n + 1 < starts.length ? starts[n + 1] : text.length
+    const target: ExerciseTarget = { sets: Number(SETS.exec(text[start + 1])![1]) }
+    const notes: string[] = []
+    let inNotes = false
+    for (const line of text.slice(start + 2, end)) {
+      const field = FIELD.exec(line)
+      if (!field) {
+        // a continuation of "Obs:": a lower-case start continues the sentence, anything else is a new line
+        if (inNotes && notes.length) notes[notes.length - 1] += /^\p{Ll}/u.test(line) ? ` ${line}` : `\n${line}`
+        continue
+      }
+      const [, label, value] = field
+      const key = normalizeForSearch(label)
+      inNotes = key === 'obs'
+      if (key.startsWith('repeti')) {
+        if (value && !/^observa/i.test(normalizeForSearch(value))) target.reps = value
+      } else if (key === 'descanso') {
+        const rest = /^(\d{1,2}):(\d{2})$/.exec(value)
+        if (rest) target.restSeconds = Number(rest[1]) * 60 + Number(rest[2])
+      } else if (key === 'velocidade') {
+        if (value && normalizeForSearch(value) !== 'moderado') notes.push(`${label}: ${value}`)
+      } else if (value) {
+        notes.push(value)
+      }
+    }
+    if (notes.length) target.notes = notes.join('\n')
+    return { name: text[start], target }
+  })
+
+  const title = text[0] && !SETS.test(text[1] ?? '') && !HEADER.test(text[0]) ? text[0] : ''
+  return { name: title, items }
+}
+
+const key = (name: string) => normalizeForSearch(name).replace(/\s+/g, ' ')
+
+/** Names trainers use for built-in exercises, where they differ from ours. */
+const ALIASES: Record<string, string> = {
+  'rosca direta com barra w': 'ezBarCurl',
+  'rosca scott biceps na maquina': 'machinePreacherCurl',
+  'rosca direta com halter no banco inclinado': 'inclineDumbbellCurl',
+  'triceps testa na polia com barra': 'cableSkullCrusher',
+  'triceps frances com corda na polia': 'cableOverheadTricepsExtension',
+  'sentadilha panturrilha': 'seatedCalfRaise',
+}
+
+/** The exercise a sheet's name refers to: a known alias, then the same name in any language. */
+export function matchExercise<E extends Pick<Exercise, 'id' | 'name' | 'builtinKey' | 'archived'>>(
+  exercises: readonly E[],
+  name: string,
+): E | undefined {
+  const alias = ALIASES[key(name)]
+  const active = exercises.filter((e) => !e.archived)
+  if (alias) {
+    const builtin = active.find((e) => e.builtinKey === alias)
+    if (builtin) return builtin
+  }
+  const wanted = key(name)
+  return active.find((e) => LANGUAGES.some((lang) => key(exerciseName(lang, e)) === wanted))
+}
+
+/** Words that give away the muscle group, checked in this order (specific phrases first). */
+const GROUP_WORDS: [MuscleGroup, RegExp][] = [
+  ['arms', /\b(rosca|biceps|triceps|curl|antebraco|punho|supino fechado)\b/],
+  ['shoulders', /\b(desenvolvimento|elevacao (lateral|frontal)|crucifixo inverso|voador inverso|remada alta|face ?pull|ombros?|deltoides?|arnold)\b/],
+  ['core', /\b(abdominal|abdomen|abdominais|prancha|crunch|obliquos?|infra)\b/],
+  ['legs', /\b(panturrilha|gemeos|agachamento|leg ?press|cadeira|mesa flexora|flexora|extensora|stiff|gluteos?|afundo|passada|avanco|hack|abdutora|adutora|elevacao pelvica|pelvica|bulgaro|terra sumo)\b/],
+  ['chest', /\b(supino|crucifixo|voador|peck ?deck|peitoral|cross ?over|flexao)\b/],
+  ['back', /\b(remada|puxada|pulldown|pull ?down|barra fixa|serrote|pulley|encolhimento|levantamento terra|dorsal|graviton)\b/],
+]
+
+/** A best guess of the muscle group from an exercise's (Portuguese) name. */
+export function guessMuscleGroup(name: string): MuscleGroup {
+  const text = key(name)
+  return GROUP_WORDS.find(([, words]) => words.test(text))?.[0] ?? 'other'
+}
+
+/** A rest time as m:ss: 90 → "1:30". */
+export function restLabel(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+/**
+ * The reps of a ladder method, "Método 3/7": 3, 4, 5, 6 and 7 reps with 10 s between them, all
+ * counted as one set. Null for anything else.
+ */
+export function ladderSteps(reps: string | undefined): number[] | null {
+  const m = /^m[ée]todo\s*(\d+)\s*\/\s*(\d+)$/i.exec((reps ?? '').trim())
+  if (!m) return null
+  const [from, to] = [Number(m[1]), Number(m[2])]
+  if (from < 1 || to <= from || to - from > 20) return null
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i)
+}
+
+/**
+ * The planned reps of each set: the leading number of the prescribed reps ("10+drop" → 10), else
+ * a ladder's total ("Método 3/7" → 3+4+5+6+7 = 25), else the trainer's per-set scheme in the notes ("1x10", "1x8", "1x6 + 2 drop" → 10, 8, 6; "7x10 a 12"
+ * → seven sets of 10), else 0. Has `count` entries; a short scheme repeats its last value.
+ */
+export function plannedReps(target: ExerciseTarget | undefined, count = target?.sets ?? 1): number[] {
+  const fixed = /^\s*(\d+)/.exec(target?.reps ?? '')
+  const ladder = ladderSteps(target?.reps)
+  let scheme: number[] = fixed ? [Number(fixed[1])] : ladder ? [ladder.reduce((a, b) => a + b, 0)] : []
+  if (!fixed && !ladder) {
+    for (const line of (target?.notes ?? '').split('\n')) {
+      const m = /^\s*(\d+)\s*[x×]\s*(\d+)/i.exec(line)
+      if (m) scheme.push(...Array<number>(Math.min(Number(m[1]), 50)).fill(Number(m[2])))
+    }
+  }
+  if (scheme.length === 0) scheme = [0]
+  return Array.from({ length: count }, (_, i) => scheme[Math.min(i, scheme.length - 1)])
+}

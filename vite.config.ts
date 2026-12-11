@@ -20,7 +20,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       // Precache the embedded handwriting font too, so it works offline.
-      workbox: { globPatterns: ['**/*.{js,css,html,woff}'] },
+      // pdf.js (~1.8 MB, only for importing a routine from a PDF) is fetched when needed instead.
+      workbox: { globPatterns: ['**/*.{js,css,html,woff}'], globIgnores: ['**/pdf*'] },
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg'],
       manifest: {
         name: 'Pump',

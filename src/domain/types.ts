@@ -28,10 +28,24 @@ export interface Workout extends Syncable {
 }
 
 /** An exercise placed in a workout (it can be there before any set is logged). */
+/**
+ * What a routine prescribes for one exercise, e.g. from a trainer's sheet: "3 sets · 12 reps ·
+ * rest 1:00", or a method in words ("FST7", "1x10, 1x8, 1x6 + 2 drop" in the notes).
+ */
+export interface ExerciseTarget {
+  sets?: number
+  /** Reps or a method, as written: "12", "10+drop", "Método 3/7". */
+  reps?: string
+  restSeconds?: number
+  notes?: string
+}
+
 export interface WorkoutExercise extends Syncable {
   workoutId: string
   exerciseId: string
   order: number
+  /** The routine's prescription, copied when the workout started from it. */
+  target?: ExerciseTarget
 }
 
 export interface SetEntry extends Syncable {
@@ -58,6 +72,10 @@ export function isDone(s: Pick<SetEntry, 'pending' | 'reps'>): boolean {
 export interface Routine extends Syncable {
   name: string
   exerciseIds: string[]
+  /** Prescription per exercise id, for some or all of `exerciseIds`. */
+  targets?: Record<string, ExerciseTarget>
+  /** Exercises created when the routine was imported, offered for removal with it. */
+  importedExerciseIds?: string[]
   createdAt: number
 }
 

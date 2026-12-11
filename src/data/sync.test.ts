@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Row } from '../domain/syncRows'
+import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import { newId, openDatabase, PENDING } from './db'
 import { Repo } from './repo'
 import { PAGE_SIZE, SyncEngine, SyncError, type Remote } from './sync'
@@ -85,7 +86,7 @@ describe('SyncEngine', () => {
     expect(await a.sync.run()).toBe('synced')
     expect(server.rows('workouts')).toHaveLength(1)
     expect(server.rows('sets')).toHaveLength(1)
-    expect(server.rows('exercises').filter((r) => r.builtin_key)).toHaveLength(43)
+    expect(server.rows('exercises').filter((r) => r.builtin_key)).toHaveLength(BUILTIN_EXERCISES.length)
     expect(await a.sync.pendingCount()).toBe(0)
 
     const pushes = server.pushes
@@ -104,7 +105,7 @@ describe('SyncEngine', () => {
     await b.sync.run()
 
     const bExercises = await b.repo.listExercises()
-    expect(bExercises).toHaveLength(43)
+    expect(bExercises).toHaveLength(BUILTIN_EXERCISES.length)
     expect(bExercises.find((e) => e.builtinKey === 'benchPress')!.id).toBe(exercise.id)
     expect(await b.repo.db.sets.get(set.id)).toMatchObject({ weightKg: 80, reps: 8, exerciseId: exercise.id })
     expect(server.rows('exercises').filter((r) => r.builtin_key === 'benchPress')).toHaveLength(1)

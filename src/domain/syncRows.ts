@@ -1,6 +1,7 @@
 // Conversion between the app's records and the rows of the Supabase tables
 // (supabase/migrations), plus the rule that decides which version of a record wins.
-import type { Exercise, MuscleGroup, Routine, SetEntry, Workout, WorkoutExercise } from './types'
+import { parseTarget } from './backup'
+import type { Exercise, ExerciseTarget, MuscleGroup, Routine, SetEntry, Workout, WorkoutExercise } from './types'
 
 export interface SyncedRecords {
   exercises: Exercise
@@ -55,7 +56,7 @@ export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId
     }
     case 'workoutExercises': {
       const r = record as WorkoutExercise
-      return { ...common, workout_id: r.workoutId, exercise_id: r.exerciseId, sort_order: r.order }
+      return { ...common, workout_id: r.workoutId, exercise_id: r.exerciseId, sort_order: r.order, target: r.target ?? null }
     }
     case 'sets': {
       const r = record as SetEntry
@@ -73,7 +74,7 @@ export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId
     }
     case 'routines': {
       const r = record as Routine
-      return { ...common, name: r.name, exercise_ids: r.exerciseIds, created_at: r.createdAt }
+      return { ...common, name: r.name, exercise_ids: r.exerciseIds, targets: r.targets ?? null, imported_exercise_ids: r.importedExerciseIds ?? null, created_at: r.createdAt }
     }
   }
 }
@@ -104,6 +105,7 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
         workoutId: String(row.workout_id),
         exerciseId: String(row.exercise_id),
         order: num(row.sort_order),
+        target: safeTarget(row.target),
       })
     case 'sets':
       return clean<SetEntry>({
@@ -122,9 +124,30 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
         ...common,
         name: String(row.name),
         exerciseIds: Array.isArray(row.exercise_ids) ? row.exercise_ids.map(String) : [],
+        targets: safeTargets(row.targets),
+        importedExerciseIds: Array.isArray(row.imported_exercise_ids) ? row.imported_exercise_ids.map(String) : undefined,
         createdAt: num(row.created_at),
       })
   }
+}
+
+/** A prescription from a jsonb column; a malformed one is dropped rather than breaking sync. */
+function safeTarget(value: unknown): ExerciseTarget | undefined {
+  try {
+    return parseTarget(value, 'target')
+  } catch {
+    return undefined
+  }
+}
+
+function safeTargets(value: unknown): Record<string, ExerciseTarget> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const out: Record<string, ExerciseTarget> = {}
+  for (const [id, t] of Object.entries(value as Record<string, unknown>)) {
+    const target = safeTarget(t)
+    if (target) out[id] = target
+  }
+  return out
 }
 
 /**

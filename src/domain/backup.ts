@@ -1,5 +1,5 @@
 // Backup file format, validation, and merging a backup into the data already on the device.
-import { MUSCLE_GROUPS, type Exercise, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from './types'
+import { MUSCLE_GROUPS, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from './types'
 
 export const BACKUP_FORMAT = 1
 
@@ -95,6 +95,7 @@ function parseWorkoutExercise(r: Raw, where: string): WorkoutExercise {
     workoutId: req(r, 'workoutId', str, where),
     exerciseId: req(r, 'exerciseId', str, where),
     order: req(r, 'order', count, where),
+    ...(r.target !== undefined && r.target !== null && { target: parseTarget(r.target, `${where}.target`) }),
   }
 }
 
@@ -113,13 +114,50 @@ function parseSet(r: Raw, where: string): SetEntry {
   }
 }
 
+/** A prescription, or undefined when absent. Anything malformed makes the file invalid. */
+export function parseTarget(value: unknown, where: string): ExerciseTarget | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'object' || Array.isArray(value)) throw new BackupError('invalid', where)
+  const t = value as Record<string, unknown>
+  const target: ExerciseTarget = {}
+  if (t.sets !== undefined) {
+    if (!Number.isInteger(t.sets) || (t.sets as number) < 1 || (t.sets as number) > 50) throw new BackupError('invalid', `${where}.sets`)
+    target.sets = t.sets as number
+  }
+  if (t.restSeconds !== undefined) {
+    if (!Number.isInteger(t.restSeconds) || (t.restSeconds as number) < 0 || (t.restSeconds as number) > 3600)
+      throw new BackupError('invalid', `${where}.restSeconds`)
+    target.restSeconds = t.restSeconds as number
+  }
+  for (const key of ['reps', 'notes'] as const) {
+    if (t[key] === undefined) continue
+    if (typeof t[key] !== 'string' || (t[key] as string).length > 2000) throw new BackupError('invalid', `${where}.${key}`)
+    target[key] = t[key] as string
+  }
+  return target
+}
+
 function parseRoutine(r: Raw, where: string): Routine {
   const ids = r.exerciseIds
   if (!Array.isArray(ids) || !ids.every(str) || ids.length > 200) throw new BackupError('invalid', `${where}.exerciseIds`)
+  const imported = r.importedExerciseIds
+  if (imported !== undefined && (!Array.isArray(imported) || !imported.every(str) || imported.length > 200))
+    throw new BackupError('invalid', `${where}.importedExerciseIds`)
+  let targets: Routine['targets']
+  if (r.targets !== undefined && r.targets !== null) {
+    if (typeof r.targets !== 'object' || Array.isArray(r.targets)) throw new BackupError('invalid', `${where}.targets`)
+    targets = {}
+    for (const [id, value] of Object.entries(r.targets as Record<string, unknown>)) {
+      const target = parseTarget(value, `${where}.targets.${id}`)
+      if (target) targets[id] = target
+    }
+  }
   return {
     ...syncFields(r, where),
     name: req(r, 'name', str, where),
     exerciseIds: [...ids],
+    ...(targets && { targets }),
+    ...(imported && { importedExerciseIds: [...imported] }),
     createdAt: req(r, 'createdAt', isTime, where),
   }
 }
@@ -218,7 +256,11 @@ export function planMerge(local: BackupData, incoming: BackupData): MergePlan {
   )
   const routines = merge(
     local.routines,
-    incoming.routines.map((r) => ({ ...r, exerciseIds: r.exerciseIds.map(remap) })),
+    incoming.routines.map((r) => ({
+      ...r,
+      exerciseIds: r.exerciseIds.map(remap),
+      ...(r.targets && { targets: Object.fromEntries(Object.entries(r.targets).map(([id, t]) => [remap(id), t])) }),
+    })),
   )
   return {
     writes: {

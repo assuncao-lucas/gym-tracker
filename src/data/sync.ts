@@ -139,7 +139,15 @@ export class SyncEngine {
     for (const r of await this.db.routines.toArray()) {
       if (r.exerciseIds.includes(from)) {
         const exerciseIds = r.exerciseIds.map((id) => (id === from ? to : id))
-        await this.table('routines').update(r.id, { exerciseIds, updatedAt: now, [PENDING]: 1 } as Partial<AnyRecord>)
+        const targets = r.targets && Object.fromEntries(Object.entries(r.targets).map(([id, t]) => [id === from ? to : id, t]))
+        const importedExerciseIds = r.importedExerciseIds?.map((id) => (id === from ? to : id))
+        await this.table('routines').update(r.id, {
+          exerciseIds,
+          targets,
+          importedExerciseIds,
+          updatedAt: now,
+          [PENDING]: 1,
+        } as Partial<AnyRecord>)
       }
     }
   }
