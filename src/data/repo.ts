@@ -4,6 +4,7 @@ import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Rout
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import { recentProgressions, summarizeSessions, type Progression, type Session } from '../domain/progress'
 import { plannedReps } from '../domain/routineImport'
+import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
 import { newId, withoutPending, type GymDB } from './db'
 
 const alive = <T extends { deletedAt?: number }>(r: T | undefined): r is T => !!r && !r.deletedAt
@@ -168,6 +169,33 @@ export class Repo {
       .sort((a, b) => a.date - b.date)
   }
 
+  /** What a finished workout achieved, against the workouts before it (see summarizeWorkout). */
+  async workoutSummary(workoutId: string): Promise<WorkoutSummary | undefined> {
+    const workout = await this.db.workouts.get(workoutId)
+    if (!alive(workout) || workout.finishedAt === undefined) return undefined
+    const [wes, sets, exercises] = await Promise.all([
+      this.workoutExercises(workoutId),
+      this.workoutSets(workoutId),
+      this.db.exercises.toArray(),
+    ])
+    const byId = new Map(exercises.map((e) => [e.id, e]))
+    const before = new Map<string, Session[]>()
+    for (const we of wes) {
+      const sessions = await this.exerciseSessions(we.exerciseId)
+      before.set(we.exerciseId, sessions.filter((s) => s.date < workout.startedAt))
+    }
+    return summarizeWorkout(
+      workout,
+      wes.flatMap((we) => {
+        const exercise = byId.get(we.exerciseId)
+        if (!exercise) return []
+        const mine = sets.filter((s) => s.workoutExerciseId === we.id && isDone(s))
+        return [{ exerciseId: we.exerciseId, muscleGroup: exercise.muscleGroup, sets: mine }]
+      }),
+      before,
+    )
+  }
+
   /** The exercises whose load went up most recently (see recentProgressions). */
   async recentProgressions(): Promise<Progression[]> {
     const workouts = new Map(
@@ -235,6 +263,38 @@ export class Repo {
         (s) => alive(s) && s.pending && s.order > set.order && (s.weightKg === 0 || s.weightKg === set.weightKg),
       )
       for (const s of below) await this.db.sets.update(s.id, { weightKg, updatedAt: now })
+    })
+  }
+
+  /**
+   * Saves the corrections to a finished workout in one go: sets changed, deleted, and added (as done
+   * sets, after the exercise's last one).
+   */
+  async correctSets(changes: {
+    update: { id: string; weightKg: number; reps: number }[]
+    remove: string[]
+    add: { workoutExerciseId: string; weightKg: number; reps: number }[]
+  }) {
+    await this.db.transaction('rw', [this.db.workoutExercises, this.db.sets], async () => {
+      const now = Date.now()
+      for (const { id, weightKg, reps } of changes.update) await this.db.sets.update(id, { weightKg, reps, updatedAt: now })
+      for (const id of changes.remove) await this.db.sets.update(id, { deletedAt: now, updatedAt: now })
+      for (const [i, a] of changes.add.entries()) {
+        const we = await this.db.workoutExercises.get(a.workoutExerciseId)
+        if (!alive(we)) continue
+        const mine = (await this.db.sets.where({ workoutExerciseId: we.id }).toArray()).filter(alive)
+        await this.db.sets.add({
+          id: newId(),
+          workoutId: we.workoutId,
+          workoutExerciseId: we.id,
+          exerciseId: we.exerciseId,
+          order: mine.length ? Math.max(...mine.map((s) => s.order)) + 1 : 0,
+          weightKg: a.weightKg,
+          reps: a.reps,
+          createdAt: now + i,
+          updatedAt: now,
+        })
+      }
     })
   }
 

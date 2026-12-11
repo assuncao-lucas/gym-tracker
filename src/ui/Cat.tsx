@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import type { CatId } from '../cats'
+import { SNACK } from './snack'
 
 /**
  * The app's mascot, in the coat of one of four real cats. Each coat is the same drawing with its own
@@ -269,6 +270,10 @@ interface Props {
   className?: string
   /** Accessible name; without one the drawing is decorative. */
   title?: string
+  /** Lifting: extra plates on each end of the dumbbells (up to 2), e.g. one per weight record. */
+  plates?: number
+  /** Lifting: a treat for the cat, falling this many seconds after the drawing appears (see Snack). */
+  snackAt?: number
 }
 
 function prefersReducedMotion(): boolean {
@@ -291,7 +296,7 @@ const LIFT = {
 const edge = (coat: Coat, width = 1.2) => (coat.outline ? { stroke: coat.outline, strokeWidth: width } : {})
 
 /** The upright head (ears, face) shared by the lifting cat and the settings face. */
-function UprightHead({ coat, clip }: { coat: Coat; clip: string }) {
+function UprightHead({ coat, clip, happyAt }: { coat: Coat; clip: string; happyAt?: number }) {
   return (
     <>
       <path d="M43 36 L42.5 14 L56 27 Z M77 36 L77.5 14 L64 27 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
@@ -305,10 +310,24 @@ function UprightHead({ coat, clip }: { coat: Coat; clip: string }) {
       <ellipse cx="60" cy="49.5" rx="8.5" ry="6.2" fill={coat.muzzle} />
       {coat.lift.face}
       {[52, 68].map((x) => (
-        <g key={x}>
-          <circle cx={x} cy="41" r="3.4" fill={coat.iris} />
-          <ellipse cx={x} cy="41" rx="1.5" ry="2.7" fill={INK} />
-          <circle cx={x + 1.1} cy="39.8" r="0.9" fill="#fff" />
+        <g key={x} transform={`translate(${x} 41)`}>
+          <g>
+            {/* closed, happy, for a while after a snack (see Snack) */}
+            {happyAt !== undefined && (
+              <animateTransform
+                attributeName="transform"
+                type="scale"
+                values="1 1;1 0.1;1 0.1;1 1"
+                keyTimes="0;0.08;0.92;1"
+                dur={`${SNACK.happyFor}s`}
+                begin={`${happyAt}s`}
+                fill="freeze"
+              />
+            )}
+            <circle r="3.4" fill={coat.iris} />
+            <ellipse rx="1.5" ry="2.7" fill={INK} />
+            <circle cx="1.1" cy="-1.2" r="0.9" fill="#fff" />
+          </g>
         </g>
       ))}
       <path d="M58 46 h4 l-2 2.2 Z" fill={coat.nose} />
@@ -318,7 +337,7 @@ function UprightHead({ coat, clip }: { coat: Coat; clip: string }) {
   )
 }
 
-export function Cat({ cat, pose, className, title }: Props) {
+export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props) {
   const id = useId()
   const coat = COATS[cat]
   const still = prefersReducedMotion()
@@ -414,6 +433,17 @@ export function Cat({ cat, pose, className, title }: Props) {
               )}
             </rect>
           ))}
+          {/* extra, thinner plates outside the main ones, moving out as those grow: [x at rest, x lifted] */}
+          {Array.from({ length: Math.min(plates, 2) }, (_, i) => i + 1).flatMap((k) =>
+            [
+              [-13 - 4 * k, -17 - 4 * k],
+              [9.5 + 4 * k, 13.5 + 4 * k],
+            ].map(([x, xUp]) => (
+              <rect key={`${k}${x}`} x={x} y="-5.25" width="3.5" height="10.5" rx="1.2" className="cat-iron">
+                {!still && <animate attributeName="x" values={`${x};${xUp};${x}`} {...LIFT} />}
+              </rect>
+            )),
+          )}
         </g>
         <clipPath id={`${id}body`}>
           <ellipse cx="60" cy="74" rx="21" ry="20" />
@@ -457,7 +487,108 @@ export function Cat({ cat, pose, className, title }: Props) {
         <circle cx="35" cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
         <circle cx="85" cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
       </g>
-      <UprightHead coat={coat} clip={`${id}head`} />
+      <UprightHead coat={coat} clip={`${id}head`} happyAt={snackAt === undefined || still ? undefined : snackAt + SNACK.happy} />
+      {snackAt !== undefined && !still && <Snack coat={coat} at={snackAt} />}
     </svg>
+  )
+}
+
+
+/**
+ * A treat for the cat: a little fish drops into its mouth, which opens to take it; it chews, the
+ * cheeks puffing, swallows (a lump going down its chest), then shuts its eyes happily (see
+ * UprightHead) and a heart rises. `at`: when the fish starts falling, in seconds of the drawing.
+ */
+function Snack({ coat, at }: { coat: Coat; at: number }) {
+  const t = (offset: number) => `${at + offset}s`
+  const once = { fill: 'freeze' as const }
+  return (
+    <g>
+      {/* the fish, falling into the mouth */}
+      <g opacity="0">
+        <set attributeName="opacity" to="1" begin={t(0)} />
+        <set attributeName="opacity" to="0" begin={t(SNACK.eaten)} />
+        <g transform="translate(70 -12)">
+          <animateTransform
+            attributeName="transform"
+            type="translate"
+            values="70 -12;60 51"
+            dur={`${SNACK.eaten}s`}
+            begin={t(0)}
+            calcMode="spline"
+            keyTimes="0;1"
+            keySplines=".5 0 .9 .6"
+            {...once}
+          />
+          <g transform="rotate(-60)">
+            <animateTransform attributeName="transform" type="rotate" values="-60;-100" dur={`${SNACK.eaten}s`} begin={t(0)} {...once} />
+            <g transform="scale(1.5)">
+              <ellipse rx="5" ry="2.6" fill="#6f9fd0" />
+              <path d="M4 0 L8.5 -3 L8.5 3 Z" fill="#6f9fd0" />
+              <circle cx="-2.6" cy="-0.6" r="0.7" fill={INK} />
+              <path d="M0 -2 q1 2 0 4" fill="none" stroke="#3f6f9f" strokeWidth="0.6" />
+            </g>
+          </g>
+        </g>
+      </g>
+      {/* the mouth, opening to take it */}
+      <g transform="translate(60 51.5)">
+        <g transform="scale(0)">
+          <animateTransform
+            attributeName="transform"
+            type="scale"
+            values="0;1;1;0"
+            keyTimes="0;0.35;0.75;1"
+            dur={`${SNACK.chew - SNACK.open}s`}
+            begin={t(SNACK.open)}
+            {...once}
+          />
+          <ellipse rx="3.4" ry="3" fill="#6b2e2e" />
+          <ellipse cy="1.4" rx="2" ry="1.1" fill="#e58c8c" />
+        </g>
+      </g>
+      {/* chewing: the cheeks puff out and back, three times */}
+      <g opacity="0">
+        <set attributeName="opacity" to="1" begin={t(SNACK.chew)} />
+        <set attributeName="opacity" to="0" begin={t(SNACK.gulp)} />
+        {[53.2, 66.8].map((x) => (
+          <g key={x} transform={`translate(${x} 50.6)`}>
+            <g transform="scale(0.6)">
+              <animateTransform
+                attributeName="transform"
+                type="scale"
+                values="0.6;1.4;1;1.4;1;1.35;0.6"
+                dur={`${SNACK.gulp - SNACK.chew}s`}
+                begin={t(SNACK.chew)}
+                {...once}
+              />
+              <ellipse rx="4.4" ry="3.6" fill={coat.muzzle} {...edge(coat, 0.8)} />
+            </g>
+          </g>
+        ))}
+        <path d="M56.8 50.6 q1.6 1.6 3.2 0 q1.6 1.6 3.2 0" fill="none" stroke={coat.mouth} strokeWidth="1" strokeLinecap="round" />
+      </g>
+      {/* the gulp: a lump going down the chest */}
+      <circle cx="60" cy="60" r="2.3" fill={coat.belly} stroke={coat.abs} strokeWidth="0.8" opacity="0">
+        <animate attributeName="cy" values="59;71" dur="0.45s" begin={t(SNACK.gulp)} {...once} />
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.7;1" dur="0.45s" begin={t(SNACK.gulp)} {...once} />
+      </circle>
+      {/* happy: eyes shut in a smile (^ ^) while the eyes are closed (see UprightHead), and hearts rising */}
+      <g fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" opacity="0">
+        <set attributeName="opacity" to="1" begin={t(SNACK.happy + 0.1)} />
+        <set attributeName="opacity" to="0" begin={t(SNACK.happy + SNACK.happyFor - 0.12)} />
+        <path d="M48.6 42 Q52 37.6 55.4 42 M64.6 42 Q68 37.6 71.4 42" />
+      </g>
+      {[
+        [80, 26, 88, 2, 0],
+        [40, 30, 33, 8, 0.35],
+      ].map(([x, y, x2, y2, delay]) => (
+        <g key={x} opacity="0" transform={`translate(${x} ${y})`}>
+          <animateTransform attributeName="transform" type="translate" values={`${x} ${y};${x2} ${y2}`} dur="1.4s" begin={t(SNACK.happy + delay)} {...once} />
+          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.6;1" dur="1.4s" begin={t(SNACK.happy + delay)} {...once} />
+          <path d="M0 -2.2 C0 -6 -6 -6 -6 -1.8 C-6 1.8 -1.5 3.9 0 6 C1.5 3.9 6 1.8 6 -1.8 C6 -6 0 -6 0 -2.2 Z" fill="#ff5c7a" />
+        </g>
+      ))}
+    </g>
   )
 }

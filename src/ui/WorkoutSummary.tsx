@@ -1,0 +1,168 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useRef, useState } from 'react'
+import { playCelebration, playSnack } from '../bell'
+import { repo } from '../data/instance'
+import { toDisplayWeight } from '../domain/calc'
+import type { Change, ExerciseOutcome } from '../domain/summary'
+import type { SetEntry } from '../domain/types'
+import { usePrefs } from '../prefsContext'
+import { Burst } from './Burst'
+import { Cat } from './Cat'
+import { SNACK } from './snack'
+import { Sheet } from './common'
+import { NotesSheet } from './HeroNotes'
+
+type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
+
+/** When the record's treat falls to the cat, after the summary appears: once the log sheet is written. */
+const SNACK_AT = 2.8
+
+const CONFETTI = ['#f5b301', '#e8590c', '#ff6b9a', '#4c8dff', '#3cc38a', '#ffd43b']
+
+const CHANGE_ICON: Record<Change, string> = { record: '★', up: '↑', same: '=', down: '↓', first: '•' }
+
+/**
+ * What a finished workout achieved: totals, muscle groups, and each exercise's top weight against
+ * last time. Right after finishing (`celebrate`), the cat lifts, with an extra plate per weight
+ * record and the records written on the log sheet beside it.
+ */
+export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: string; celebrate?: boolean; onClose(): void }) {
+  const prefs = usePrefs()
+  const { t, unit } = prefs
+  const data = useLiveQuery(async () => {
+    const [summary, exercises] = await Promise.all([repo.workoutSummary(workoutId), repo.listExercises()])
+    return { summary, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])) }
+  }, [workoutId])
+  const recordCount = data?.summary?.exercises.filter((e) => e.change === 'record').length ?? 0
+  const art = useRef<HTMLDivElement>(null)
+  const [bursts, setBursts] = useState<{ at: number; x: number; y: number; count?: number }[]>()
+  // A record explodes: once the sheet is up, a boom and confetti out of the cat, then a smaller
+  // burst at each record as the log sheet writes it.
+  useEffect(() => {
+    if (!celebrate || recordCount === 0) return
+    const timer = setTimeout(() => {
+      const box = art.current?.getBoundingClientRect()
+      const notes = art.current?.querySelector('.hero-notes')?.getBoundingClientRect()
+      if (!box) return
+      const cat = { x: box.left + Math.min(box.width / 2, 75), y: box.top + box.height / 2 }
+      setBursts([
+        { at: 0, ...cat, count: 90 },
+        ...Array.from({ length: recordCount }, (_, r) => ({
+          at: 0.9 + r * 0.45,
+          x: notes ? notes.right - 30 : cat.x,
+          y: notes ? notes.top + 40 + r * 52 : cat.y,
+          count: 35,
+        })),
+      ])
+      playCelebration()
+    }, 350)
+    // the treat's crunches as it is eaten, and the gulp
+    const snack = setTimeout(() => playSnack(SNACK.gulp - SNACK.eaten), (SNACK_AT + SNACK.eaten) * 1000)
+    return () => {
+      clearTimeout(timer)
+      clearTimeout(snack)
+    }
+  }, [celebrate, recordCount])
+
+  if (!data) return null
+  const { summary, names } = data
+  if (!summary) return null
+
+  const load = (kg: number) => prefs.num(toDisplayWeight(kg, unit), 1)
+  const lift = (l: Lift) => `${load(l.weightKg)}×${l.reps}`
+  /** The loads for a record: the old and new top weight, or the old and new best set (more reps). */
+  const recordLoads = (e: ExerciseOutcome) =>
+    e.e1rmRecord ? [lift(e.e1rmRecord.before), lift(e.e1rmRecord.now)] : [load(e.recordBeforeKg ?? 0), load(e.topWeightKg)]
+  const change = (e: ExerciseOutcome) => {
+    if (e.e1rmRecord) {
+      const { before, now } = e.e1rmRecord
+      return before.weightKg === now.weightKg
+        ? `${load(now.weightKg)} ${unit} · ${t('summary.moreReps', { from: before.reps, to: now.reps })}`
+        : `${lift(before)} → ${lift(now)} ${unit}`
+    }
+    if (e.change === 'first' || e.change === 'same' || e.lastTopWeightKg === undefined) return `${load(e.topWeightKg)} ${unit}`
+    return `${load(e.change === 'record' ? (e.recordBeforeKg ?? 0) : e.lastTopWeightKg)} → ${load(e.topWeightKg)} ${unit}`
+  }
+  const records = summary.exercises.filter((e) => e.change === 'record')
+  const title = celebrate ? t('summary.title') : `${prefs.date(summary.startedAt)} · ${prefs.time(summary.startedAt)}`
+
+  return (
+    <Sheet title={title} onClose={onClose}>
+      {bursts && <Burst bursts={bursts} colors={CONFETTI} />}
+      <div className="summary">
+        {celebrate && (
+          <div ref={art} className={recordCount > 0 ? 'hero-art summary-art exploding' : 'hero-art summary-art'}>
+            <Cat cat={prefs.cat} pose="lift" className="hero-cat" plates={records.length} snackAt={records.length > 0 ? SNACK_AT : undefined} />
+            {records.length > 0 && (
+              <NotesSheet
+                title={t('summary.recordNote')}
+                unit={unit}
+                start={0.9}
+                rows={records.map((r) => ({
+                  key: r.exerciseId,
+                  label: names.get(r.exerciseId) ?? '',
+                  loads: recordLoads(r),
+                }))}
+              />
+            )}
+          </div>
+        )}
+        {celebrate && (
+          <p className="summary-cheer">{records.length > 0 ? t('summary.cheerRecords') : t('summary.cheer')}</p>
+        )}
+
+        <dl className="summary-stats">
+          <div>
+            <dt>{t('summary.duration')}</dt>
+            <dd>{t('history.duration', { minutes: summary.minutes })}</dd>
+          </div>
+          <div>
+            <dt>{t('summary.exercises')}</dt>
+            <dd>{summary.exercises.length}</dd>
+          </div>
+          <div>
+            <dt>{t('summary.sets')}</dt>
+            <dd>{summary.sets}</dd>
+          </div>
+          <div>
+            <dt>{t('summary.volume')}</dt>
+            <dd>{prefs.weight(summary.volumeKg, 0)}</dd>
+          </div>
+        </dl>
+
+        {summary.muscleGroups.length > 0 && (
+          <>
+            <h3 className="summary-heading">{t('summary.muscles')}</h3>
+            <ul className="summary-muscles">
+              {summary.muscleGroups.map((m) => (
+                <li key={m.group}>
+                  {t(`muscle.${m.group}`)} <span className="summary-count">{m.sets}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <h3 className="summary-heading">{t('summary.exercisesHeading')}</h3>
+        <ul className="summary-exercises">
+          {summary.exercises.map((e) => (
+            <li key={e.exerciseId} className={`change-${e.change}`}>
+              <span className="summary-icon" aria-hidden="true">
+                {CHANGE_ICON[e.change]}
+              </span>
+              <span className="summary-name">{names.get(e.exerciseId)}</span>
+              <span className="summary-load">
+                {change(e)}
+                <span className="summary-change">{t(`summary.change.${e.change}`)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <button className="button primary large" onClick={onClose}>
+          {t('summary.done')}
+        </button>
+      </div>
+    </Sheet>
+  )
+}

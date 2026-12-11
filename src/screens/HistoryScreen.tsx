@@ -1,11 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { repo } from '../data/instance'
 import { summarizeSets, volumeKg } from '../domain/calc'
 import { recordWorkoutIds, summarizeSessions, type Session } from '../domain/progress'
 import type { SetEntry, Workout } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
+import { WorkoutSummary } from '../ui/WorkoutSummary'
+import { EditWorkoutSheet } from '../ui/EditWorkoutSheet'
+import { PencilIcon, TrashIcon } from '../ui/icons'
 
 /** For each exercise, the workouts in which it set a personal record. */
 function recordsByExercise(workouts: readonly Workout[], sets: readonly SetEntry[]): Map<string, Set<string>> {
@@ -35,6 +38,8 @@ export function HistoryScreen() {
     const exercises = await repo.listExercises()
     return { workouts, ...contents, exerciseById: new Map(exercises.map((e) => [e.id, e])) }
   }, [])
+  const [summaryOf, setSummaryOf] = useState<string>()
+  const [editingId, setEditingId] = useState<string>()
   const records = useMemo(
     () => (data ? recordsByExercise(data.workouts, data.sets) : new Map<string, Set<string>>()),
     [data],
@@ -45,6 +50,8 @@ export function HistoryScreen() {
 
   return (
     <div>
+      {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
+      {editingId && <EditWorkoutSheet workoutId={editingId} onClose={() => setEditingId(undefined)} />}
       {data.workouts.map((w) => {
         const sets = data.sets.filter((s) => s.workoutId === w.id && s.reps > 0)
         const minutes = Math.max(1, Math.round(((w.finishedAt ?? w.startedAt) - w.startedAt) / 60000))
@@ -52,11 +59,8 @@ export function HistoryScreen() {
           <section key={w.id} className="card">
             <div className="card-header">
               <h2>{prefs.date(w.startedAt)}</h2>
-              <button
-                className="button small danger-text"
-                onClick={() => confirm(t('history.confirmDelete')) && void repo.deleteWorkout(w.id)}
-              >
-                {t('common.delete')}
+              <button className="button small" onClick={() => setSummaryOf(w.id)}>
+                {t('history.summary')}
               </button>
             </div>
             <p className="muted small">
@@ -87,6 +91,18 @@ export function HistoryScreen() {
                   )
                 })}
             </ul>
+            <div className="routine-card-footer">
+              <button className="icon-button" onClick={() => setEditingId(w.id)} aria-label={t('history.edit')}>
+                <PencilIcon />
+              </button>
+              <button
+                className="icon-button danger-text"
+                onClick={() => confirm(t('history.confirmDelete')) && void repo.deleteWorkout(w.id)}
+                aria-label={t('history.delete')}
+              >
+                <TrashIcon />
+              </button>
+            </div>
           </section>
         )
       })}

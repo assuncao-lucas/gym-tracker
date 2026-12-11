@@ -2,8 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
-import { fromDisplayWeight, summarizeSets, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import { markPersonalRecords, personalRecords, recordTargets, summarizeSessions, type PrKind } from '../domain/progress'
+import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
+import { markPersonalRecords, personalRecords, recordTargets, summarizeSession, summarizeSessions, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -19,12 +19,21 @@ import { DeleteRoutineSheet, RoutineEditor } from '../ui/RoutineEditor'
 import { RoutineImport } from '../ui/RoutineImport'
 import { Prescription } from '../ui/Prescription'
 import { prescriptionSummary } from '../ui/prescriptionSummary'
+import { WorkoutSummary } from '../ui/WorkoutSummary'
+import { unlockAudio } from '../bell'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
   const workout = useLiveQuery(async () => (await repo.activeWorkout()) ?? null, [])
+  // the workout just finished, whose summary is showing
+  const [finished, setFinished] = useState<string>()
   if (workout === undefined) return null
-  return workout === null ? <StartScreen /> : <ActiveWorkout workout={workout} />
+  return (
+    <>
+      {workout === null ? <StartScreen /> : <ActiveWorkout workout={workout} onFinished={setFinished} />}
+      {finished && <WorkoutSummary workoutId={finished} celebrate onClose={() => setFinished(undefined)} />}
+    </>
+  )
 }
 
 /**
@@ -212,7 +221,7 @@ function BackupReminder() {
   )
 }
 
-function ActiveWorkout({ workout }: { workout: Workout }) {
+function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(workoutId: string): void }) {
   const { t, time } = usePrefs()
   const timer = useRestTimer()
   const [picking, setPicking] = useState(false)
@@ -224,6 +233,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
 
   const finish = async () => {
+    unlockAudio() // inside the tap, so that a record's celebration may sound
     const done = sets.filter(isDone).length
     const planned = sets.filter((s) => s.pending && s.reps > 0).length
     if (done === 0) {
@@ -231,8 +241,9 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
     } else if (planned > 0 && !confirm(t('workout.confirmFinishPending', { count: planned }))) {
       return
     }
-    await repo.finishWorkout(workout.id)
+    const result = await repo.finishWorkout(workout.id)
     timer.stop()
+    if (result === 'finished') onFinished(workout.id)
   }
   const discard = async () => {
     if (confirm(t('workout.confirmDiscard'))) {
@@ -378,12 +389,21 @@ function ExerciseCard({
   const { openExercise } = useNav()
   const name = prefs.exName(exercise)
 
-  // What would beat the best estimated 1RM: at last time's top weight, and one plate step up.
+  // Last time's best set (weight and reps together: the best estimated 1RM).
+  const lastBest = useMemo(
+    () => (previous?.length ? summarizeSession({ workoutId: '', date: 0, sets: previous })?.bestE1rmSet : undefined),
+    [previous],
+  )
+  // Ways to beat the record (the best estimated 1RM): more reps at the record's weight, or a plate
+  // step or two heavier with fewer reps.
   const hint = useMemo(() => {
-    if (!records.bestE1rm || !previous?.length) return []
-    const top = Math.max(...previous.map((s) => s.weightKg))
-    return recordTargets(records.bestE1rm.valueKg, [top, top + fromDisplayWeight(WEIGHT_STEP[unit], unit)], 12)
+    const best = records.bestE1rm
+    if (!best || !previous?.length) return []
+    const step = fromDisplayWeight(WEIGHT_STEP[unit], unit)
+    const base = best.set.weightKg
+    return recordTargets(best.valueKg, [base, base + step, base + 2 * step], 15)
   }, [records, previous, unit])
+  const lift = (l: { weightKg: number; reps: number }) => `${prefs.weight(l.weightKg)} × ${l.reps}`
 
   const remove = async () => {
     if (sets.length === 0 || confirm(t('workout.confirmRemoveExercise', { name }))) {
@@ -404,19 +424,33 @@ function ExerciseCard({
         </button>
       </div>
       {workoutExercise.target && <Prescription t={t} target={workoutExercise.target} />}
-      {previous && (
+      {previous && previous.length === 0 && <p className="muted small">{t('workout.firstTime')}</p>}
+      {lastBest && (
         <p className="muted small">
-          {previous.length
-            ? t('workout.lastTime', { sets: summarizeSets(previous, (kg) => prefs.weight(kg)) })
-            : t('workout.firstTime')}
+          {t('workout.lastBest', { set: lift(lastBest) })}
+          {records.bestE1rm && (
+            <>
+              <br />
+              {t('workout.record', { set: lift(records.bestE1rm.set) })}
+              {records.heaviest && records.heaviest.weightKg > records.bestE1rm.set.weightKg && (
+                <> · {t('workout.heaviest', { set: lift(records.heaviest) })}</>
+              )}
+            </>
+          )}
         </p>
       )}
       {hint.length > 0 && (
         <p className="hint small">
           <DumbbellIcon />
-          {t('workout.recordHint', {
-            targets: hint.map((h) => `${prefs.weight(h.weightKg)} × ${h.reps}`).join(` ${t('common.or')} `),
-          })}
+          <span>
+            {t('workout.recordHint', { targets: '' })}
+            {hint.map((h, i) => (
+              <span key={h.weightKg} className="nowrap">
+                {i > 0 && ' · '}
+                {lift(h)}
+              </span>
+            ))}
+          </span>
         </p>
       )}
       {sets.length > 0 && (

@@ -34,9 +34,9 @@ describe('translations', () => {
   })
 
   it('fills placeholders', () => {
-    expect(translate('en', 'workout.lastTime', { sets: '80 kg × 8' })).toBe('Last time: 80 kg × 8')
-    expect(translate('pt-BR', 'workout.lastTime', { sets: '80 kg × 8' })).toBe('Última vez: 80 kg × 8')
-    expect(translate('fr', 'workout.lastTime', { sets: '80 kg × 8' })).toBe('La dernière fois\u00a0: 80 kg × 8')
+    expect(translate('en', 'workout.record', { set: '80 kg × 8' })).toBe('Record: 80 kg × 8')
+    expect(translate('pt-BR', 'workout.record', { set: '80 kg × 8' })).toBe('Recorde: 80 kg × 8')
+    expect(translate('fr', 'workout.record', { set: '80 kg × 8' })).toBe('Record\u00a0: 80 kg × 8')
   })
 })
 

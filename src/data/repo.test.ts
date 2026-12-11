@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
+import { isDone } from '../domain/types'
 import { newId, openDatabase } from './db'
 import { Repo } from './repo'
 
@@ -228,6 +229,29 @@ describe('Repo planned sets and routines', () => {
     // reps alone change nothing else
     await repo.updateSet(sets[2].id, { reps: 8 })
     expect(await weights()).toEqual([45, 40, 45, 50])
+  })
+
+  it('corrects a finished workout: sets changed, deleted and added as done', async () => {
+    const bench = await exerciseId('benchPress')
+    const w = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(w.id, bench)
+    const [a, b] = [await repo.addSet(we.id), await repo.addSet(we.id)]
+    for (const s of [a, b]) {
+      await repo.updateSet(s.id, { weightKg: 60, reps: 8 })
+      await repo.setDone(s.id, true)
+    }
+    await repo.finishWorkout(w.id)
+
+    await repo.correctSets({
+      update: [{ id: a.id, weightKg: 62.5, reps: 8 }],
+      remove: [b.id],
+      add: [{ workoutExerciseId: we.id, weightKg: 62.5, reps: 6 }],
+    })
+    const sets = await repo.workoutSets(w.id)
+    expect(sets.map((s) => [s.weightKg, s.reps, isDone(s)])).toEqual([
+      [62.5, 8, true],
+      [62.5, 6, true],
+    ])
   })
 
   it('imports a routine with prescriptions, creating new exercises, and plans the prescribed sets', async () => {

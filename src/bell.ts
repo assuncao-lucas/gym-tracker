@@ -143,3 +143,129 @@ export function ringBell(): void {
     release()
   }, RING_MS)
 }
+
+/**
+ * A record's celebration, over any music: a firework's boom with crackles, then a short fanfare
+ * (C–E–G–C). Needs the context unlocked by the tap that finished the workout.
+ */
+export function playCelebration(): void {
+  if (!ctx) return
+  ringing = true
+  setSessionType('ambient')
+  void ctx
+    .resume()
+    .then(() => {
+      if (!ctx) return
+      const c = ctx
+      const now = c.currentTime + 0.05
+      const noise = c.createBuffer(1, c.sampleRate, c.sampleRate)
+      const data = noise.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      // the boom: a falling low thump under a burst of filtered noise
+      const thump = c.createOscillator()
+      const thumpGain = c.createGain()
+      thump.frequency.setValueAtTime(140, now)
+      thump.frequency.exponentialRampToValueAtTime(40, now + 0.35)
+      thumpGain.gain.setValueAtTime(0.0001, now)
+      thumpGain.gain.exponentialRampToValueAtTime(0.7, now + 0.01)
+      thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45)
+      thump.connect(thumpGain).connect(c.destination)
+      thump.start(now)
+      thump.stop(now + 0.5)
+      const blast = (t0: number, gain: number, cutoff: number, decay: number) => {
+        const src = c.createBufferSource()
+        const filter = c.createBiquadFilter()
+        const g = c.createGain()
+        src.buffer = noise
+        filter.type = 'lowpass'
+        filter.frequency.value = cutoff
+        g.gain.setValueAtTime(0.0001, t0)
+        g.gain.exponentialRampToValueAtTime(gain, t0 + 0.005)
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + decay)
+        src.connect(filter).connect(g).connect(c.destination)
+        src.start(t0, Math.random() * 0.5)
+        src.stop(t0 + decay + 0.02)
+      }
+      blast(now, 0.5, 1800, 0.5)
+      // crackles as the sparks spread
+      for (let i = 0; i < 12; i++) blast(now + 0.15 + Math.random() * 0.6, 0.12 + Math.random() * 0.1, 6000, 0.05)
+      // the fanfare, bright and short, ending on a held chord
+      const notes = [523.25, 659.25, 783.99, 1046.5]
+      notes.forEach((freq, i) => {
+        const t0 = now + 0.35 + i * 0.11
+        const last = i === notes.length - 1
+        for (const f of last ? [freq, 659.25, 783.99] : [freq]) {
+          const osc = c.createOscillator()
+          const g = c.createGain()
+          osc.type = 'triangle'
+          osc.frequency.value = f
+          const length = last ? 0.9 : 0.16
+          g.gain.setValueAtTime(0.0001, t0)
+          g.gain.exponentialRampToValueAtTime(last ? 0.22 : 0.3, t0 + 0.01)
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + length)
+          osc.connect(g).connect(c.destination)
+          osc.start(t0)
+          osc.stop(t0 + length + 0.05)
+        }
+      })
+    })
+    .catch(() => {})
+  clearTimeout(releaseTimer)
+  releaseTimer = setTimeout(() => {
+    ringing = false
+    release()
+  }, RING_MS)
+}
+
+/**
+ * The cat eating its treat: a few crunches, then a gulp `gulpAfter` seconds later. Needs the context
+ * unlocked by the tap that finished the workout.
+ */
+export function playSnack(gulpAfter: number): void {
+  if (!ctx) return
+  ringing = true
+  void ctx
+    .resume()
+    .then(() => {
+      if (!ctx) return
+      const c = ctx
+      const now = c.currentTime + 0.02
+      const noise = c.createBuffer(1, c.sampleRate / 4, c.sampleRate)
+      const data = noise.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      for (const t of [0, 0.32, 0.62, 0.9]) {
+        const src = c.createBufferSource()
+        const filter = c.createBiquadFilter()
+        const g = c.createGain()
+        src.buffer = noise
+        filter.type = 'bandpass'
+        filter.frequency.value = 2400
+        g.gain.setValueAtTime(0.0001, now + t)
+        g.gain.exponentialRampToValueAtTime(0.35, now + t + 0.004)
+        g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.07)
+        src.connect(filter).connect(g).connect(c.destination)
+        src.start(now + t)
+        src.stop(now + t + 0.1)
+      }
+      const t0 = now + gulpAfter
+      const osc = c.createOscillator()
+      const g = c.createGain()
+      osc.frequency.setValueAtTime(420, t0)
+      osc.frequency.exponentialRampToValueAtTime(110, t0 + 0.2)
+      g.gain.setValueAtTime(0.0001, t0)
+      g.gain.exponentialRampToValueAtTime(0.45, t0 + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24)
+      osc.connect(g).connect(c.destination)
+      osc.start(t0)
+      osc.stop(t0 + 0.3)
+    })
+    .catch(() => {})
+  clearTimeout(releaseTimer)
+  releaseTimer = setTimeout(
+    () => {
+      ringing = false
+      release()
+    },
+    (gulpAfter + 1) * 1000,
+  )
+}

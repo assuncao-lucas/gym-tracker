@@ -54,10 +54,31 @@ export function HeroNotes() {
       }))
     : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: (unit === 'lb' ? row.lb : row.kg).map(String) }))
 
+  return <NotesSheet rows={rows} unit={unit} start={START} />
+}
+
+export interface NotesRow {
+  key: string
+  label: string
+  /** The loads written one after the other, each struck through before the next. */
+  loads: string[]
+}
+
+/**
+ * A handwritten log sheet: each row's loads are struck through and the next one written after it,
+ * one row after the other, from `start` seconds. An optional title is written first, at the top.
+ */
+export function NotesSheet({ rows, unit, start, title }: { rows: NotesRow[]; unit: string; start: number; title?: string }) {
   // long names (real exercises) get a line of their own, with the loads on the line below
   const stacked = rows.some((row) => row.label.length > 12)
+  const classes = ['hero-notes', stacked && 'stacked', title && 'titled'].filter(Boolean).join(' ')
   return (
-    <div className={stacked ? 'hero-notes stacked' : 'hero-notes'} aria-hidden="true">
+    <div className={classes} aria-hidden="true">
+      {title && (
+        <span className="hero-notes-title hero-notes-load written" style={{ '--write': `${start - STEP}s` } as CSSProperties}>
+          {title}
+        </span>
+      )}
       <span className="hero-notes-unit">{unit}</span>
       <ul>
         {rows.map((row, r) => (
@@ -66,7 +87,7 @@ export function HeroNotes() {
             <span className="hero-notes-loads">
               {row.loads.map((load, i) => {
                 // row r's i-th change: strike the old load, then write the new one
-                const at = START + r * 0.45 + (i - 1) * STEP * 2
+                const at = start + r * 0.45 + (i - 1) * STEP * 2
                 const style = { '--write': `${at + STEP * 0.6}s`, '--strike': `${at + STEP * 2}s` } as CSSProperties
                 const classes = ['hero-notes-load', i > 0 && 'written', i < row.loads.length - 1 && 'struck'].filter(Boolean).join(' ')
                 return (
