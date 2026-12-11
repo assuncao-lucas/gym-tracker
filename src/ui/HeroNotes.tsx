@@ -2,6 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { CSSProperties } from 'react'
 import { repo } from '../data/instance'
 import { toDisplayWeight } from '../domain/calc'
+import type { Exercise } from '../domain/types'
+import type { Progression } from '../domain/progress'
 import type { MessageKey } from '../i18n/en'
 import { usePrefs } from '../prefsContext'
 
@@ -16,6 +18,14 @@ const EXAMPLE: { label: MessageKey; kg: number[]; lb: number[] }[] = [
 const START = 1.7
 const STEP = 0.55
 
+type SheetData = { progressions: Progression[]; exercises: Exercise[] }
+
+/**
+ * The last data the sheet was drawn from, kept for the rest of the session: coming back to the start
+ * screen draws the sheet at once from it instead of waiting for the query, which then refreshes it.
+ */
+let lastData: SheetData | undefined
+
 /**
  * A training log sheet beside the cat, in the same handwriting as the start line: each load is
  * struck through and a heavier one written after it, one row after the other. It shows the user's
@@ -24,9 +34,16 @@ const STEP = 0.55
 export function HeroNotes() {
   const prefs = usePrefs()
   const { t, unit } = prefs
-  const progressions = useLiveQuery(() => repo.recentProgressions(), [])
-  const exercises = useLiveQuery(() => repo.listExercises(), [])
-  if (!progressions || !exercises) return null // still loading: no flash of the example
+  const data = useLiveQuery(
+    async () => {
+      const [progressions, exercises] = await Promise.all([repo.recentProgressions(), repo.listExercises()])
+      return (lastData = { progressions, exercises })
+    },
+    [],
+    lastData,
+  )
+  if (!data) return null // first load of the session: no flash of the example
+  const { progressions, exercises } = data
 
   const names = new Map(exercises.map((e) => [e.id, prefs.exName(e)]))
   const rows = progressions.length

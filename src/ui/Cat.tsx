@@ -277,6 +277,9 @@ function prefersReducedMotion(): boolean {
 
 /** SMIL timing shared by the lifting arms and dumbbells: press up, then lower, over 1.6 s. */
 const LIFT = {
+  // an explicit begin, however small: with the default (0), an SVG added after the page has loaded
+  // (coming back to the start screen) sat out the whole first cycle before moving
+  begin: '0.01s',
   dur: '1.6s',
   repeatCount: 'indefinite',
   keyTimes: '0;0.45;1',
