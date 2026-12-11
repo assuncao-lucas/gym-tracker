@@ -238,6 +238,13 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 
    Then the same setup on `pump` and a release.
 
+## Later: ideas for the start screen (to do)
+
+- **Progress summary:** a short line on the start screen about recent progress, e.g. "this week: 2 records, +5 kg on the bench press", so the progress (now inside each exercise's page) is visible every day.
+- **First impression for newcomers:** before there is any data, say where to start: import a trainer's PDF, create a routine, or start a free workout. Matters if the app is ever shared.
+
+Suggested 2026-12-11 and kept for later by the user.
+
 ## Later: gendered wording (to do)
 
 When accounts can record the user's gender (only if they choose to give it), texts in languages with grammatical gender use the matching form: Portuguese "Pronto/Pronta", French "Prêt/Prête", Spanish "¿Listo/Lista para…?", "Bem-vindo/Bem-vinda" and the like. Without that information, keep the current wording or a neutral phrasing. Implementation idea: translation keys with optional `.f`/`.m` variants picked by a profile field, falling back to the plain key. Requested 2026-12-11.
@@ -272,4 +279,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.9.1:** long French and Spanish labels no longer get cut off: segmented choices share the row equally and wrap inside their button, the routine buttons drop to their own line when they do not fit, and the rest bar is more compact on 320 px screens.
 - **v0.9.2:** the handwritten words no longer lose their last letter on iPhone: Caveat's glyphs overhang their box and Safari clipped the animated element to it, so the handwriting and the ":)" get padding.
 - **v0.10.0:** the start screen shows what the app is for: a handwritten log sheet beside the cat whose loads are struck through and raised one row after another (after the "subir carga" correction), and the cat's dumbbell plates grow as it presses them up and shrink as it lowers them (not in the still icon).
+- **v0.11.0:** the log sheet shows the user's own progress: up to three exercises whose top weight rose most recently, with the last weights at which it rose (an example until there are any; long names get their own line). The handwriting animation plays on the first visit of the day only; the cat always lifts.
 - **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups). M7 is on hold until the native app.

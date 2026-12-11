@@ -141,3 +141,35 @@ export function recordTargets(
   }
   return targets
 }
+
+/** How an exercise's load went up: the top weights at which it rose, oldest first. */
+export interface Progression {
+  exerciseId: string
+  loadsKg: number[]
+  /** When the last of those raises happened (workout start, epoch ms). */
+  lastRaiseAt: number
+}
+
+/**
+ * The exercises whose top weight went up most recently, for the start screen's log sheet: each with
+ * the last `steps` weights at which its top weight rose (20, 20, 22, 21, 24 → 20, 22, 24). Only
+ * exercises that rose at least once, newest raise first.
+ */
+export function recentProgressions(
+  summariesByExercise: ReadonlyMap<string, readonly SessionSummary[]>,
+  max = 3,
+  steps = 3,
+): Progression[] {
+  const result: Progression[] = []
+  for (const [exerciseId, summaries] of summariesByExercise) {
+    const raises: { kg: number; at: number }[] = []
+    for (const s of summaries) {
+      if (s.topWeightKg <= 0) continue
+      const best = raises.at(-1)
+      if (!best || s.topWeightKg > best.kg) raises.push({ kg: s.topWeightKg, at: s.date })
+    }
+    if (raises.length < 2) continue
+    result.push({ exerciseId, loadsKg: raises.slice(-steps).map((r) => r.kg), lastRaiseAt: raises.at(-1)!.at })
+  }
+  return result.sort((a, b) => b.lastRaiseAt - a.lastRaiseAt).slice(0, max)
+}

@@ -4,6 +4,7 @@ import {
   recordTargets,
   metricValue,
   personalRecords,
+  recentProgressions,
   recordWorkoutIds,
   summarizeSession,
   summarizeSessions,
@@ -103,5 +104,30 @@ describe('recordTargets', () => {
   })
   it('leaves out weights needing too many reps, and zero', () => {
     expect(recordTargets(120, [0, 50, 100])).toEqual([{ weightKg: 100, reps: 7 }])
+  })
+})
+
+describe('recentProgressions', () => {
+  const sessions = (tops: number[], start = 0) =>
+    summarizeSessions(tops.map((kg, i) => ({ workoutId: `w${start + i}`, date: start + i, sets: [{ weightKg: kg, reps: 8 }] })))
+
+  it('keeps the weights at which the top weight rose, the last three, newest raise first', () => {
+    const picked = recentProgressions(
+      new Map([
+        ['curl', sessions([20, 20, 22, 21, 24, 26], 0)], // last raise at day 5
+        ['bench', sessions([60, 65], 10)], // last raise at day 11
+        ['flat', sessions([40, 40, 38], 20)], // never rose
+        ['plank', sessions([0, 0], 30)], // bodyweight
+      ]),
+    )
+    expect(picked).toEqual([
+      { exerciseId: 'bench', loadsKg: [60, 65], lastRaiseAt: 11 },
+      { exerciseId: 'curl', loadsKg: [22, 24, 26], lastRaiseAt: 5 },
+    ])
+  })
+
+  it('returns at most three exercises', () => {
+    const many = new Map([1, 2, 3, 4].map((n) => [`e${n}`, sessions([10, 10 + n], n * 10)] as const))
+    expect(recentProgressions(many).map((p) => p.exerciseId)).toEqual(['e4', 'e3', 'e2'])
   })
 })

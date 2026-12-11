@@ -2,7 +2,7 @@
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
 import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
-import type { Session } from '../domain/progress'
+import { recentProgressions, summarizeSessions, type Progression, type Session } from '../domain/progress'
 import { plannedReps } from '../domain/routineImport'
 import { newId, withoutPending, type GymDB } from './db'
 
@@ -166,6 +166,28 @@ export class Repo {
     return workouts
       .map((w) => ({ workoutId: w.id, date: w.startedAt, sets: sets.filter((s) => s.workoutId === w.id) }))
       .sort((a, b) => a.date - b.date)
+  }
+
+  /** The exercises whose load went up most recently (see recentProgressions). */
+  async recentProgressions(): Promise<Progression[]> {
+    const workouts = new Map(
+      (await this.db.workouts.toArray()).filter((w) => alive(w) && w.finishedAt !== undefined).map((w) => [w.id, w]),
+    )
+    const sessions = new Map<string, Map<string, Session>>()
+    for (const set of await this.db.sets.toArray()) {
+      const workout = workouts.get(set.workoutId)
+      if (!workout || !alive(set) || !isDone(set)) continue
+      const byWorkout = sessions.get(set.exerciseId) ?? new Map<string, Session>()
+      sessions.set(set.exerciseId, byWorkout)
+      const session = byWorkout.get(workout.id) ?? { workoutId: workout.id, date: workout.startedAt, sets: [] }
+      byWorkout.set(workout.id, session)
+      session.sets.push(set)
+    }
+    const exercises = new Set((await this.listExercises()).map((e) => e.id))
+    const summaries = new Map(
+      [...sessions].filter(([id]) => exercises.has(id)).map(([id, byWorkout]) => [id, summarizeSessions([...byWorkout.values()])]),
+    )
+    return recentProgressions(summaries)
   }
 
   /**

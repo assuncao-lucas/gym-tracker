@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, summarizeSets, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
@@ -61,6 +61,19 @@ function HeroLine({ text }: { text: string }) {
   )
 }
 
+const INTRO_KEY = 'gym-tracker.introDay'
+const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local
+
+/**
+ * Whether the start screen's handwriting plays (the correction, the log sheet): on the first visit
+ * of the day only; afterwards it is shown already written. The cat keeps lifting either way.
+ */
+function useDailyIntro(): boolean {
+  const [play] = useState(() => localStorage.getItem(INTRO_KEY) !== today())
+  useEffect(() => localStorage.setItem(INTRO_KEY, today()), [])
+  return play
+}
+
 /** No workout running: start an empty one, or one from a routine. */
 function StartScreen() {
   const prefs = usePrefs()
@@ -73,11 +86,12 @@ function StartScreen() {
   const [importing, setImporting] = useState<File | null>(null)
   const [deleting, setDeleting] = useState<Routine | null>(null)
   const pdfInput = useRef<HTMLInputElement>(null)
+  const intro = useDailyIntro()
 
   return (
     <div className="start-screen">
       <BackupReminder />
-      <div className="hero">
+      <div className={intro ? 'hero' : 'hero no-intro'}>
         <div className="hero-art">
           <Cat cat={prefs.cat} pose="lift" className="hero-cat" />
           <HeroNotes />

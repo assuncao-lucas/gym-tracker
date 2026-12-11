@@ -1607,3 +1607,70 @@ textarea {
     color: color-mix(in srgb, var(--ink) 55%, transparent);
   }
 }
+
+/* after the first visit of the day the handwriting is shown already written (the cat still lifts) */
+.hero.no-intro .pun-old::after,
+.hero.no-intro .pun-fix,
+.hero.no-intro .hand-smile,
+.hero.no-intro .hero-notes-load,
+.hero.no-intro .hero-notes-load::after {
+  animation: none;
+}
+
+.hero.no-intro .hero-notes-load.struck {
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.hero-notes {
+  max-width: 200px;
+}
+
+.hero-notes li {
+  min-width: 0;
+}
+
+.hero-notes-ex {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* room for the overhanging ink */
+  padding-right: 0.1em;
+}
+
+.hero-notes.stacked {
+  width: 190px;
+}
+
+.hero-notes.stacked li {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.hero-notes.stacked .hero-notes-ex {
+  font-size: 0.85em;
+}
+
+.hero-notes.stacked .hero-notes-loads {
+  justify-content: flex-end;
+}
+
+@media (max-width: 380px) {
+  .hero-notes.stacked {
+    width: 170px;
+  }
+  .hero-art {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 359px) {
+  .hero-art .hero-cat {
+    width: 118px;
+    height: 118px;
+  }
+  .hero-notes {
+    font-size: 17px;
+    padding-left: 20px;
+  }
+}

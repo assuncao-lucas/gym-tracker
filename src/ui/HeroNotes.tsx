@@ -1,9 +1,12 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import type { CSSProperties } from 'react'
+import { repo } from '../data/instance'
+import { toDisplayWeight } from '../domain/calc'
 import type { MessageKey } from '../i18n/en'
 import { usePrefs } from '../prefsContext'
 
-/** The loads on the sheet, each crossed out and replaced by the next (kg, and lb for lb users). */
-const ROWS: { label: MessageKey; kg: number[]; lb: number[] }[] = [
+/** Shown until the user's own loads have gone up: kg, and lb for lb users. */
+const EXAMPLE: { label: MessageKey; kg: number[]; lb: number[] }[] = [
   { label: 'hero.notes.bench', kg: [60, 65, 70], lb: [135, 145, 155] },
   { label: 'hero.notes.squat', kg: [80, 90], lb: [175, 195] },
   { label: 'hero.notes.row', kg: [50, 55], lb: [110, 120] },
@@ -15,35 +18,49 @@ const STEP = 0.55
 
 /**
  * A training log sheet beside the cat, in the same handwriting as the start line: each load is
- * struck through and a heavier one written after it, one row after the other. Decoration only.
+ * struck through and a heavier one written after it, one row after the other. It shows the user's
+ * own recent raises (recentProgressions), or an example before there are any. Decoration only.
  */
 export function HeroNotes() {
-  const { t, unit } = usePrefs()
+  const prefs = usePrefs()
+  const { t, unit } = prefs
+  const progressions = useLiveQuery(() => repo.recentProgressions(), [])
+  const exercises = useLiveQuery(() => repo.listExercises(), [])
+  if (!progressions || !exercises) return null // still loading: no flash of the example
+
+  const names = new Map(exercises.map((e) => [e.id, prefs.exName(e)]))
+  const rows = progressions.length
+    ? progressions.map((p) => ({
+        key: p.exerciseId,
+        label: names.get(p.exerciseId) ?? '',
+        loads: p.loadsKg.map((kg) => prefs.num(toDisplayWeight(kg, unit), 1)),
+      }))
+    : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: (unit === 'lb' ? row.lb : row.kg).map(String) }))
+
+  // long names (real exercises) get a line of their own, with the loads on the line below
+  const stacked = rows.some((row) => row.label.length > 12)
   return (
-    <div className="hero-notes" aria-hidden="true">
+    <div className={stacked ? 'hero-notes stacked' : 'hero-notes'} aria-hidden="true">
       <span className="hero-notes-unit">{unit}</span>
       <ul>
-        {ROWS.map((row, r) => {
-          const loads = unit === 'lb' ? row.lb : row.kg
-          return (
-            <li key={row.label}>
-              <span className="hero-notes-ex">{t(row.label)}</span>
-              <span className="hero-notes-loads">
-                {loads.map((load, i) => {
-                  // row r's i-th change: strike the old load, then write the new one
-                  const at = START + r * 0.45 + (i - 1) * STEP * 2
-                  const style = { '--write': `${at + STEP * 0.6}s`, '--strike': `${at + STEP * 2}s` } as CSSProperties
-                  const classes = ['hero-notes-load', i > 0 && 'written', i < loads.length - 1 && 'struck'].filter(Boolean).join(' ')
-                  return (
-                    <span key={i} className={classes} style={style}>
-                      {load}
-                    </span>
-                  )
-                })}
-              </span>
-            </li>
-          )
-        })}
+        {rows.map((row, r) => (
+          <li key={row.key}>
+            <span className="hero-notes-ex">{row.label}</span>
+            <span className="hero-notes-loads">
+              {row.loads.map((load, i) => {
+                // row r's i-th change: strike the old load, then write the new one
+                const at = START + r * 0.45 + (i - 1) * STEP * 2
+                const style = { '--write': `${at + STEP * 0.6}s`, '--strike': `${at + STEP * 2}s` } as CSSProperties
+                const classes = ['hero-notes-load', i > 0 && 'written', i < row.loads.length - 1 && 'struck'].filter(Boolean).join(' ')
+                return (
+                  <span key={i} className={classes} style={style}>
+                    {load}
+                  </span>
+                )
+              })}
+            </span>
+          </li>
+        ))}
       </ul>
     </div>
   )
