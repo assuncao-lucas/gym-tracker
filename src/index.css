@@ -1267,7 +1267,10 @@ textarea {
 .pun-fix {
   position: absolute;
   left: 50%;
-  bottom: 76%;
+  bottom: calc(76% - 0.15em);
+  /* Caveat's letters overhang their box (a final "e" or "o" by ~0.08em); Safari clips an animated
+     element's painting to its box, so give the ink room on every side. */
+  padding: 0.15em 0.25em;
   white-space: nowrap;
   transform: translateX(-50%) rotate(-7deg);
   animation: pun-write 0.35s ease-out 0.8s both;
@@ -1276,7 +1279,8 @@ textarea {
 /* The ":)" after the line: last, after the correction; alone in languages without one. */
 .hand-smile {
   display: inline-block;
-  margin-left: 0.3em;
+  margin-left: 0.15em;
+  padding: 0 0.15em; /* room for the overhanging ink, as in .pun-fix */
   transform: rotate(-7deg);
   animation: hand-smile 0.35s ease-out 0.5s both;
 }
