@@ -61,16 +61,20 @@ function HeroLine({ text }: { text: string }) {
   )
 }
 
-const INTRO_KEY = 'gym-tracker.introDay'
-const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local
+/** Whether the start screen's handwriting has played since the app was opened. */
+let introPlayed = false
 
 /**
- * Whether the start screen's handwriting plays (the correction, the log sheet): on the first visit
- * of the day only; afterwards it is shown already written. The cat keeps lifting either way.
+ * Whether the start screen's handwriting plays (the correction, the log sheet): the first time the
+ * screen shows after the app is opened; coming back to it later shows it already written. The cat
+ * keeps lifting either way.
  */
-function useDailyIntro(): boolean {
-  const [play] = useState(() => localStorage.getItem(INTRO_KEY) !== today())
-  useEffect(() => localStorage.setItem(INTRO_KEY, today()), [])
+function useIntro(): boolean {
+  const [play] = useState(() => !introPlayed)
+  useEffect(() => {
+    introPlayed = true
+    localStorage.removeItem('gym-tracker.introDay') // the once-a-day flag of v0.11.0
+  }, [])
   return play
 }
 
@@ -86,7 +90,7 @@ function StartScreen() {
   const [importing, setImporting] = useState<File | null>(null)
   const [deleting, setDeleting] = useState<Routine | null>(null)
   const pdfInput = useRef<HTMLInputElement>(null)
-  const intro = useDailyIntro()
+  const intro = useIntro()
 
   return (
     <div className="start-screen">

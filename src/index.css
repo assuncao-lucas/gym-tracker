@@ -1608,7 +1608,7 @@ textarea {
   }
 }
 
-/* after the first visit of the day the handwriting is shown already written (the cat still lifts) */
+/* back on the start screen after it has played, the handwriting is shown already written (the cat still lifts) */
 .hero.no-intro .pun-old::after,
 .hero.no-intro .pun-fix,
 .hero.no-intro .hand-smile,
