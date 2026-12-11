@@ -55,3 +55,12 @@ export function TrashIcon() {
     </svg>
   )
 }
+
+/** A pencil, for edit buttons. */
+export function PencilIcon() {
+  return (
+    <svg className="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+    </svg>
+  )
+}

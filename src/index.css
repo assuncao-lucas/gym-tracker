@@ -1044,9 +1044,60 @@ legend {
 }
 
 .routine-exercises li {
+  padding: 4px 4px 8px 14px;
+}
+
+.routine-exercise-row {
   display: flex;
   align-items: center;
-  padding: 4px 4px 4px 14px;
+}
+
+.routine-target-toggle {
+  text-align: left;
+  color: var(--accent);
+  padding: 0 0 4px;
+}
+
+.target-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 10px 4px 0;
+}
+
+.target-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stepper output {
+  min-width: 3.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.stepper .button {
+  min-width: 48px;
+}
+
+textarea {
+  font: inherit;
+  font-size: 17px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  width: 100%;
+  resize: vertical;
 }
 
 .routine-exercise-name {
@@ -1347,4 +1398,10 @@ legend {
   display: flex;
   justify-content: flex-end;
   margin: -6px -10px -10px 0;
+}
+
+.routine-card-footer .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

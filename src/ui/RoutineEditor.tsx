@@ -1,12 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { repo } from '../data/instance'
-import type { Routine } from '../domain/types'
+import type { ExerciseTarget, Routine } from '../domain/types'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
 import { ExercisePicker } from './ExercisePicker'
+import { prescriptionSummary } from './prescriptionSummary'
+import { cleanTarget } from '../domain/routineImport'
+import { TargetFields } from './TargetFields'
 
-/** Create or edit a routine: its name and its exercises, in order. */
+/** Create or edit a routine: its name, its exercises in order, and each one's prescription. */
 export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose(): void }) {
   const prefs = usePrefs()
   const { t } = prefs
@@ -16,6 +19,9 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
   const [ids, setIds] = useState<string[]>(routine?.exerciseIds ?? [])
   const [picking, setPicking] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [targets, setTargets] = useState<Record<string, ExerciseTarget>>(routine?.targets ?? {})
+  // the exercise whose prescription is open for editing
+  const [open, setOpen] = useState<string | null>(null)
 
   const visible = ids.filter((id) => exerciseById.has(id))
   const move = (index: number, by: number) => {
@@ -51,7 +57,12 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
         onSubmit={async (e) => {
           e.preventDefault()
           if (!canSave) return
-          await repo.saveRoutine({ id: routine?.id, name, exerciseIds: visible })
+          const cleaned: Record<string, ExerciseTarget> = {}
+          for (const id of visible) {
+            const target = targets[id] && cleanTarget(targets[id])
+            if (target) cleaned[id] = target
+          }
+          await repo.saveRoutine({ id: routine?.id, name, exerciseIds: visible, targets: cleaned })
           onClose()
         }}
       >
@@ -68,7 +79,8 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
 
         <ol className="list routine-exercises">
           {visible.map((id, i) => (
-            <li key={id}>
+            <li key={id} className="routine-exercise">
+              <div className="routine-exercise-row">
               <span className="routine-exercise-name">{prefs.exName(exerciseById.get(id)!)}</span>
               <button type="button" className="icon-button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('routines.moveUp')}>
                 ↑
@@ -90,6 +102,24 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
               >
                 ✕
               </button>
+              </div>
+              <button
+                type="button"
+                className="link-button small routine-target-toggle"
+                aria-expanded={open === id}
+                onClick={() => setOpen(open === id ? null : id)}
+              >
+                {(targets[id] && prescriptionSummary(t, cleanTarget(targets[id]) ?? {})) || t('target.add')}
+                {' '}
+                <span aria-hidden="true">{open === id ? '▴' : '▾'}</span>
+              </button>
+              {open === id && (
+                <TargetFields
+                  label={prefs.exName(exerciseById.get(id)!)}
+                  target={targets[id] ?? {}}
+                  onChange={(target) => setTargets({ ...targets, [id]: target })}
+                />
+              )}
             </li>
           ))}
         </ol>

@@ -10,7 +10,7 @@ import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
-import { DumbbellIcon, TrashIcon } from '../ui/icons'
+import { DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { correctedText, parseCorrection } from '../ui/correction'
 import { useSync } from '../syncContext'
@@ -147,6 +147,9 @@ function StartScreen() {
                 </p>
               )}
               <div className="routine-card-footer">
+                <button className="icon-button" onClick={() => setEditing(r)} aria-label={t('routines.edit')}>
+                  <PencilIcon />
+                </button>
                 <button className="icon-button danger-text" onClick={() => setDeleting(r)} aria-label={t('routines.delete')}>
                   <TrashIcon />
                 </button>

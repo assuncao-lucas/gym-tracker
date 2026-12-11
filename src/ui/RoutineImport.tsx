@@ -1,13 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { repo } from '../data/instance'
-import { guessMuscleGroup, matchExercise, parseRoutineText } from '../domain/routineImport'
+import { cleanTarget, guessMuscleGroup, matchExercise, parseRoutineText } from '../domain/routineImport'
 import { MUSCLE_GROUPS, type ExerciseTarget, type MuscleGroup } from '../domain/types'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
 import { groupByMuscle } from './exerciseList'
 import { readPdfLines } from './pdfText'
 import { prescriptionDetails, prescriptionSummary } from './prescriptionSummary'
+import { TargetFields } from './TargetFields'
 
 const NEW = 'new'
 
@@ -33,6 +34,8 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
   const exercises = useLiveQuery(() => repo.listExercises(), [])
   const [state, setState] = useState<State>({ phase: 'reading' })
   const [saving, setSaving] = useState(false)
+  // the row whose prescription is open for editing
+  const [open, setOpen] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -97,8 +100,8 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
             name: state.name,
             items: state.rows.map((r) =>
               r.choice === NEW
-                ? { newExercise: { name: r.name, muscleGroup: r.group }, target: r.target }
-                : { exerciseId: r.choice, target: r.target },
+                ? { newExercise: { name: r.name, muscleGroup: r.group }, target: cleanTarget(r.target) ?? {} }
+                : { exerciseId: r.choice, target: cleanTarget(r.target) ?? {} },
             ),
           })
           onClose()
@@ -143,12 +146,24 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
                   ))}
                 </select>
               )}
-              <span className="muted small">{prescriptionSummary(t, row.target)}</span>
-              {prescriptionDetails(t, row.target).map((line, j) => (
-                <span key={j} className="muted small prescription-notes">
-                  {line}
-                </span>
-              ))}
+              <button
+                type="button"
+                className="link-button small routine-target-toggle"
+                aria-expanded={open === i}
+                onClick={() => setOpen(open === i ? null : i)}
+              >
+                {prescriptionSummary(t, cleanTarget(row.target) ?? {}) || t('target.add')}{' '}
+                <span aria-hidden="true">{open === i ? '▴' : '▾'}</span>
+              </button>
+              {open === i ? (
+                <TargetFields label={row.name} target={row.target} onChange={(target) => update(i, { target })} />
+              ) : (
+                prescriptionDetails(t, cleanTarget(row.target) ?? {}).map((line, j) => (
+                  <span key={j} className="muted small prescription-notes">
+                    {line}
+                  </span>
+                ))
+              )}
             </li>
           ))}
         </ol>

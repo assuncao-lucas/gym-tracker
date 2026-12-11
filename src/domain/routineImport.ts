@@ -139,3 +139,13 @@ export function plannedReps(target: ExerciseTarget | undefined, count = target?.
   if (scheme.length === 0) scheme = [0]
   return Array.from({ length: count }, (_, i) => scheme[Math.min(i, scheme.length - 1)])
 }
+
+/** A prescription without empty fields; undefined when nothing is left. */
+export function cleanTarget(target: ExerciseTarget): ExerciseTarget | undefined {
+  const clean: ExerciseTarget = {}
+  if (target.sets) clean.sets = target.sets
+  if (target.reps?.trim()) clean.reps = target.reps.trim()
+  if (target.restSeconds !== undefined) clean.restSeconds = target.restSeconds
+  if (target.notes?.trim()) clean.notes = target.notes.trim()
+  return Object.keys(clean).length ? clean : undefined
+}

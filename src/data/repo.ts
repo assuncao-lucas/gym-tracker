@@ -266,7 +266,7 @@ export class Repo {
         }
         if (!id) continue
         exerciseIds.push(id)
-        targets[id] ??= item.target
+        if (Object.keys(item.target).length) targets[id] ??= item.target
       }
       return this.saveRoutine({ name: input.name, exerciseIds, targets, importedExerciseIds: created })
     })

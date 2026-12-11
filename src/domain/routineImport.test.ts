@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_EXERCISES } from './builtinExercises'
-import { guessMuscleGroup, ladderSteps, matchExercise, parseRoutineText, plannedReps, restLabel } from './routineImport'
+import { cleanTarget, guessMuscleGroup, ladderSteps, matchExercise, parseRoutineText, plannedReps, restLabel } from './routineImport'
 import type { Exercise } from './types'
 
 /** The text lines of a real sheet from "O Personal Digital" (both pages). */
@@ -176,5 +176,12 @@ describe('prescription helpers', () => {
       [20, 15, 12, 10],
     ])
     expect(plannedReps({ sets: 4, notes: '1x12\n1x10' })).toEqual([12, 10, 10, 10])
+  })
+})
+
+describe('cleanTarget', () => {
+  it('drops empty fields, and an empty prescription altogether', () => {
+    expect(cleanTarget({ sets: 3, reps: ' 12 ', notes: '  ', restSeconds: 0 })).toEqual({ sets: 3, reps: '12', restSeconds: 0 })
+    expect(cleanTarget({ reps: '', notes: '' })).toBeUndefined()
   })
 })
