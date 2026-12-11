@@ -21,6 +21,8 @@ export const en = {
   'workout.confirmFinishEmpty': 'No sets were logged. Discard this workout instead?',
   'workout.empty': 'Add an exercise to begin.',
   'workout.addExercise': 'Add exercise',
+  'workout.loadRoutine': 'Or load a routine',
+  'workout.chooseRoutine': 'Choose a routine…',
   'workout.addSet': 'Add set',
   'workout.lastTime': 'Last time: {sets}',
   'workout.firstTime': 'First time logging this exercise.',

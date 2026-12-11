@@ -21,6 +21,8 @@ export const es: Messages = {
   'workout.confirmFinishEmpty': 'No se registró ninguna serie. ¿Descartar el entreno?',
   'workout.empty': 'Añade un ejercicio para empezar.',
   'workout.addExercise': 'Añadir ejercicio',
+  'workout.loadRoutine': 'O carga una rutina',
+  'workout.chooseRoutine': 'Elegir rutina…',
   'workout.addSet': 'Añadir serie',
   'workout.lastTime': 'La última vez: {sets}',
   'workout.firstTime': 'Primera vez que registras este ejercicio.',

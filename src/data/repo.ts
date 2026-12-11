@@ -332,20 +332,33 @@ export class Repo {
    * Starts a workout with the routine's exercises, each with its prescribed number of sets (or as
    * many as last time), pre-filled with last time's weight and reps, or else the prescribed reps.
    */
+  /** Starts a workout from a routine (or adds the routine to the one already running). */
   async startRoutine(routineId: string): Promise<Workout> {
     const tables = [this.db.routines, this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets]
     return this.db.transaction('rw', tables, async () => {
+      const workout = await this.startWorkout()
+      await this.loadRoutine(workout.id, routineId)
+      return workout
+    })
+  }
+
+  /**
+   * Adds a routine's exercises to a workout, with its prescriptions, each planned with last time's
+   * sets (or the prescribed ones); exercises already in the workout keep their sets.
+   */
+  async loadRoutine(workoutId: string, routineId: string): Promise<void> {
+    const tables = [this.db.routines, this.db.exercises, this.db.workoutExercises, this.db.sets]
+    await this.db.transaction('rw', tables, async () => {
       const routine = await this.db.routines.get(routineId)
       if (!alive(routine)) throw new Error('Routine not found')
       const exercises = new Map((await this.listExercises()).map((e) => [e.id, e]))
-      const workout = await this.startWorkout()
       for (const exerciseId of routine.exerciseIds) {
         if (!exercises.has(exerciseId)) continue // deleted since the routine was saved
-        const we = await this.addExerciseToWorkout(workout.id, exerciseId)
+        const we = await this.addExerciseToWorkout(workoutId, exerciseId)
         const target = routine.targets?.[exerciseId]
         if (target && !we.target) await this.db.workoutExercises.update(we.id, { target, updatedAt: Date.now() })
         if ((await this.db.sets.where({ workoutExerciseId: we.id }).filter(alive).count()) > 0) continue
-        const previous = await this.previousSets(exerciseId, workout.id)
+        const previous = await this.previousSets(exerciseId, workoutId)
         const now = Date.now()
         const count = target?.sets ?? Math.max(previous.length, 1)
         const reps = plannedReps(target, count)
@@ -356,7 +369,7 @@ export class Repo {
         await this.db.sets.bulkAdd(
           plan.map((p, i) => ({
             id: newId(),
-            workoutId: workout.id,
+            workoutId,
             workoutExerciseId: we.id,
             exerciseId,
             order: i,
@@ -368,7 +381,6 @@ export class Repo {
           })),
         )
       }
-      return workout
     })
   }
 

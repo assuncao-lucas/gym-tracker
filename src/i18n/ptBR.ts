@@ -21,6 +21,8 @@ export const ptBR: Messages = {
   'workout.confirmFinishEmpty': 'Nenhuma série foi registrada. Descartar este treino?',
   'workout.empty': 'Adicione um exercício para começar.',
   'workout.addExercise': 'Adicionar exercício',
+  'workout.loadRoutine': 'Ou carregue uma rotina',
+  'workout.chooseRoutine': 'Escolher rotina…',
   'workout.addSet': 'Adicionar série',
   'workout.lastTime': 'Última vez: {sets}',
   'workout.firstTime': 'Primeira vez registrando este exercício.',

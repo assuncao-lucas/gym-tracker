@@ -190,6 +190,19 @@ describe('Repo planned sets and routines', () => {
     expect(of(wes[0].id)).toEqual([[80, 8, true], [80, 6, true]])
     expect(of(wes[1].id)).toEqual([[0, 0, true]])
 
+    // Loading it into a workout started empty plans the same sets.
+    await repo.deleteWorkout(w2.id)
+    const w3 = await repo.startWorkout()
+    await repo.loadRoutine(w3.id, routine.id)
+    const wes3 = await repo.workoutExercises(w3.id)
+    expect(wes3.map((we) => we.exerciseId)).toEqual([bench, squat])
+    const sets3 = await repo.workoutSets(w3.id)
+    expect(sets3.filter((s) => s.workoutExerciseId === wes3[0].id).map((s) => [s.weightKg, s.reps, s.pending])).toEqual([
+      [80, 8, true],
+      [80, 6, true],
+    ])
+    await repo.deleteWorkout(w3.id)
+
     // Renaming keeps the id; deleting hides it.
     await repo.saveRoutine({ id: routine.id, name: 'A', exerciseIds: [squat] })
     expect((await repo.listRoutines()).map((r) => [r.id, r.name])).toEqual([[routine.id, 'A']])

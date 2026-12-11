@@ -282,4 +282,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.11.0:** the log sheet shows the user's own progress: up to three exercises whose top weight rose most recently, with the last weights at which it rose (an example until there are any; long names get their own line). The handwriting animation plays on the first visit of the day only; the cat always lifts.
 - **v0.11.1:** the cat starts lifting at once when coming back to the start screen (SMIL animations without an explicit begin sat out their first cycle in an SVG added by script); the log sheet is drawn at once from the last data of the session.
 - **v0.11.2:** the handwriting animation plays each time the app is opened (instead of once a day); coming back to the start screen shows it already written.
+- **v0.12.0:** a workout started empty offers a routine dropdown ("Or load a routine"), which loads the routine into it like starting the routine would (prescriptions, last time's sets).
 - **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups). M7 is on hold until the native app.

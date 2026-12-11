@@ -21,6 +21,8 @@ export const fr: Messages = {
   'workout.confirmFinishEmpty': 'Aucune série enregistrée. Abandonner plutôt cette séance ?',
   'workout.empty': 'Ajoutez un exercice pour commencer.',
   'workout.addExercise': 'Ajouter un exercice',
+  'workout.loadRoutine': 'Ou chargez un programme',
+  'workout.chooseRoutine': 'Choisir un programme…',
   'workout.addSet': 'Ajouter une série',
   'workout.lastTime': 'La dernière fois : {sets}',
   'workout.firstTime': 'Première fois que vous enregistrez cet exercice.',

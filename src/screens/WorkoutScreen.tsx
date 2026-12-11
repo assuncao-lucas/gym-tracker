@@ -220,6 +220,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const workoutExercises = useLiveQuery(() => repo.workoutExercises(workout.id), [workout.id], [])
   const sets = useLiveQuery(() => repo.workoutSets(workout.id), [workout.id], [])
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
+  const routines = useLiveQuery(() => repo.listRoutines(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
 
   const finish = async () => {
@@ -255,6 +256,21 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
       </div>
 
       {workoutExercises.length === 0 && <p className="muted center">{t('workout.empty')}</p>}
+      {workoutExercises.length === 0 && routines.length > 0 && (
+        <label className="load-routine">
+          {t('workout.loadRoutine')}
+          <select value="" onChange={(e) => e.target.value && void repo.loadRoutine(workout.id, e.target.value)}>
+            <option value="" disabled>
+              {t('workout.chooseRoutine')}
+            </option>
+            {routines.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {workoutExercises.map((we) => {
         const exercise = exerciseById.get(we.exerciseId)
