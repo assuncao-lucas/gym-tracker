@@ -12,6 +12,8 @@ interface Marks {
   head?: ReactNode
   body?: ReactNode
   tail?: ReactNode
+  /** Drawn on the muzzle, under the nose and mouth. */
+  face?: ReactNode
 }
 
 interface Coat {
@@ -130,9 +132,17 @@ const TORTIE: Coat = {
   },
 }
 
-/* ---- the white one: white with a brown tabby cap, saddle and tail, a ginger chin spot ----------- */
+/* ---- the white one: white with a brown tabby cap, saddle and tail, and a mustache under the nose ----------- */
 const TABBY = '#9b7b5c'
 const TABBY_STRIPE = '#5d4431'
+/** A mustache-like patch on each side under the nose, mirrored about the nose's x. */
+const mustache = (d: string, mirrorX: number) => (
+  <>
+    <path d={d} fill={MUSTACHE} />
+    <path d={d} fill={MUSTACHE} transform={`translate(${2 * mirrorX} 0) scale(-1 1)`} />
+  </>
+)
+const MUSTACHE = '#a9845c'
 const WHITE_TABBY: Coat = {
   fur: '#fbfaf7',
   limb: '#fbfaf7',
@@ -145,7 +155,7 @@ const WHITE_TABBY: Coat = {
   nose: '#e8a08c',
   iris: '#c8d23a',
   lid: INK,
-  mouth: '#7a6050',
+  mouth: '#4e3828',
   whisker: '#a89888',
   outline: '#cfc8bf',
   lift: {
@@ -156,7 +166,6 @@ const WHITE_TABBY: Coat = {
           fill={TABBY}
         />
         {stripes('M51 26 l1 5 M69 26 l-1 5 M44 31 l2.5 4 M76 31 l-2.5 4 M40 39 l4 1 M80 39 l-4 1', TABBY_STRIPE, 1.8)}
-        <ellipse cx="57" cy="57.2" rx="3.6" ry="2.1" fill="#dd9a5e" />
       </>
     ),
     body: (
@@ -165,6 +174,7 @@ const WHITE_TABBY: Coat = {
         {stripes('M37 61 l7 1.5 M36 68 l8 0.5 M37 75 l7 -0.5', TABBY_STRIPE, 2)}
       </>
     ),
+    face: mustache('M59.9 47.7 C58.9 46.6 55.4 46.4 53.5 47.7 C52.2 48.7 52.3 50.8 53.6 51.6 C55.1 52.5 57.8 51.7 59.1 50.3 C59.9 49.5 60.1 48.4 59.9 47.7 Z', 60),
     tail: stripes('M92 76 l5 -1 M95 68 l4 2 M86 85 l2 4', TABBY_STRIPE, 2),
   },
   sleep: {
@@ -183,6 +193,7 @@ const WHITE_TABBY: Coat = {
         {stripes('M62 55 l1 6 M72 54 l1 7 M82 56 l0 6', TABBY_STRIPE, 2)}
       </>
     ),
+    face: mustache('M35.9 80.8 C35.1 79.9 32.3 79.7 30.8 80.8 C29.8 81.6 29.9 83.2 30.9 83.8 C32.1 84.5 34.2 83.9 35.2 82.8 C35.8 82.2 36 81.4 35.9 80.8 Z', 36),
     tail: stripes('M70 92 l1 4.5 M80 91.5 l1 4.5', TABBY_STRIPE, 2),
   },
 }
@@ -283,6 +294,7 @@ function UprightHead({ coat, clip }: { coat: Coat; clip: string }) {
       <g clipPath={`url(#${clip})`}>{coat.lift.head}</g>
       {coat.outline && <ellipse cx="60" cy="42" rx="20" ry="17" fill="none" {...edge(coat)} />}
       <ellipse cx="60" cy="49.5" rx="8.5" ry="6.2" fill={coat.muzzle} />
+      {coat.lift.face}
       {[52, 68].map((x) => (
         <g key={x}>
           <circle cx={x} cy="41" r="3.4" fill={coat.iris} />
@@ -334,6 +346,7 @@ export function Cat({ cat, pose, className, title }: Props) {
         <g clipPath={`url(#${id}head)`}>{coat.sleep.head}</g>
         {coat.outline && <ellipse cx="36" cy="76" rx="17" ry="14" fill="none" {...edge(coat)} />}
         <ellipse cx="36" cy="82" rx="7" ry="5" fill={coat.muzzle} />
+        {coat.sleep.face}
         <path d="M26 75 q3 2.4 6 0 M40 75 q3 2.4 6 0" fill="none" stroke={coat.lid} strokeWidth="1.3" strokeLinecap="round" />
         <path d="M34.3 79.5 h3.4 l-1.7 1.8 Z" fill={coat.nose} />
         <ellipse cx="48" cy="90" rx="7" ry="3.6" fill={coat.paw} {...edge(coat, 1)} />

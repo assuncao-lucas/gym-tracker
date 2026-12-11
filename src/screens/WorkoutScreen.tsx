@@ -12,6 +12,7 @@ import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
 import { DumbbellIcon } from '../ui/icons'
 import { Cat } from '../ui/Cat'
+import { correctedText, parseCorrection } from '../ui/correction'
 import { useSync } from '../syncContext'
 import { RoutineEditor } from '../ui/RoutineEditor'
 
@@ -20,6 +21,40 @@ export function WorkoutScreen() {
   const workout = useLiveQuery(async () => (await repo.activeWorkout()) ?? null, [])
   if (workout === undefined) return null
   return workout === null ? <StartScreen /> : <ActiveWorkout workout={workout} />
+}
+
+/**
+ * The start screen's line, signed with a handwritten ":)". When the language has a handwritten
+ * correction ("Bora [treinar|malhar] hoje?"), the old word is struck through and the new one
+ * written over it first.
+ */
+function HeroLine({ text }: { text: string }) {
+  const c = parseCorrection(text)
+  const smile = (
+    <span className="hand-smile" aria-hidden="true">
+      :)
+    </span>
+  )
+  if (!c)
+    return (
+      <p className="hero-line">
+        {text}
+        {smile}
+      </p>
+    )
+  return (
+    <p className="hero-line" aria-label={correctedText(text)}>
+      <span aria-hidden="true">
+        {c.before}
+        <span className="pun">
+          <span className="pun-old">{c.old}</span>
+          <span className="pun-fix">{c.fix}</span>
+        </span>
+        {c.after}
+      </span>
+      {smile}
+    </p>
+  )
 }
 
 /** No workout running: start an empty one, or one from a routine. */
@@ -37,7 +72,7 @@ function StartScreen() {
       <BackupReminder />
       <div className="hero">
         <Cat cat={prefs.cat} pose="lift" className="hero-cat" />
-        <p className="hero-line">{t('workout.heroLine')}</p>
+        <HeroLine text={t('workout.heroLine')} />
       </div>
       <button className="button primary large" onClick={() => void repo.startWorkout()}>
         {t('workout.start')}

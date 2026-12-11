@@ -152,6 +152,7 @@ export const en = {
   'rest.skip': 'End rest',
   'rest.startManual': 'Start the rest timer',
   'settings.rest': 'Rest between sets',
+  // May hold one handwritten correction, `[old|new]` (see ui/correction.ts); the Portuguese one does.
   'workout.heroLine': 'Ready for today’s workout?',
   'account.title': 'Account',
   'account.why': 'Sign in to keep your workouts in the cloud, safe if you lose or change your phone.',
