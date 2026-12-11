@@ -240,7 +240,9 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 A web app cannot get the rest bell fully right on iPhone: Safari only lets a page choose the audio session *type*. "Ambient" mixes with music but the silent switch mutes it; "playback" rings in silent mode but stops other apps' music (Spotify does not resume). A native app can use "playback" with *mix with others* or *duck others*. Locked-screen alarms also need a native app.
 - [ ] **Wrap the same React app with Capacitor** (no rewrite; Dexie and Supabase sync stay as they are).
 - [ ] **Small native plugin for the bell:** set `AVAudioSession` to `.playback` with `.duckOthers` while it rings, so it sounds in silent mode and the music only dips for a moment.
-- [ ] **Local notification at the end of the rest**, so the alarm fires with the screen locked or in another app. Its sound obeys silent mode; going through it needs Apple's Critical Alerts entitlement, which a fitness app is unlikely to get.
+- [ ] **Rest alarm that works offline**, with the screen locked or in another app, and no server (it would replace M7):
+  - **AlarmKit** (iOS 26+): the app schedules a countdown alarm like the Clock app's. It rings through silent mode and Focus, and shows the countdown on the Lock Screen and Dynamic Island. ±15 s reschedules it and "End rest" cancels it. Needs a one-time authorization and a small Swift plugin. Check the API when starting.
+  - **Fallback for older iOS:** a local notification scheduled at rest start, with the bell bundled as its sound. It obeys silent mode (vibration only there).
 - [ ] **Needs:** a Mac with Xcode (I have none for now), and the Apple Developer Program (US$ 99/year) for TestFlight; with a free account the installed app expires every 7 days.
 - [ ] Keep publishing the web app too (two release paths).
 
