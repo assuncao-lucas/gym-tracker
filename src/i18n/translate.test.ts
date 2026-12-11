@@ -1,26 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import { en } from './en'
+import { fr } from './fr'
 import { ptBR } from './ptBR'
 import { detectLanguage, exerciseName, findExerciseNamed, normalizeForSearch, translate } from './translate'
 
 describe('translations', () => {
-  it('Portuguese defines exactly the English keys, none empty', () => {
-    expect(Object.keys(ptBR).sort()).toEqual(Object.keys(en).sort())
-    for (const [key, value] of Object.entries(ptBR)) expect(value, key).not.toBe('')
+  it.each([['Portuguese', ptBR], ['French', fr]])('%s defines exactly the English keys, none empty', (_, dict) => {
+    expect(Object.keys(dict).sort()).toEqual(Object.keys(en).sort())
+    for (const [key, value] of Object.entries(dict)) expect(value, key).not.toBe('')
   })
 
-  it('Portuguese uses the same placeholders as English', () => {
+  it.each([['Portuguese', ptBR], ['French', fr]])('%s uses the same placeholders as English', (_, dict) => {
     const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
-      expect(placeholders(ptBR[key]), key).toEqual(placeholders(en[key]))
+      expect(placeholders(dict[key]), key).toEqual(placeholders(en[key]))
     }
   })
 
-  it('every built-in exercise has a name in both languages', () => {
+  it('every built-in exercise has a name in every language', () => {
     for (const { key } of BUILTIN_EXERCISES) {
       expect(en).toHaveProperty(`exercise.${key}`)
       expect(ptBR).toHaveProperty(`exercise.${key}`)
+      expect(fr).toHaveProperty(`exercise.${key}`)
     }
   })
 
@@ -32,15 +34,18 @@ describe('translations', () => {
   it('fills placeholders', () => {
     expect(translate('en', 'workout.lastTime', { sets: '80 kg × 8' })).toBe('Last time: 80 kg × 8')
     expect(translate('pt-BR', 'workout.lastTime', { sets: '80 kg × 8' })).toBe('Última vez: 80 kg × 8')
+    expect(translate('fr', 'workout.lastTime', { sets: '80 kg × 8' })).toBe('La dernière fois\u00a0: 80 kg × 8')
   })
 })
 
 describe('detectLanguage', () => {
-  it('picks Portuguese for any pt-* language, English otherwise', () => {
+  it('picks Portuguese for any pt-* language, then French, English otherwise', () => {
     expect(detectLanguage(['pt-BR'])).toBe('pt-BR')
     expect(detectLanguage(['pt-PT', 'en'])).toBe('pt-BR')
     expect(detectLanguage(['en-US', 'pt-BR'])).toBe('pt-BR')
     expect(detectLanguage(['en-US'])).toBe('en')
+    expect(detectLanguage(['fr-FR', 'en'])).toBe('fr')
+    expect(detectLanguage(['fr-CA', 'pt-BR'])).toBe('pt-BR')
     expect(detectLanguage([])).toBe('en')
   })
 })

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { toDisplayWeight } from './domain/calc'
 import type { WeightUnit } from './domain/types'
 import { detectLanguage, exerciseName, LANGUAGES, translate, type Language } from './i18n/translate'
+import { CAT_KEY, loadCat } from './cats'
 import { PrefsContext, REST_OPTIONS, type Prefs } from './prefsContext'
 import { APPEARANCE_KEY, applyTheme, loadAppearance, loadTheme, THEME_KEY } from './theme'
 
@@ -40,6 +41,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   const [theme, setThemeState] = useState(loadTheme)
   const [appearance, setAppearanceState] = useState(loadAppearance)
+  const [cat, setCatState] = useState(loadCat)
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -87,6 +89,11 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(APPEARANCE_KEY, value)
         setAppearanceState(value)
       },
+      cat,
+      setCat(value) {
+        localStorage.setItem(CAT_KEY, value)
+        setCatState(value)
+      },
       lastBackupAt,
       markBackedUp(at) {
         localStorage.setItem(BACKUP_KEY, String(at))
@@ -100,7 +107,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       time: (ms) => timeFormat.format(ms),
       date: (ms) => dateFormat.format(ms),
     }
-  }, [lang, unit, lastBackupAt, restSeconds, restAuto, theme, appearance])
+  }, [lang, unit, lastBackupAt, restSeconds, restAuto, theme, appearance, cat])
 
   return <PrefsContext.Provider value={prefs}>{children}</PrefsContext.Provider>
 }

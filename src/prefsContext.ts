@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { Exercise, WeightUnit } from './domain/types'
 import type { MessageKey } from './i18n/en'
 import type { Language, Params } from './i18n/translate'
+import type { CatId } from './cats'
 import type { Appearance, Theme } from './theme'
 
 /** The rest lengths offered in Settings, in seconds. */
@@ -29,6 +30,9 @@ export interface Prefs {
   setTheme(theme: Theme): void
   appearance: Appearance
   setAppearance(appearance: Appearance): void
+  /** Whose coat the mascot wears. */
+  cat: CatId
+  setCat(cat: CatId): void
   /** When the last backup file was saved (this device), if ever. */
   lastBackupAt: number | undefined
   markBackedUp(at: number): void

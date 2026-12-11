@@ -14,7 +14,7 @@ function csvRows(prefs: Prefs, data: BackupData): (string | number)[][] {
   const { t, unit } = prefs
   const decimal = (v: number) => {
     const s = String(Math.round(v * 100) / 100)
-    return prefs.lang === 'pt-BR' ? s.replace('.', ',') : s
+    return prefs.lang !== 'en' ? s.replace('.', ',') : s
   }
   const alive = <T extends { deletedAt?: number }>(r: T) => !r.deletedAt
   const exercises = new Map(data.exercises.map((e) => [e.id, e]))
@@ -88,7 +88,7 @@ export function BackupSection() {
           setMessage({ text: t('backup.saved') })
         }
       } else {
-        const csv = toCsv(csvRows(prefs, data), prefs.lang === 'pt-BR' ? ';' : ',')
+        const csv = toCsv(csvRows(prefs, data), prefs.lang !== 'en' ? ';' : ',')
         await saveFile(`pump-${fileDate(now)}.csv`, 'text/csv', csv)
       }
     } catch (e) {

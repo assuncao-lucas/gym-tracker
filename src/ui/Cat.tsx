@@ -1,0 +1,418 @@
+import { useId, type ReactNode } from 'react'
+import type { CatId } from '../cats'
+
+/**
+ * The app's mascot, in the coat of one of four real cats. Each coat is the same drawing with its own
+ * colours plus markings, which are clipped to the head or the body so they never spill outside them.
+ * Colours are fixed: the same in every theme.
+ */
+const INK = '#2b1d14'
+
+interface Marks {
+  head?: ReactNode
+  body?: ReactNode
+  tail?: ReactNode
+}
+
+interface Coat {
+  fur: string
+  /** Arms (and tail, unless `tail` is set). */
+  limb: string
+  tail?: string
+  ear?: string
+  earInner: string
+  muzzle: string
+  belly: string
+  paw: string
+  nose: string
+  iris: string
+  /** Closed eyes and mouth: must read on the coat. */
+  lid: string
+  mouth: string
+  whisker: string
+  /** A thin line around the coat, for one that would vanish into a light or a dark page. */
+  outline?: string
+  lift: Marks
+  sleep: Marks
+}
+
+const stripes = (d: string, color: string, width = 2.2) => (
+  <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" />
+)
+
+/* ---- the orange girl: pale ginger, faint stripes, white muzzle and chin, green-gold eyes ---------- */
+const GINGER_STRIPE = '#cf7d3d'
+const ORANGE: Coat = {
+  fur: '#eda462',
+  limb: '#e6994f',
+  earInner: '#f4b9aa',
+  muzzle: '#fff4e6',
+  belly: '#fde9cf',
+  paw: '#fff4e6',
+  nose: '#e8958b',
+  iris: '#c3c77e',
+  lid: INK,
+  mouth: '#7a5240',
+  whisker: '#a8866c',
+  lift: {
+    head: (
+      <>
+        {stripes('M55 26 l1 6.5 M60 25 l0 7.5 M65 26 l-1 6.5', GINGER_STRIPE)}
+        {stripes('M40.5 41 l5 1 M41 46 l5 0 M79.5 41 l-5 1 M79 46 l-5 0', GINGER_STRIPE, 1.8)}
+        <ellipse cx="60" cy="57" rx="9" ry="4" fill="#fff4e6" />
+      </>
+    ),
+    body: stripes('M41 66 l6 1 M40 73 l6 0 M41 80 l6 -1 M79 66 l-6 1 M80 73 l-6 0 M79 80 l-6 -1', GINGER_STRIPE),
+    tail: stripes('M92 76 l5 -1 M95 68 l4 2 M86 85 l2 4', GINGER_STRIPE, 2),
+  },
+  sleep: {
+    head: stripes('M32 63.5 l1 5 M37 63 l0 5.5 M42 64 l-1 5', GINGER_STRIPE, 2),
+    body: stripes('M58 60 q4 6 2 12 M70 59 q4 7 2 14 M82 63 q3 6 1 12', GINGER_STRIPE, 2.4),
+    tail: stripes('M70 92 l1 4.5 M80 91.5 l1 4.5', GINGER_STRIPE, 2),
+  },
+}
+
+/* ---- the tortoiseshell: near-black with caramel mottling, yellow-green eyes ---------------------- */
+const CARAMEL = '#c27a3e'
+const RUST = '#a5602d'
+const HONEY = '#d99f62'
+const TORTIE: Coat = {
+  fur: '#3a2a23',
+  limb: '#33251f',
+  earInner: '#7d554b',
+  muzzle: '#634433',
+  belly: '#3a2a23',
+  paw: '#2f221c',
+  nose: '#1c1310',
+  iris: '#d2c64a',
+  lid: HONEY,
+  mouth: '#1c1310',
+  whisker: '#dccdbd',
+  outline: '#5c4334',
+  lift: {
+    head: (
+      <>
+        <ellipse cx="47" cy="32" rx="9" ry="6" transform="rotate(-25 47 32)" fill={CARAMEL} />
+        <ellipse cx="73" cy="49" rx="7" ry="6" fill={RUST} />
+        <circle cx="65" cy="29" r="2.6" fill={HONEY} />
+        <circle cx="43" cy="47" r="2.2" fill={RUST} />
+        <ellipse cx="60" cy="57" rx="7" ry="3.2" fill={CARAMEL} />
+      </>
+    ),
+    body: (
+      <>
+        <ellipse cx="60" cy="72" rx="6" ry="10" fill={RUST} />
+        <ellipse cx="59" cy="66" rx="3.5" ry="4" fill={HONEY} />
+        <ellipse cx="46" cy="66" rx="7" ry="5" transform="rotate(-20 46 66)" fill={CARAMEL} />
+        <ellipse cx="74" cy="82" rx="7" ry="8" fill={RUST} />
+        <circle cx="70" cy="60" r="2.8" fill={CARAMEL} />
+      </>
+    ),
+    tail: <path d="M86 87.5 C92 86 95 82 96.5 78" fill="none" stroke={CARAMEL} strokeWidth="6" strokeLinecap="round" />,
+  },
+  sleep: {
+    head: (
+      <>
+        <ellipse cx="29" cy="68" rx="7" ry="5" transform="rotate(-20 29 68)" fill={CARAMEL} />
+        <ellipse cx="45" cy="80" rx="5" ry="4" fill={RUST} />
+        <circle cx="40" cy="66" r="2" fill={HONEY} />
+      </>
+    ),
+    body: (
+      <>
+        <ellipse cx="56" cy="66" rx="9" ry="6" transform="rotate(-15 56 66)" fill={CARAMEL} />
+        <ellipse cx="81" cy="73" rx="8" ry="7" fill={RUST} />
+        <circle cx="69" cy="80" r="3.5" fill={HONEY} />
+        <circle cx="72" cy="63" r="2.4" fill={HONEY} />
+      </>
+    ),
+    tail: <ellipse cx="66" cy="95" rx="6" ry="2.6" fill={CARAMEL} />,
+  },
+}
+
+/* ---- the white one: white with a brown tabby cap, saddle and tail, a ginger chin spot ----------- */
+const TABBY = '#9b7b5c'
+const TABBY_STRIPE = '#5d4431'
+const WHITE_TABBY: Coat = {
+  fur: '#fbfaf7',
+  limb: '#fbfaf7',
+  tail: TABBY,
+  ear: TABBY,
+  earInner: '#f2bab2',
+  muzzle: '#ffffff',
+  belly: '#ffffff',
+  paw: '#ffffff',
+  nose: '#e8a08c',
+  iris: '#c8d23a',
+  lid: INK,
+  mouth: '#7a6050',
+  whisker: '#a89888',
+  outline: '#cfc8bf',
+  lift: {
+    head: (
+      <>
+        <path
+          d="M36 47 C40 40 46 37 52 37 C55 34 57 30 57.5 22 L62.5 22 C63 30 65 34 68 37 C74 37 80 40 84 47 L84 18 L36 18 Z"
+          fill={TABBY}
+        />
+        {stripes('M51 26 l1 5 M69 26 l-1 5 M44 31 l2.5 4 M76 31 l-2.5 4 M40 39 l4 1 M80 39 l-4 1', TABBY_STRIPE, 1.8)}
+        <ellipse cx="57" cy="57.2" rx="3.6" ry="2.1" fill="#dd9a5e" />
+      </>
+    ),
+    body: (
+      <>
+        <ellipse cx="42" cy="68" rx="9" ry="15" fill={TABBY} />
+        {stripes('M37 61 l7 1.5 M36 68 l8 0.5 M37 75 l7 -0.5', TABBY_STRIPE, 2)}
+      </>
+    ),
+    tail: stripes('M92 76 l5 -1 M95 68 l4 2 M86 85 l2 4', TABBY_STRIPE, 2),
+  },
+  sleep: {
+    head: (
+      <>
+        <path
+          d="M19 79 C22 73 27 71 32 71 C34 69 35 66 35.5 60 L37.5 60 C37.5 66 38.5 69 40.5 71 C45 71 50 73 53 79 L53 58 L19 58 Z"
+          fill={TABBY}
+        />
+        {stripes('M29 64.5 l1 4 M44 64.5 l-1 4', TABBY_STRIPE, 1.8)}
+      </>
+    ),
+    body: (
+      <>
+        <ellipse cx="72" cy="61" rx="24" ry="9" fill={TABBY} />
+        {stripes('M62 55 l1 6 M72 54 l1 7 M82 56 l0 6', TABBY_STRIPE, 2)}
+      </>
+    ),
+    tail: stripes('M70 92 l1 4.5 M80 91.5 l1 4.5', TABBY_STRIPE, 2),
+  },
+}
+
+/* ---- the dilute calico: white, taupe and apricot patches around the eyes, fawn back, pale blue eyes - */
+const TAUPE = '#9e8c82'
+const APRICOT = '#ddb48e'
+const FAWN = '#d9c1a6'
+const DILUTE: Coat = {
+  fur: '#fbf8f3',
+  limb: '#fbf8f3',
+  tail: '#bfa892',
+  ear: TAUPE,
+  earInner: '#f0bab0',
+  muzzle: '#ffffff',
+  belly: '#ffffff',
+  paw: '#ffffff',
+  nose: '#e4a796',
+  iris: '#a8c6dc',
+  lid: INK,
+  mouth: '#7a6458',
+  whisker: '#a89a90',
+  outline: '#d3cac0',
+  lift: {
+    head: (
+      <>
+        <path d="M36 50 C38 46 41 46 45 47 C50 48 55 47 56 42 C56.5 37 55.5 31 56.5 24 L56.5 18 L36 18 Z" fill={TAUPE} />
+        <path d="M84 50 C82 46 79 46 75 47 C70 48 65 47 64 42 C63.5 37 64.5 31 63.5 24 L63.5 18 L84 18 Z" fill={TAUPE} />
+        <ellipse cx="69.5" cy="41.5" rx="7" ry="5.8" fill={APRICOT} />
+        <ellipse cx="63" cy="46" rx="4" ry="2.6" fill="#f3dcc4" />
+      </>
+    ),
+    body: (
+      <>
+        <ellipse cx="43" cy="72" rx="8" ry="17" fill={FAWN} />
+        <ellipse cx="77" cy="72" rx="8" ry="17" fill={FAWN} />
+        <ellipse cx="41" cy="66" rx="4" ry="5" fill={TAUPE} />
+      </>
+    ),
+    tail: stripes('M92 76 l5 -1 M95 68 l4 2', TAUPE, 2),
+  },
+  sleep: {
+    head: (
+      <>
+        <path d="M19 80 C22 77 26 78 30 78 C33 77 34.5 74 34.5 70 L34.5 58 L19 58 Z" fill={TAUPE} />
+        <path d="M53 80 C50 77 46 78 42 78 C39 77 37.5 74 37.5 70 L37.5 58 L53 58 Z" fill={TAUPE} />
+        <ellipse cx="44" cy="74" rx="6" ry="4.5" fill={APRICOT} />
+      </>
+    ),
+    body: (
+      <>
+        <ellipse cx="72" cy="62" rx="25" ry="10" fill={FAWN} />
+        <ellipse cx="62" cy="61" rx="6" ry="4.5" fill={TAUPE} />
+        <ellipse cx="85" cy="66" rx="5" ry="4" fill={APRICOT} />
+      </>
+    ),
+  },
+}
+
+const COATS: Record<CatId, Coat> = { orange: ORANGE, tortie: TORTIE, whiteTabby: WHITE_TABBY, dilute: DILUTE }
+
+export type CatPose = 'sleep' | 'lift' | 'face'
+
+interface Props {
+  cat: CatId
+  pose: CatPose
+  className?: string
+  /** Accessible name; without one the drawing is decorative. */
+  title?: string
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** SMIL timing shared by the lifting arms and dumbbells: press up, then lower, over 1.6 s. */
+const LIFT = {
+  dur: '1.6s',
+  repeatCount: 'indefinite',
+  keyTimes: '0;0.45;1',
+  calcMode: 'spline',
+  keySplines: '.4 0 .2 1;.4 0 .2 1',
+} as const
+
+/** Props that outline a shape for pale coats. */
+const edge = (coat: Coat, width = 1.2) => (coat.outline ? { stroke: coat.outline, strokeWidth: width } : {})
+
+/** The upright head (ears, face) shared by the lifting cat and the settings face. */
+function UprightHead({ coat, clip }: { coat: Coat; clip: string }) {
+  return (
+    <>
+      <path d="M43 36 L42.5 14 L56 27 Z M77 36 L77.5 14 L64 27 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M46 31 L46 19.5 L53 27 Z M74 31 L74 19.5 L67 27 Z" fill={coat.earInner} />
+      <clipPath id={clip}>
+        <ellipse cx="60" cy="42" rx="20" ry="17" />
+      </clipPath>
+      <ellipse cx="60" cy="42" rx="20" ry="17" fill={coat.fur} />
+      <g clipPath={`url(#${clip})`}>{coat.lift.head}</g>
+      {coat.outline && <ellipse cx="60" cy="42" rx="20" ry="17" fill="none" {...edge(coat)} />}
+      <ellipse cx="60" cy="49.5" rx="8.5" ry="6.2" fill={coat.muzzle} />
+      {[52, 68].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy="41" r="3.4" fill={coat.iris} />
+          <ellipse cx={x} cy="41" rx="1.5" ry="2.7" fill={INK} />
+          <circle cx={x + 1.1} cy="39.8" r="0.9" fill="#fff" />
+        </g>
+      ))}
+      <path d="M58 46 h4 l-2 2.2 Z" fill={coat.nose} />
+      <path d="M60 48.2 v1.4 M56.8 50.6 q1.6 1.6 3.2 0 q1.6 1.6 3.2 0" fill="none" stroke={coat.mouth} strokeWidth="1" strokeLinecap="round" />
+      <path d="M48 49 l-9 -1 M48 51 l-9 2 M72 49 l9 -1 M72 51 l9 2" stroke={coat.whisker} strokeWidth="0.7" strokeLinecap="round" />
+    </>
+  )
+}
+
+export function Cat({ cat, pose, className, title }: Props) {
+  const id = useId()
+  const coat = COATS[cat]
+  const still = prefersReducedMotion()
+  const a11y = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true }
+
+  if (pose === 'face') {
+    return (
+      <svg className={className} viewBox="36 11 48 50" {...a11y}>
+        <UprightHead coat={coat} clip={`${id}head`} />
+      </svg>
+    )
+  }
+
+  if (pose === 'sleep') {
+    const tail = 'M94 88 C90 96 52 97 40 92'
+    return (
+      <svg className={className} viewBox="14 18 106 82" {...a11y}>
+        <clipPath id={`${id}body`}>
+          <path d="M30 90 C26 66 50 56 70 58 C92 60 100 76 96 90 Z" />
+        </clipPath>
+        <clipPath id={`${id}head`}>
+          <ellipse cx="36" cy="76" rx="17" ry="14" />
+        </clipPath>
+        {/* body, curled up */}
+        <path d="M30 90 C26 66 50 56 70 58 C92 60 100 76 96 90 Z" fill={coat.fur} {...edge(coat)} />
+        <g clipPath={`url(#${id}body)`}>{coat.sleep.body}</g>
+        {coat.outline && <path d={tail} fill="none" stroke={coat.outline} strokeWidth="8.4" strokeLinecap="round" />}
+        <path d={tail} fill="none" stroke={coat.tail ?? coat.limb} strokeWidth="6.5" strokeLinecap="round" />
+        {coat.sleep.tail}
+        {/* head resting on the floor */}
+        <path d="M22 70 L21 54 L32 62 Z M44 62 L46 50 L52 63 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
+        <path d="M24.5 66 L24 58 L29.5 63 Z M45.5 62 L46.5 55 L49.5 62 Z" fill={coat.earInner} />
+        <ellipse cx="36" cy="76" rx="17" ry="14" fill={coat.fur} />
+        <g clipPath={`url(#${id}head)`}>{coat.sleep.head}</g>
+        {coat.outline && <ellipse cx="36" cy="76" rx="17" ry="14" fill="none" {...edge(coat)} />}
+        <ellipse cx="36" cy="82" rx="7" ry="5" fill={coat.muzzle} />
+        <path d="M26 75 q3 2.4 6 0 M40 75 q3 2.4 6 0" fill="none" stroke={coat.lid} strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M34.3 79.5 h3.4 l-1.7 1.8 Z" fill={coat.nose} />
+        <ellipse cx="48" cy="90" rx="7" ry="3.6" fill={coat.paw} {...edge(coat, 1)} />
+        {/* its dumbbell, waiting */}
+        <g transform="translate(108 92) scale(0.85)">
+          <rect x="-9" y="-1.2" width="18" height="2.4" rx="1" className="cat-bar" />
+          <rect x="-11" y="-5" width="5" height="10" rx="1.5" className="cat-iron" />
+          <rect x="6" y="-5" width="5" height="10" rx="1.5" className="cat-iron" />
+        </g>
+        {/* Zzz */}
+        <g fontFamily="system-ui, sans-serif" fontWeight="700" fill="#9a9aa5">
+          {[
+            { x: 52, y: 46, size: 8, letter: 'z' },
+            { x: 60, y: 36, size: 11, letter: 'Z' },
+            { x: 70, y: 26, size: 14, letter: 'Z' },
+          ].map((z, i) => (
+            <text key={i} x={z.x} y={z.y} fontSize={z.size} opacity={still ? 1 : 0}>
+              {z.letter}
+              {!still && (
+                <>
+                  <animate attributeName="opacity" values="0;1;0" dur="3s" begin={`${i}s`} repeatCount="indefinite" />
+                  <animateTransform attributeName="transform" type="translate" values="0 4;4 -4" dur="3s" begin={`${i}s`} repeatCount="indefinite" />
+                </>
+              )}
+            </text>
+          ))}
+        </g>
+      </svg>
+    )
+  }
+
+  const tail = 'M78 86 C96 90 100 72 92 64 C88 60 84 64 87 67'
+  const arms = [
+    ['M45 64 Q30 52 33 30', 'M45 64 Q31 40 35 12'],
+    ['M75 64 Q90 52 87 30', 'M75 64 Q89 40 85 12'],
+  ]
+  return (
+    <svg className={className} viewBox="10 -2 100 100" {...a11y}>
+      <defs>
+        <g id={`${id}db`}>
+          <rect x="-10" y="-1.3" width="20" height="2.6" rx="1.2" className="cat-bar" />
+          <rect x="-13" y="-6.5" width="5" height="13" rx="1.6" className="cat-iron" />
+          <rect x="8" y="-6.5" width="5" height="13" rx="1.6" className="cat-iron" />
+        </g>
+        <clipPath id={`${id}body`}>
+          <ellipse cx="60" cy="74" rx="21" ry="20" />
+        </clipPath>
+      </defs>
+      {/* tail */}
+      {coat.outline && <path d={tail} fill="none" stroke={coat.outline} strokeWidth="7.8" strokeLinecap="round" />}
+      <path d={tail} fill="none" stroke={coat.tail ?? coat.limb} strokeWidth="6" strokeLinecap="round" />
+      {coat.lift.tail}
+      {/* body */}
+      <ellipse cx="60" cy="74" rx="21" ry="20" fill={coat.fur} {...edge(coat)} />
+      <g clipPath={`url(#${id}body)`}>
+        <ellipse cx="60" cy="78" rx="11" ry="14" fill={coat.belly} />
+        {coat.lift.body}
+      </g>
+      <ellipse cx="50" cy="93" rx="7" ry="4" fill={coat.paw} {...edge(coat, 1)} />
+      <ellipse cx="70" cy="93" rx="7" ry="4" fill={coat.paw} {...edge(coat, 1)} />
+      {/* arms pressing a dumbbell in each paw */}
+      {arms.map(([down, up], i) =>
+        [coat.outline && { color: coat.outline, width: 8.8 }, { color: coat.limb, width: 7 }].map(
+          (stroke, j) =>
+            stroke && (
+              <path key={`${i}${j}`} d={still ? up : down} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinecap="round">
+                {!still && <animate attributeName="d" values={`${down};${up};${down}`} {...LIFT} />}
+              </path>
+            ),
+        ),
+      )}
+      <g transform={still ? undefined : 'translate(0 18)'}>
+        {!still && <animateTransform attributeName="transform" type="translate" values="0 18;0 0;0 18" {...LIFT} />}
+        <use href={`#${id}db`} x="35" y="12" />
+        <use href={`#${id}db`} x="85" y="12" />
+        <circle cx="35" cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
+        <circle cx="85" cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
+      </g>
+      <UprightHead coat={coat} clip={`${id}head`} />
+    </svg>
+  )
+}

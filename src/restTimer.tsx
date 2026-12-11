@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePrefs } from './prefsContext'
 import { RestTimerContext, useRestTimer, type RestTimer } from './restTimerContext'
-import { TabbyCat } from './ui/TabbyCat'
+import { ringBell, unlockAudio } from './bell'
+import { Cat } from './ui/Cat'
 
 const STORAGE_KEY = 'gym-tracker.rest'
 
@@ -14,68 +15,61 @@ function loadRest(): { endAt: number; duration: number } | null {
   }
 }
 
+/** Keeps the screen on while resting: a locked phone freezes the app, so the bell could not ring. */
+function useWakeLock(active: boolean) {
+  const lock = useRef<WakeLockSentinel | null>(null)
+  const request = useCallback(() => {
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || lock.current) return
+    navigator.wakeLock
+      .request('screen')
+      .then((l) => {
+        lock.current = l
+        l.addEventListener('release', () => {
+          if (lock.current === l) lock.current = null
+        })
+      })
+      .catch(() => {
+        // refused (low battery, unsupported): the timer still works while the screen is on
+      })
+  }, [])
+  useEffect(() => {
+    if (!active) {
+      void lock.current?.release()
+      lock.current = null
+      return
+    }
+    request()
+    // The lock is dropped when the app is hidden; take it again on return.
+    const onVisible = () => request()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [active, request])
+  return request
+}
+
 /**
  * The rest countdown between sets. It keeps the end time (not a counter), so it stays right
- * when the app is closed and reopened. The end is announced with two bell strikes, scheduled in
- * advance on an audio context unlocked by the tap that started the rest (iOS allows sound only
- * after a tap), plus a vibration where the phone supports it (not iPhone).
+ * when the app is closed and reopened. The tap that starts the rest unlocks sound (see bell.ts)
+ * and keeps the screen on; the bar rings the bell when the rest is over.
  */
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const { restSeconds } = usePrefs()
   const [rest, setRest] = useState(loadRest)
-  const audio = useRef<AudioContext | null>(null)
-  const beeps = useRef<OscillatorNode[]>([])
+  const keepAwake = useWakeLock(rest !== null)
 
-  const schedule = useCallback((endAt: number | null) => {
-    for (const o of beeps.current) o.stop()
-    beeps.current = []
-    const ctx = audio.current
-    if (!ctx || endAt === null) return
-    const at = ctx.currentTime + Math.max(0, (endAt - Date.now()) / 1000)
-    // A small bell: a few inharmonic partials, each fading out on its own, struck twice.
-    const partials = [
-      { ratio: 1, gain: 0.3, decay: 1.6 },
-      { ratio: 2.32, gain: 0.14, decay: 0.9 },
-      { ratio: 4.25, gain: 0.07, decay: 0.45 },
-    ]
-    for (const strike of [0, 0.5]) {
-      for (const p of partials) {
-        const osc = ctx.createOscillator()
-        const gain = ctx.createGain()
-        const t0 = at + strike
-        osc.frequency.value = 1046.5 * p.ratio
-        gain.gain.setValueAtTime(0.0001, t0)
-        gain.gain.exponentialRampToValueAtTime(p.gain, t0 + 0.005)
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + p.decay)
-        osc.connect(gain).connect(ctx.destination)
-        osc.start(t0)
-        osc.stop(t0 + p.decay + 0.05)
-        beeps.current.push(osc)
-      }
-    }
+  const update = useCallback((next: { endAt: number; duration: number } | null) => {
+    if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    else localStorage.removeItem(STORAGE_KEY)
+    setRest(next)
   }, [])
-
-  const update = useCallback(
-    (next: { endAt: number; duration: number } | null) => {
-      if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-      else localStorage.removeItem(STORAGE_KEY)
-      setRest(next)
-      schedule(next?.endAt ?? null)
-    },
-    [schedule],
-  )
 
   const timer = useMemo<RestTimer>(
     () => ({
       endAt: rest?.endAt ?? null,
       duration: rest?.duration ?? restSeconds,
       start(seconds = restSeconds) {
-        try {
-          audio.current ??= new AudioContext()
-          void audio.current.resume()
-        } catch {
-          // no sound available: the countdown still works
-        }
+        unlockAudio()
+        keepAwake()
         update({ endAt: Date.now() + seconds * 1000, duration: seconds })
       },
       add(seconds) {
@@ -85,7 +79,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       },
       stop: () => update(null),
     }),
-    [rest, restSeconds, update],
+    [rest, restSeconds, update, keepAwake],
   )
 
   return <RestTimerContext.Provider value={timer}>{children}</RestTimerContext.Provider>
@@ -98,7 +92,7 @@ function formatClock(ms: number): string {
 
 /** The countdown bar above the tab bar while resting. */
 export function RestTimerBar() {
-  const { t } = usePrefs()
+  const { t, cat } = usePrefs()
   const timer = useRestTimer()
   const [now, setNow] = useState(() => Date.now())
   const { endAt, stop } = timer
@@ -112,12 +106,14 @@ export function RestTimerBar() {
   const finished = endAt !== null && now >= endAt
   useEffect(() => {
     if (!finished) return
+    // Not when coming back long after the end (the app was in the background): that bell is stale.
+    if (endAt !== null && Date.now() - endAt < 3000) ringBell()
     // Browsers refuse vibration before the user has tapped the page (e.g. right after reopening).
     if (navigator.userActivation?.hasBeenActive ?? true) navigator.vibrate?.([200, 100, 200])
     // Long enough to watch the cat do three reps.
     const hide = setTimeout(stop, 5000)
     return () => clearTimeout(hide)
-  }, [finished, stop])
+  }, [finished, stop, endAt])
 
   if (endAt === null) return null
   const remaining = endAt - now
@@ -127,7 +123,7 @@ export function RestTimerBar() {
     <div className={finished ? 'rest-bar finished' : 'rest-bar'} role="timer" aria-live={finished ? 'assertive' : 'off'}>
       <div className="rest-progress" style={{ transform: `scaleX(${fraction})` }} />
       <div className="rest-content">
-        <TabbyCat pose={finished ? 'lift' : 'sleep'} className={finished ? 'rest-cat awake' : 'rest-cat'} />
+        <Cat cat={cat} pose={finished ? 'lift' : 'sleep'} className={finished ? 'rest-cat awake' : 'rest-cat'} />
         <span className={finished ? 'rest-label' : 'rest-label visually-hidden'}>{finished ? t('rest.done') : t('rest.label')}</span>
         {!finished && <span className="rest-spacer" />}
         <span className="rest-clock">{formatClock(remaining)}</span>

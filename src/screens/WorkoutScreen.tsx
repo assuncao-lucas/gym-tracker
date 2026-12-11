@@ -11,7 +11,7 @@ import { useRestTimer } from '../restTimerContext'
 import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
 import { DumbbellIcon } from '../ui/icons'
-import { TabbyCat } from '../ui/TabbyCat'
+import { Cat } from '../ui/Cat'
 import { useSync } from '../syncContext'
 import { RoutineEditor } from '../ui/RoutineEditor'
 
@@ -36,7 +36,7 @@ function StartScreen() {
     <div className="start-screen">
       <BackupReminder />
       <div className="hero">
-        <TabbyCat pose="lift" className="hero-cat" />
+        <Cat cat={prefs.cat} pose="lift" className="hero-cat" />
         <p className="hero-line">{t('workout.heroLine')}</p>
       </div>
       <button className="button primary large" onClick={() => void repo.startWorkout()}>

@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { LANGUAGE_LABELS, LANGUAGES, type Language } from '../i18n/translate'
 
 import { REST_OPTIONS, usePrefs } from '../prefsContext'
+import { ringBell, unlockAudio } from '../bell'
+import { CATS } from '../cats'
 import { APPEARANCES, THEMES } from '../theme'
+import { Cat } from '../ui/Cat'
 import { AccountSection } from '../ui/AccountSection'
 import { BackupSection } from '../ui/BackupSection'
 
@@ -14,7 +17,7 @@ function isInstalled(): boolean {
 }
 
 export function SettingsScreen() {
-  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance } =
+  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance, cat, setCat } =
     usePrefs()
   const [persistent, setPersistent] = useState<boolean>()
 
@@ -59,6 +62,18 @@ export function SettingsScreen() {
       </fieldset>
 
       <fieldset>
+        <legend>{t('settings.cat')}</legend>
+        <div className="segmented cat-picker">
+          {CATS.map((c) => (
+            <button key={c} className={c === cat ? 'selected' : undefined} aria-pressed={c === cat} onClick={() => setCat(c)}>
+              <Cat cat={c} pose="face" className="cat-face" />
+              {t(`cat.${c}`)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
         <legend>{t('settings.appearance')}</legend>
         <div className="segmented">
           {APPEARANCES.map((a) => (
@@ -83,6 +98,15 @@ export function SettingsScreen() {
           {t('settings.restAuto')}
         </label>
         <p className="muted small">{t('settings.restHint')}</p>
+        <button
+          className="button small"
+          onClick={() => {
+            unlockAudio()
+            ringBell()
+          }}
+        >
+          {t('settings.restTest')}
+        </button>
       </fieldset>
 
       <AccountSection />

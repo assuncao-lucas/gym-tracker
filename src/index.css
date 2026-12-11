@@ -980,15 +980,16 @@ legend {
 }
 
 .rest-cat {
-  height: 46px;
+  height: 60px;
+  margin: -4px 0 -2px;
   width: auto;
   flex: none;
 }
 
 /* The cat wakes up with a little jump, then starts lifting. */
 .rest-cat.awake {
-  height: 52px;
-  margin: -6px 0 0;
+  height: 66px;
+  margin: -12px 0 -2px;
   animation: cat-wake 0.45s ease-out;
 }
 
@@ -1090,6 +1091,20 @@ legend {
 
 .swatch[data-swatch='blue'] {
   background: #1f6feb;
+}
+
+.cat-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  font-size: 14px;
+}
+
+.cat-face {
+  width: 40px;
+  height: 40px;
 }
 
 /* ---- mascot ---------------------------------------------------------------- */
