@@ -200,7 +200,7 @@ export const ptBR: Messages = {
   'settings.rest': 'Descanso entre séries',
   'settings.restAuto': 'Iniciar o descanso ao marcar uma série como feita',
   'settings.restTest': 'Testar o sino',
-  'settings.restHint': 'Um sino toca no fim do descanso, mesmo no modo silencioso (iOS 17 ou mais novo), por cima da música. A tela fica acesa durante o descanso; se ela for bloqueada, o sino não toca.',
+  'settings.restHint': 'Um sino toca no fim do descanso, por cima da música (no modo silencioso ele não toca). A tela fica acesa durante o descanso; se ela for bloqueada, o sino não toca.',
   'routines.title': 'Rotinas',
   'routines.new': 'Nova rotina',
   'routines.edit': 'Editar rotina',

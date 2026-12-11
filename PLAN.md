@@ -177,7 +177,14 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 6. **M6.5 Operations:** the encrypted backup Action, with a restore drill.
 7. **M6.6 Multi-user readiness:** the checklist above. Do this only when someone else is going to use it.
 
-## Status
+## Later: native iPhone app (to do)
+A web app cannot get the rest bell fully right on iPhone: Safari only lets a page choose the audio session *type*. "Ambient" mixes with music but the silent switch mutes it; "playback" rings in silent mode but stops other apps' music (Spotify does not resume). A native app can use "playback" with *mix with others* or *duck others*. Locked-screen alarms also need a native app.
+- [ ] **Wrap the same React app with Capacitor** (no rewrite; Dexie and Supabase sync stay as they are).
+- [ ] **Small native plugin for the bell:** set `AVAudioSession` to `.playback` with `.duckOthers` while it rings, so it sounds in silent mode and the music only dips for a moment.
+- [ ] **Local notification at the end of the rest**, so the alarm fires with the screen locked or in another app. Its sound obeys silent mode; going through it needs Apple's Critical Alerts entitlement, which a fitness app is unlikely to get.
+- [ ] **Needs:** a Mac with Xcode (I have none for now), and the Apple Developer Program (US$ 99/year) for TestFlight; with a free account the installed app expires every 7 days.
+- [ ] Keep publishing the web app too (two release paths).
+
 
 - **v0.1.0:** M0 setup; M1 exercises (standard list in both languages, create/rename/archive, "add to workout" from the list, and "create and add to workout" from the picker); M2 workout logging; a basic history list.
 - **v0.2.0:** M3. Each exercise has a progress page (tap it in Exercises, in a workout or in History): personal records (heaviest, best estimated 1RM, best volume), a chart of estimated 1RM / top weight / volume over time with 3M/6M/1Y/All, and the list of workouts. PR badges on record sets while logging and in History. **Load estimate**: the weight for 1–15 reps from the latest, best or a typed-in 1RM (inverse Epley, rounded to 2.5 kg / 5 lb).
@@ -189,4 +196,5 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 - **v0.6.0:** M6.3, cloud sync. Signed in, the app pushes each change a couple of seconds after it is made and pulls other devices' changes on opening, coming back online and every 5 minutes (Settings → Account shows the status and has "Sync now"). The first sync of a phone sends everything already on it; built-in exercises are matched by key. A synced workout counts as backed up for the reminder.
 - **v0.7.0:** design and polish. Settings → Cat picks the mascot's coat, after four real cats (orange, the default; tortoiseshell; white tabby; dilute calico); the app icon is the new orange cat, generated from the same drawing (`src/ui/Cat.tsx`). Bigger cats in the rest bar. French. The rest bell is louder, rings in silent mode (iOS 17+, by setting the audio session to "playback" only while it rings) and the screen stays on while resting; Settings has "Test the bell".
 - **v0.7.1:** fix: the rest bell went mute after another app used the audio (e.g. a WhatsApp voice message). Leaving the app now marks the audio context stale, and the first tap after coming back replaces it.
+- **v0.7.2:** the rest bell now sounds over music instead of stopping it: the audio session is set to "ambient" (starting a rest or ringing no longer pauses Spotify), and the app holds no audio between bells. In silent mode the bell is mute; a native app would fix that (see above).
 - **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups).

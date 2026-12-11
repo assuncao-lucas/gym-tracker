@@ -200,7 +200,7 @@ export const en = {
   'appearance.dark': 'Dark',
   'settings.restAuto': 'Start the rest when a set is ticked off',
   'settings.restTest': 'Test the bell',
-  'settings.restHint': 'A bell rings when the rest is over, even in silent mode (iOS 17 or later), over your music. The screen stays on while resting; if it is locked, the bell cannot ring.',
+  'settings.restHint': 'A bell rings when the rest is over, over your music (not in silent mode). The screen stays on while resting; if it is locked, the bell cannot ring.',
   'routines.title': 'Routines',
   'routines.new': 'New routine',
   'routines.edit': 'Edit routine',

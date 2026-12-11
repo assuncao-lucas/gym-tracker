@@ -200,7 +200,7 @@ export const fr: Messages = {
   'appearance.dark': 'Sombre',
   'settings.restAuto': 'Lancer le repos quand une série est cochée',
   'settings.restTest': 'Tester la cloche',
-  'settings.restHint': 'Une cloche sonne à la fin du repos, même en mode silencieux (iOS 17 ou plus récent), par-dessus votre musique. L’écran reste allumé pendant le repos ; s’il est verrouillé, la cloche ne peut pas sonner.',
+  'settings.restHint': 'Une cloche sonne à la fin du repos, par-dessus votre musique (pas en mode silencieux). L’écran reste allumé pendant le repos ; s’il est verrouillé, la cloche ne peut pas sonner.',
   'routines.title': 'Programmes',
   'routines.new': 'Nouveau programme',
   'routines.edit': 'Modifier le programme',
