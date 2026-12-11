@@ -179,6 +179,8 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 
 **M7 — Rest alarm in other apps (Web Push)**
 
+*Status: on hold (decided 2026-12-11).* The rest alarm in other apps waits for the native app, where it works offline, with no server, and even in silent mode (AlarmKit; see *Later: native iPhone app*). This plan stays in case the native app does not happen.
+
 *Goal.* When a rest ends while I am in another app (Spotify, WhatsApp) or the screen is locked, the phone tells me. Today it cannot: iOS freezes a web app as soon as it leaves the screen, so nothing in it can run, and the bell is silent. The one thing that reaches a frozen home-screen web app is a **push notification sent by a server** (iOS 16.4+). So the app tells Supabase when the rest ends, and Supabase sends the push at that time.
 
 *What it will and will not do*
@@ -258,4 +260,4 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.7.0:** design and polish. Settings → Cat picks the mascot's coat, after four real cats (orange, the default; tortoiseshell; white tabby; dilute calico); the app icon is the new orange cat, generated from the same drawing (`src/ui/Cat.tsx`). Bigger cats in the rest bar. French. The rest bell is louder, rings in silent mode (iOS 17+, by setting the audio session to "playback" only while it rings) and the screen stays on while resting; Settings has "Test the bell".
 - **v0.7.1:** fix: the rest bell went mute after another app used the audio (e.g. a WhatsApp voice message). Leaving the app now marks the audio context stale, and the first tap after coming back replaces it.
 - **v0.7.2:** the rest bell now sounds over music instead of stopping it: the audio session is set to "ambient" (starting a rest or ringing no longer pauses Spotify), and the app holds no audio between bells. In silent mode the bell is mute; a native app would fix that (see above).
-- **Next:** M7 (rest alarm in other apps, planned above), M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups).
+- **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups). M7 is on hold until the native app.
