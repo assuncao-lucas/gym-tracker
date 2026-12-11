@@ -100,6 +100,8 @@ function StartScreen() {
   const [deleting, setDeleting] = useState<Routine | null>(null)
   const pdfInput = useRef<HTMLInputElement>(null)
   const intro = useIntro()
+  // Nothing recorded yet: show where to start instead of the routines' explanation.
+  const newcomer = useLiveQuery(async () => (await repo.finishedWorkouts()).length === 0, [], false) && routines.length === 0
 
   return (
     <div className="start-screen">
@@ -111,14 +113,14 @@ function StartScreen() {
         </div>
         <HeroLine text={t('workout.heroLine')} />
       </div>
-      <button className="button primary large" onClick={() => void repo.startWorkout()}>
+      <button className="button primary large" data-tour="start" onClick={() => void repo.startWorkout()}>
         {t('workout.start')}
       </button>
 
       <section>
         <div className="section-header">
           <h3 className="group-title">{t('routines.title')}</h3>
-          <div className="header-actions">
+          <div className="header-actions" data-tour="routines">
             <button className="button small" onClick={() => pdfInput.current?.click()}>
               {t('routines.importPdf')}
             </button>
@@ -138,7 +140,34 @@ function StartScreen() {
             }}
           />
         </div>
-        {routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>}
+        {newcomer ? (
+          <div className="first-steps" data-tour="first-steps">
+            <p className="first-steps-title">{t('firstSteps.title')}</p>
+            <button className="card first-step" onClick={() => pdfInput.current?.click()}>
+              <span className="first-step-icon" aria-hidden="true">📄</span>
+              <span>
+                <strong>{t('firstSteps.pdf')}</strong>
+                <span className="muted small">{t('firstSteps.pdfHint')}</span>
+              </span>
+            </button>
+            <button className="card first-step" onClick={() => setEditing('new')}>
+              <span className="first-step-icon" aria-hidden="true">📝</span>
+              <span>
+                <strong>{t('firstSteps.routine')}</strong>
+                <span className="muted small">{t('firstSteps.routineHint')}</span>
+              </span>
+            </button>
+            <button className="card first-step" onClick={() => void repo.startWorkout()}>
+              <span className="first-step-icon" aria-hidden="true">🏋️</span>
+              <span>
+                <strong>{t('firstSteps.free')}</strong>
+                <span className="muted small">{t('firstSteps.freeHint')}</span>
+              </span>
+            </button>
+          </div>
+        ) : (
+          routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>
+        )}
         <ul className="routine-list">
           {routines.map((r) => (
             <li key={r.id} className="card routine-card">

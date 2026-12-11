@@ -2034,3 +2034,122 @@ textarea {
 .calendar-day.trained:active {
   transform: scale(0.92);
 }
+
+/* ---- guided tour ---------------------------------------------------------- */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+}
+
+.tour-dim,
+.tour-hole {
+  position: fixed;
+  pointer-events: none;
+}
+
+.tour-dim {
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.tour-hole {
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55);
+  outline: 2px solid var(--accent);
+  transition:
+    top 0.25s ease,
+    left 0.25s ease,
+    width 0.25s ease,
+    height 0.25s ease;
+}
+
+.tour-bubble {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 24px));
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 14px 14px 10px;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.3);
+  transition: top 0.25s ease;
+}
+
+.tour-text {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.tour-text p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.tour-cat {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tour-actions > span {
+  margin-right: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-hole,
+  .tour-bubble {
+    transition: none;
+  }
+}
+
+/* ---- first steps (nothing recorded yet) ----------------------------------- */
+
+.first-steps {
+  display: grid;
+  gap: 8px;
+}
+
+.first-steps-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.first-step {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.first-step > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.first-step-icon {
+  font-size: 24px;
+  flex: none;
+}
+
+.first-step:active {
+  transform: scale(0.98);
+}

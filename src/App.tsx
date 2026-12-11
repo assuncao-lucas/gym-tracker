@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { repo } from './data/instance'
 import type { MessageKey } from './i18n/en'
 import { NavContext, type Nav, type TabId } from './nav'
 import { usePrefs } from './prefsContext'
@@ -9,6 +10,8 @@ import { HistoryScreen } from './screens/HistoryScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { TabIcon } from './ui/icons'
+import { Tour } from './ui/Tour'
+import { TOUR_DONE_KEY, TourContext } from './tourContext'
 
 const TABS = [
   { id: 'workout', label: 'tab.workout', Screen: WorkoutScreen },
@@ -23,6 +26,29 @@ export default function App() {
   // An exercise's progress page, shown over the current tab; Back returns to the tab.
   const [exerciseId, setExerciseId] = useState<string | null>(null)
   const current = TABS.find((x) => x.id === tab)!
+  const [touring, setTouring] = useState(false)
+
+  const startTour = useCallback(() => {
+    setTab('workout')
+    setExerciseId(null)
+    window.scrollTo(0, 0)
+    setTouring(true)
+  }, [])
+  const endTour = useCallback(() => {
+    localStorage.setItem(TOUR_DONE_KEY, '1')
+    setTouring(false)
+    window.scrollTo(0, 0)
+  }, [])
+
+  // The tour opens by itself once, for someone with nothing recorded yet.
+  useEffect(() => {
+    if (localStorage.getItem(TOUR_DONE_KEY)) return
+    void (async () => {
+      const [workouts, active, routines] = await Promise.all([repo.finishedWorkouts(), repo.activeWorkout(), repo.listRoutines()])
+      if (workouts.length || active || routines.length) localStorage.setItem(TOUR_DONE_KEY, '1')
+      else setTouring(true)
+    })()
+  }, [])
 
   const nav = useMemo<Nav>(
     () => ({
@@ -41,6 +67,7 @@ export default function App() {
 
   return (
     <NavContext.Provider value={nav}>
+      <TourContext.Provider value={startTour}>
       <div className="app">
         {exerciseId ? (
           <ExerciseProgressScreen key={exerciseId} exerciseId={exerciseId} onBack={() => setExerciseId(null)} />
@@ -59,6 +86,7 @@ export default function App() {
           {TABS.map((x) => (
             <button
               key={x.id}
+              data-tour={`tab-${x.id}`}
               className={x.id === tab && !exerciseId ? 'tab selected' : 'tab'}
               aria-current={x.id === tab ? 'page' : undefined}
               onClick={() => {
@@ -72,6 +100,8 @@ export default function App() {
           ))}
         </nav>
       </div>
+      {touring && <Tour onDone={endTour} />}
+      </TourContext.Provider>
     </NavContext.Provider>
   )
 }

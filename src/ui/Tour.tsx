@@ -1,0 +1,138 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { MessageKey } from '../i18n/en'
+import { usePrefs } from '../prefsContext'
+import { Cat } from './Cat'
+
+interface Step {
+  /** The `data-tour` name of the element to highlight; none centres the bubble. */
+  target?: string
+  text: MessageKey
+}
+
+const STEPS: readonly Step[] = [
+  { text: 'tour.welcome' },
+  { target: 'start', text: 'tour.start' },
+  { target: 'routines', text: 'tour.routines' },
+  { text: 'tour.workout' },
+  { target: 'tab-history', text: 'tour.history' },
+  { target: 'tab-exercises', text: 'tour.exercises' },
+  { target: 'tab-settings', text: 'tour.settings' },
+  { target: 'first-steps', text: 'tour.end' },
+]
+
+const PAD = 6
+const GAP = 12
+
+interface Box {
+  top: number
+  left: number
+  width: number
+  height: number
+}
+
+function findTarget(name: string | undefined): HTMLElement | null {
+  return name ? document.querySelector<HTMLElement>(`[data-tour="${name}"]`) : null
+}
+
+/**
+ * A guided tour over the real screen: each step dims the page, cuts out the element it talks about
+ * and puts the cat's speech bubble next to it. Taps outside the bubble do nothing.
+ */
+export function Tour({ onDone }: { onDone(): void }) {
+  const { t, cat } = usePrefs()
+  const [index, setIndex] = useState(0)
+  const [hole, setHole] = useState<Box | null>(null)
+  const [bubbleHeight, setBubbleHeight] = useState(0)
+  const bubble = useRef<HTMLDivElement>(null)
+  const step = STEPS[index]
+  const last = index === STEPS.length - 1
+
+  // Measure the target (after scrolling it into view) whenever the step or the layout changes.
+  useLayoutEffect(() => {
+    let frame = 0
+    const measure = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const el = findTarget(step.target)
+        if (!el) return setHole(null)
+        const r = el.getBoundingClientRect()
+        const top = Math.max(0, r.top - PAD)
+        const bottom = Math.min(window.innerHeight, r.bottom + PAD)
+        setHole({ top, left: r.left - PAD, width: r.width + 2 * PAD, height: bottom - top })
+      })
+    }
+    const el = findTarget(step.target)
+    if (el && !el.closest('.tab-bar')) el.scrollIntoView({ block: 'center' })
+    measure()
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', measure, true)
+    }
+  }, [step.target])
+
+  useLayoutEffect(() => {
+    const el = bubble.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setBubbleHeight(el.offsetHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onDone()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onDone])
+
+  // The bubble goes below the highlight when it fits there, else above it; centred without one.
+  let bubbleStyle: React.CSSProperties
+  if (!hole) {
+    bubbleStyle = { top: `max(16px, calc(50% - ${bubbleHeight / 2}px))` }
+  } else if (hole.top + hole.height + GAP + bubbleHeight < window.innerHeight - 8) {
+    bubbleStyle = { top: hole.top + hole.height + GAP }
+  } else {
+    bubbleStyle = { top: Math.max(8, hole.top - GAP - bubbleHeight) }
+  }
+
+  return createPortal(
+    <div className="tour" role="dialog" aria-modal="true" aria-label={t('tour.title')}>
+      {hole ? (
+        <div
+          className="tour-hole"
+          style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }}
+        />
+      ) : (
+        <div className="tour-dim" />
+      )}
+      <div ref={bubble} className="tour-bubble" style={bubbleStyle} aria-live="polite">
+        <div className="tour-text">
+          <Cat cat={cat} pose="face" className="tour-cat" />
+          <p>{t(step.text)}</p>
+        </div>
+        <div className="tour-actions">
+          <span className="muted small">
+            {index + 1}/{STEPS.length}
+          </span>
+          {!last && (
+            <button className="button small" onClick={onDone}>
+              {t('tour.skip')}
+            </button>
+          )}
+          {index > 0 && (
+            <button className="button small" onClick={() => setIndex(index - 1)}>
+              {t('tour.back')}
+            </button>
+          )}
+          <button className="button small primary" onClick={() => (last ? onDone() : setIndex(index + 1))}>
+            {last ? t('tour.done') : t('tour.next')}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}

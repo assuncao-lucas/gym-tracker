@@ -253,7 +253,7 @@ To do, one release each, in this order (user's choices):
    The same summary, without the celebration, opens from the history.
 2. **History by calendar** (done in v0.14.0; calendar on top, latest workout below, at the user's request): the latest workout on top; below, a month calendar with a dot on each
    day trained (arrows to change month); a day opens its workout's summary.
-3. **Tutorial** for newcomers: a guided tour through each screen (pairs with the "first impression"
+3. **Tutorial** (done in v0.15.0, with the first impression below) for newcomers: a guided tour through each screen (pairs with the "first impression"
    idea below).
 4. **Supersets and drop sets** (answers to the user's open questions, to confirm before building):
    - superset: exercises grouped in the workout or routine; the rest timer starts only after the
@@ -264,7 +264,7 @@ To do, one release each, in this order (user's choices):
 ## Later: ideas for the start screen (to do)
 
 - **Progress summary:** a short line on the start screen about recent progress, e.g. "this week: 2 records, +5 kg on the bench press", so the progress (now inside each exercise's page) is visible every day.
-- **First impression for newcomers:** before there is any data, say where to start: import a trainer's PDF, create a routine, or start a free workout. Matters if the app is ever shared.
+- **First impression for newcomers** (done in v0.15.0): before there is any data, say where to start: import a trainer's PDF, create a routine, or start a free workout. Matters if the app is ever shared.
 
 Suggested 2026-12-11 and kept for later by the user.
 
@@ -309,4 +309,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.12.1:** Finish also at the bottom of the workout; set fields saved while typing and when the app goes to the background; a new weight fills the planned sets below that were empty or at the old weight.
 - **v0.13.0:** workout summary after Finish (stats, sets per muscle group, top weight vs last time) with a celebration on records (confetti, sound, extra plates, a "Record!" note, the cat eats a fish), also from History via "Summary"; finished workouts editable from History with explicit Save/Cancel; the exercise card shows the best set last time, the all-time record and three varied targets for a new record.
 - **v0.14.0:** History opens on a compact month calendar (trained days filled, ★ on record days, arrows between the first workout's month and now, workouts per month); a day opens its workouts with Summary, edit and delete; the latest workout below. Weights never break between number and unit.
+- **v0.15.0:** guided tour (spotlight on the real buttons, the cat's speech bubble, 8 steps) that opens once for someone with nothing recorded and can be replayed from Settings → Help; while nothing is recorded, the start screen shows where to start (import a trainer's PDF, build a routine, free workout).
 - **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups). M7 is on hold until the native app.

@@ -8,6 +8,7 @@ import { APPEARANCES, THEMES } from '../theme'
 import { Cat } from '../ui/Cat'
 import { AccountSection } from '../ui/AccountSection'
 import { BackupSection } from '../ui/BackupSection'
+import { useStartTour } from '../tourContext'
 
 function isInstalled(): boolean {
   return (
@@ -19,6 +20,7 @@ function isInstalled(): boolean {
 export function SettingsScreen() {
   const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance, cat, setCat } =
     usePrefs()
+  const startTour = useStartTour()
   const [persistent, setPersistent] = useState<boolean>()
 
   useEffect(() => {
@@ -138,6 +140,13 @@ export function SettingsScreen() {
           <p className="muted">{t('settings.installHint')}</p>
         </section>
       )}
+
+      <section>
+        <h3>{t('settings.help')}</h3>
+        <button className="button" onClick={startTour}>
+          {t('settings.tour')}
+        </button>
+      </section>
 
       <p className="muted small center">{t('settings.version', { version: __APP_VERSION__ })}</p>
     </div>
