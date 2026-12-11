@@ -12,6 +12,7 @@ import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
 import { DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { Cat } from '../ui/Cat'
+import { HeroNotes } from '../ui/HeroNotes'
 import { correctedText, parseCorrection } from '../ui/correction'
 import { useSync } from '../syncContext'
 import { DeleteRoutineSheet, RoutineEditor } from '../ui/RoutineEditor'
@@ -77,7 +78,10 @@ function StartScreen() {
     <div className="start-screen">
       <BackupReminder />
       <div className="hero">
-        <Cat cat={prefs.cat} pose="lift" className="hero-cat" />
+        <div className="hero-art">
+          <Cat cat={prefs.cat} pose="lift" className="hero-cat" />
+          <HeroNotes />
+        </div>
         <HeroLine text={t('workout.heroLine')} />
       </div>
       <button className="button primary large" onClick={() => void repo.startWorkout()}>

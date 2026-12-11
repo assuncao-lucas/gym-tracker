@@ -394,8 +394,23 @@ export function Cat({ cat, pose, className, title }: Props) {
       <defs>
         <g id={`${id}db`}>
           <rect x="-10" y="-1.3" width="20" height="2.6" rx="1.2" className="cat-bar" />
-          <rect x="-13" y="-6.5" width="5" height="13" rx="1.6" className="cat-iron" />
-          <rect x="8" y="-6.5" width="5" height="13" rx="1.6" className="cat-iron" />
+          {/* the plates grow (more weight) as the dumbbell goes up and shrink back as it comes down,
+              each keeping its inner edge: [x at rest, x lifted] */}
+          {[
+            [-13, -17],
+            [8, 8],
+          ].map(([x, xUp]) => (
+            <rect key={x} x={x} y="-6.5" width="5" height="13" rx="1.6" className="cat-iron">
+              {!still && (
+                <>
+                  <animate attributeName="x" values={`${x};${xUp};${x}`} {...LIFT} />
+                  <animate attributeName="width" values="5;9;5" {...LIFT} />
+                  <animate attributeName="y" values="-6.5;-9;-6.5" {...LIFT} />
+                  <animate attributeName="height" values="13;18;13" {...LIFT} />
+                </>
+              )}
+            </rect>
+          ))}
         </g>
         <clipPath id={`${id}body`}>
           <ellipse cx="60" cy="74" rx="21" ry="20" />

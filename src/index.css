@@ -1440,3 +1440,170 @@ textarea {
     font-size: 22px;
   }
 }
+
+/* ---- the training log sheet beside the start screen's cat ---------------- */
+
+.hero-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.hero-notes {
+  --paper: #fffdf6;
+  --rule: #c9d8ea;
+  --ink: #3d4a5c;
+  /* the paper stays light in dark mode, so write with the light-mode accent */
+  --pen: var(--accent-l);
+  position: relative;
+  padding: 16px 14px 10px 22px;
+  min-width: 128px;
+  background: var(--paper);
+  /* ruled lines, and a red margin line */
+  background-image:
+    linear-gradient(90deg, transparent 13px, #e8a3a3 13px, #e8a3a3 14.5px, transparent 14.5px),
+    repeating-linear-gradient(transparent 0 25px, var(--rule) 25px 26px);
+  background-position: 0 0, 0 13px;
+  border-radius: 3px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  transform: rotate(3deg);
+  font-family: 'Pump Hand', cursive;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 26px;
+  color: var(--ink);
+}
+
+/* a strip of tape holding the sheet */
+.hero-notes::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 44px;
+  height: 16px;
+  transform: translateX(-50%) rotate(-4deg);
+  background: color-mix(in srgb, var(--pen) 28%, rgb(255 255 255 / 0.55));
+  border-radius: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-appearance='light']) .hero-notes {
+    --paper: #ebe6d8;
+    --rule: #b9c6d6;
+  }
+}
+
+:root[data-appearance='dark'] .hero-notes {
+  --paper: #ebe6d8;
+  --rule: #b9c6d6;
+}
+
+.hero-notes-unit {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  font-size: 14px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+
+.hero-notes ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hero-notes li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.hero-notes-ex {
+  font-size: 0.9em;
+}
+
+.hero-notes-loads {
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.hero-notes-load {
+  position: relative;
+  /* room for the overhanging ink (Safari clips animated elements to their box) */
+  padding: 0 0.1em;
+}
+
+.hero-notes-load:last-child {
+  color: var(--pen);
+}
+
+.hero-notes-load.written {
+  animation: notes-write 0.3s ease-out var(--write) both;
+}
+
+.hero-notes-load.struck {
+  /* fades to grey as it is struck through */
+  animation: notes-fade 0.25s ease-out var(--strike) both;
+}
+
+.hero-notes-load.written.struck {
+  animation:
+    notes-write 0.3s ease-out var(--write) both,
+    notes-fade 0.25s ease-out var(--strike) both;
+}
+
+@keyframes notes-fade {
+  to {
+    color: color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+}
+
+.hero-notes-load.struck::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 55%;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--pen);
+  transform: rotate(-12deg);
+  transform-origin: left;
+  animation: notes-strike 0.25s ease-out var(--strike) both;
+}
+
+@keyframes notes-write {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes notes-strike {
+  from {
+    transform: rotate(-12deg) scaleX(0);
+  }
+  to {
+    transform: rotate(-12deg) scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-notes-load.written,
+  .hero-notes-load.struck::after {
+    animation: none;
+  }
+  .hero-notes-load.struck {
+    animation: none;
+    color: color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+}

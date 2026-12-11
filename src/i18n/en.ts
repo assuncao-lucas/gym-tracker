@@ -154,6 +154,9 @@ export const en = {
   'settings.rest': 'Rest between sets',
   // Holds one handwritten correction, `[old|new]` (see ui/correction.ts): the old word struck, the new one written over it.
   'workout.heroLine': 'Ready to [train|lift heavier] today?',
+  'hero.notes.bench': 'Bench',
+  'hero.notes.squat': 'Squat',
+  'hero.notes.row': 'Row',
   'account.title': 'Account',
   'account.why': 'Sign in to keep your workouts in the cloud, safe if you lose or change your phone.',
   'account.email': 'E-mail',
