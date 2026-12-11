@@ -177,6 +177,65 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 6. **M6.5 Operations:** the encrypted backup Action, with a restore drill.
 7. **M6.6 Multi-user readiness:** the checklist above. Do this only when someone else is going to use it.
 
+**M7 — Rest alarm in other apps (Web Push)**
+
+*Goal.* When a rest ends while I am in another app (Spotify, WhatsApp) or the screen is locked, the phone tells me. Today it cannot: iOS freezes a web app as soon as it leaves the screen, so nothing in it can run, and the bell is silent. The one thing that reaches a frozen home-screen web app is a **push notification sent by a server** (iOS 16.4+). So the app tells Supabase when the rest ends, and Supabase sends the push at that time.
+
+*What it will and will not do*
+- A notification ("Rest over: next set!") with the **standard notification sound**, over the music (iOS lowers the music for a moment). Web Push cannot use a custom sound, so it is not the bell.
+- It obeys the **silent switch and Focus**: in silent mode there is no sound, but the phone still vibrates, if vibration in silent mode is on in the iPhone settings. That is better than today, where a frozen app does nothing at all.
+- It arrives **a few seconds late**: the server checks every few seconds, then Apple delivers the push.
+- It needs internet, a signed-in account and, once, permission for notifications. A refusal is permanent: iOS never asks again, and it has to be turned on in the iPhone settings.
+- While the app is on screen, the bell rings as today and no push is sent (see *Avoiding a double alarm*).
+
+*How it works*
+1. **Subscribe** (once per phone). Settings → Rest gets a switch, "Notify me in other apps". Tapping it asks iOS for permission. The request must come from that tap, never on load. It then subscribes the service worker to push with the app's public VAPID key and saves the subscription in Supabase.
+2. **Schedule.** Starting a rest writes an alarm row: `fire_at = end of rest + 3 s`, plus the notification text in the current language. Changing the time (±15 s) moves the row; ending the rest early deletes it.
+3. **Send.** A `pg_cron` job runs every 5 seconds. It is plain SQL: if any alarm is due and unsent, it calls an Edge Function through `pg_net`. The function reads the due alarms and their subscriptions, sends each push signed with the private VAPID key, and marks the alarms sent. It also deletes subscriptions Apple reports as gone (HTTP 404/410).
+4. **Show.** The service worker's `push` handler always shows the notification. iOS revokes the permission of a site that receives a push without showing one. A tap on the notification opens or focuses the app.
+
+*Avoiding a double alarm* (bell in the app and push on top)
+- The alarm fires 3 s after the end of the rest. If the app is on screen when the rest ends, it rings the bell and deletes the alarm at once, well within those 3 s and before the next 5-second check.
+- If the app is frozen, nothing deletes the alarm, so the push goes out: 3 s plus up to 5 s for the check, plus delivery.
+- The alarm is written when the rest starts, inside the tap, not when the app is hidden. A request sent while iOS is freezing the app may never leave the phone.
+
+*Server schema* (a new migration in `supabase/migrations/`, applied to `pump-dev` first)
+- `push_subscriptions`: `user_id`, `device_id` (a random id kept in `localStorage`), `endpoint`, `p256dh`, `auth`, `created_at`. Primary key `(user_id, device_id)`.
+- `rest_alarms`: `user_id`, `device_id`, `fire_at timestamptz`, `title`, `body`, `sent_at`. Primary key `(user_id, device_id)`, so a phone has at most one alarm; starting a rest upserts it.
+- RLS as in M6: each user can read and write only their own rows, and the grants go to `authenticated` only. The Edge Function uses the service key that Supabase gives it in its environment; that key never leaves Supabase. Old sent alarms are deleted by the same cron job.
+- `scripts/check-sync-schema.mjs` (or a new script) checks on `pump-dev` that one user cannot see or change another user's subscriptions or alarms.
+
+*Edge Function* `send-rest-alarms` (TypeScript on Deno, in `supabase/functions/`)
+- Web Push library: try `jsr:@negrel/webpush` (written for Deno), or `npm:web-push`. The M7.0 spike picks one.
+- It is safe for anyone to call: it only sends alarms that are already due. So it needs no extra secret; the cron job calls it with the project's public key.
+- Invocations: only when an alarm is due, so about one per rest. That is far below the free plan's monthly limit; a call every 5 seconds would not be (about 518,000 a month).
+
+*Client*
+- **Service worker:** add a small `public/push-sw.js` (`push` and `notificationclick` handlers), loaded through the PWA plugin's Workbox `importScripts` option. The rest of the generated service worker stays as it is.
+- `src/data/push.ts`: subscribe/unsubscribe, upsert and delete the alarm. The decisions (when to schedule, move or cancel; the `fire_at` time) are pure functions with unit tests.
+- The rest timer calls it on start, ±15 s, stop and finish-on-screen. Failures are silent: no network just means no push, and the bell still works on screen.
+- Settings → Rest: the switch, its state (on; off; blocked in iPhone settings; needs sign-in) and a "Send a test notification" button.
+
+*What I do* (I give the exact SQL and commands; the private key and the service key never pass through Claude)
+- In both projects, enable the `pg_cron` and `pg_net` extensions (Database → Extensions).
+- Generate the VAPID key pair on my computer (`npx web-push generate-vapid-keys`). The **private** key goes only into the project's Edge Function secrets. The **public** key goes into the app's `.env` files: it is public by design.
+- Deploy the Edge Function, either in the dashboard's function editor or with the Supabase CLI.
+- Run the cron SQL in the SQL Editor.
+
+*Steps*
+1. **M7.0 Spike** (on `pump-dev`):
+   - check that a `5 seconds` cron schedule runs on our Postgres version (older Supabase versions refused sub-minute jobs; the fallback is every minute, with alarms up to a minute late);
+   - check that the chosen Web Push library works in an Edge Function;
+   - send one test push to my iPhone from a hand-made subscription.
+2. **M7.1 Server:** the migration (tables, RLS), the Edge Function, the cron job and the schema checks, all on `pump-dev`.
+3. **M7.2 Client:** the service worker handlers, the subscription switch in Settings, the alarm scheduling in the rest timer, the test button, and translations (pt-BR, en, fr). Unit tests for the scheduling decisions.
+4. **M7.3 iPhone test, then production:** tested on my iPhone against `pump-dev`:
+   - a rest ending in Spotify, in WhatsApp and with the screen locked;
+   - with the app on screen (bell only, no push);
+   - ending early, and ±15 s.
+
+   Then the same setup on `pump` and a release.
+
 ## Later: native iPhone app (to do)
 A web app cannot get the rest bell fully right on iPhone: Safari only lets a page choose the audio session *type*. "Ambient" mixes with music but the silent switch mutes it; "playback" rings in silent mode but stops other apps' music (Spotify does not resume). A native app can use "playback" with *mix with others* or *duck others*. Locked-screen alarms also need a native app.
 - [ ] **Wrap the same React app with Capacitor** (no rewrite; Dexie and Supabase sync stay as they are).
@@ -197,4 +256,4 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.7.0:** design and polish. Settings → Cat picks the mascot's coat, after four real cats (orange, the default; tortoiseshell; white tabby; dilute calico); the app icon is the new orange cat, generated from the same drawing (`src/ui/Cat.tsx`). Bigger cats in the rest bar. French. The rest bell is louder, rings in silent mode (iOS 17+, by setting the audio session to "playback" only while it rings) and the screen stays on while resting; Settings has "Test the bell".
 - **v0.7.1:** fix: the rest bell went mute after another app used the audio (e.g. a WhatsApp voice message). Leaving the app now marks the audio context stale, and the first tap after coming back replaces it.
 - **v0.7.2:** the rest bell now sounds over music instead of stopping it: the audio session is set to "ambient" (starting a rest or ringing no longer pauses Spotify), and the app holds no audio between bells. In silent mode the bell is mute; a native app would fix that (see above).
-- **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups).
+- **Next:** M7 (rest alarm in other apps, planned above), M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups).
