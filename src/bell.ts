@@ -7,6 +7,10 @@
  * - Web Audio plays on the "ambient" channel, which the silent switch mutes. Setting the page's
  *   audio session to "playback" (iOS 17+) plays through it. It may pause music from other apps, so
  *   it is set only while the bell rings, and put back to "auto" afterwards so the music can resume.
+ * - When another app takes the audio (a WhatsApp voice message, a call), the context is left
+ *   "interrupted", or even claims to be "running" while staying mute, and only a tap may start
+ *   sound again. So leaving the app marks the context stale, and the first tap after coming back
+ *   replaces it with a fresh one (`watchAudio()`).
  */
 
 interface AudioSessionLike {
@@ -14,15 +18,28 @@ interface AudioSessionLike {
 }
 
 let ctx: AudioContext | null = null
+/** Set when the context can no longer be trusted to make sound. */
+let stale = false
 
 function audioSession(): AudioSessionLike | undefined {
   return (navigator as Navigator & { audioSession?: AudioSessionLike }).audioSession
 }
 
-/** Creates or resumes the audio context. Call it inside a tap handler. */
+/** Creates (or, if stale, replaces) and resumes the audio context. Call it inside a tap handler. */
 export function unlockAudio(): void {
   try {
-    ctx ??= new AudioContext()
+    if (ctx && (stale || ctx.state === 'closed' || (ctx.state as string) === 'interrupted')) {
+      void ctx.close().catch(() => {})
+      ctx = null
+    }
+    stale = false
+    if (!ctx) {
+      const fresh = new AudioContext()
+      fresh.onstatechange = () => {
+        if ((fresh.state as string) === 'interrupted') stale = true
+      }
+      ctx = fresh
+    }
     void ctx.resume()
     // A silent blip started inside the tap: older iOS only unlocks a context that has played.
     const buffer = ctx.createBuffer(1, 1, 22050)
@@ -32,6 +49,28 @@ export function unlockAudio(): void {
     src.start()
   } catch {
     // no sound available: the countdown still works
+  }
+}
+
+/**
+ * Keeps the bell working after other apps used the audio: marks the context stale when the app is
+ * hidden, and renews it on the next tap. Call once at startup; returns a function that stops it.
+ */
+export function watchAudio(): () => void {
+  const onVisibility = () => {
+    if (document.visibilityState === 'hidden') stale = true
+  }
+  // iOS unlocks audio on touchend and click (not on touchstart or pointerdown).
+  const onTap = () => {
+    if (ctx && stale) unlockAudio()
+  }
+  document.addEventListener('visibilitychange', onVisibility)
+  document.addEventListener('touchend', onTap, true)
+  document.addEventListener('click', onTap, true)
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility)
+    document.removeEventListener('touchend', onTap, true)
+    document.removeEventListener('click', onTap, true)
   }
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePrefs } from './prefsContext'
 import { RestTimerContext, useRestTimer, type RestTimer } from './restTimerContext'
-import { ringBell, unlockAudio } from './bell'
+import { ringBell, unlockAudio, watchAudio } from './bell'
 import { Cat } from './ui/Cat'
 
 const STORAGE_KEY = 'gym-tracker.rest'
@@ -56,6 +56,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const { restSeconds } = usePrefs()
   const [rest, setRest] = useState(loadRest)
   const keepAwake = useWakeLock(rest !== null)
+  useEffect(watchAudio, [])
 
   const update = useCallback((next: { endAt: number; duration: number } | null) => {
     if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
