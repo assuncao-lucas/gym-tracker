@@ -73,7 +73,7 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
       ) : (
         <p className="muted small">{t('estimate.enter')}</p>
       )}
-      <p className="muted small">{t('estimate.help', { step: `${prefs.num(step, 1)} ${unit}` })}</p>
+      <p className="muted small">{t('estimate.help', { step: `${prefs.num(step, 1)}\u00a0${unit}` })}</p>
     </section>
   )
 }

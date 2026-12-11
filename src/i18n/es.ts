@@ -85,6 +85,10 @@ export const es: Messages = {
   'summary.moreReps': '{from} → {to} reps',
   'summary.done': 'Cerrar',
   'history.summary': 'Resumen',
+  'history.latest': 'Último entrenamiento',
+  'history.monthCount': 'Entrenamientos este mes: {count}',
+  'history.prevMonth': 'Mes anterior',
+  'history.nextMonth': 'Mes siguiente',
 
   'settings.language': 'Idioma',
   'settings.unit': 'Unidad de peso',

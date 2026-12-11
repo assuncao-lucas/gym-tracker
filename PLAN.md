@@ -251,7 +251,7 @@ To do, one release each, in this order (user's choices):
    celebration: the cat lifts dumbbells with an extra plate per record, and beside it, in the log
    sheet's handwriting, the old weight is struck through and the new one written, with "Record!".
    The same summary, without the celebration, opens from the history.
-2. **History by calendar:** the latest workout on top; below, a month calendar with a dot on each
+2. **History by calendar** (done in v0.14.0; calendar on top, latest workout below, at the user's request): the latest workout on top; below, a month calendar with a dot on each
    day trained (arrows to change month); a day opens its workout's summary.
 3. **Tutorial** for newcomers: a guided tour through each screen (pairs with the "first impression"
    idea below).
@@ -308,4 +308,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.12.0:** a workout started empty offers a routine dropdown ("Or load a routine"), which loads the routine into it like starting the routine would (prescriptions, last time's sets).
 - **v0.12.1:** Finish also at the bottom of the workout; set fields saved while typing and when the app goes to the background; a new weight fills the planned sets below that were empty or at the old weight.
 - **v0.13.0:** workout summary after Finish (stats, sets per muscle group, top weight vs last time) with a celebration on records (confetti, sound, extra plates, a "Record!" note, the cat eats a fish), also from History via "Summary"; finished workouts editable from History with explicit Save/Cancel; the exercise card shows the best set last time, the all-time record and three varied targets for a new record.
+- **v0.14.0:** History opens on a compact month calendar (trained days filled, ★ on record days, arrows between the first workout's month and now, workouts per month); a day opens its workouts with Summary, edit and delete; the latest workout below. Weights never break between number and unit.
 - **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups). M7 is on hold until the native app.

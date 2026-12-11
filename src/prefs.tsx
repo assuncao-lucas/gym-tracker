@@ -103,7 +103,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       exName: (exercise) => exerciseName(lang, exercise),
       num,
       weightValue: (kg) => num(toDisplayWeight(kg, unit)),
-      weight: (kg, maxDecimals) => `${num(toDisplayWeight(kg, unit), maxDecimals)} ${unit}`,
+      weight: (kg, maxDecimals) => `${num(toDisplayWeight(kg, unit), maxDecimals)}\u00a0${unit}`,
       time: (ms) => timeFormat.format(ms),
       date: (ms) => dateFormat.format(ms),
     }

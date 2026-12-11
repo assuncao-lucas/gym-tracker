@@ -154,7 +154,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 <LineChart
                   points={inRange.map((s) => ({ x: s.date, y: display(metricValue(s, metric)) }))}
                   ariaLabel={`${t('progress.chartTitle', { metric: metricName })} (${unit})`}
-                  formatY={(v) => `${prefs.num(v, decimals)} ${unit}`}
+                  formatY={(v) => `${prefs.num(v, decimals)}\u00a0${unit}`}
                   formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v, 1))}
                   formatAxisX={(x, span) => (span > 300 * 86400000 ? monthYear : shortDate).format(x)}
                   formatDate={(x) => fullDate.format(x)}

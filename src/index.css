@@ -1935,3 +1935,102 @@ textarea {
   padding: 8px 0;
   background: var(--bg);
 }
+
+/* ---- history calendar ---------------------------------------------------- */
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 4px 4px 8px;
+}
+
+.calendar {
+  padding: 4px 12px 6px;
+}
+
+.calendar p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.calendar-header h2 {
+  font-size: 15px;
+}
+
+.calendar-header .icon-button {
+  font-size: 22px;
+  line-height: 1;
+  width: 36px;
+  height: 30px;
+}
+
+.calendar-header .icon-button:disabled {
+  opacity: 0.25;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px 2px;
+  margin-bottom: 2px;
+  justify-items: center;
+}
+
+.calendar-weekday {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.calendar-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+.calendar-day.today {
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.calendar-day.trained {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.calendar-mark {
+  position: absolute;
+  bottom: 0;
+  font-size: 7px;
+  line-height: 1;
+}
+
+.calendar-day.trained:active {
+  transform: scale(0.92);
+}

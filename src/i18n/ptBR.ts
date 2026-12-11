@@ -85,6 +85,10 @@ export const ptBR: Messages = {
   'summary.moreReps': '{from} → {to} reps',
   'summary.done': 'Fechar',
   'history.summary': 'Resumo',
+  'history.latest': 'Último treino',
+  'history.monthCount': 'Treinos no mês: {count}',
+  'history.prevMonth': 'Mês anterior',
+  'history.nextMonth': 'Próximo mês',
 
   'settings.language': 'Idioma',
   'settings.unit': 'Unidade de peso',

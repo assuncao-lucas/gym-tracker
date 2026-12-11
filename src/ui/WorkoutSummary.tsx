@@ -77,11 +77,11 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
     if (e.e1rmRecord) {
       const { before, now } = e.e1rmRecord
       return before.weightKg === now.weightKg
-        ? `${load(now.weightKg)} ${unit} · ${t('summary.moreReps', { from: before.reps, to: now.reps })}`
-        : `${lift(before)} → ${lift(now)} ${unit}`
+        ? `${load(now.weightKg)}\u00a0${unit} · ${t('summary.moreReps', { from: before.reps, to: now.reps })}`
+        : `${lift(before)} → ${lift(now)}\u00a0${unit}`
     }
-    if (e.change === 'first' || e.change === 'same' || e.lastTopWeightKg === undefined) return `${load(e.topWeightKg)} ${unit}`
-    return `${load(e.change === 'record' ? (e.recordBeforeKg ?? 0) : e.lastTopWeightKg)} → ${load(e.topWeightKg)} ${unit}`
+    if (e.change === 'first' || e.change === 'same' || e.lastTopWeightKg === undefined) return `${load(e.topWeightKg)}\u00a0${unit}`
+    return `${load(e.change === 'record' ? (e.recordBeforeKg ?? 0) : e.lastTopWeightKg)} → ${load(e.topWeightKg)}\u00a0${unit}`
   }
   const records = summary.exercises.filter((e) => e.change === 'record')
   const title = celebrate ? t('summary.title') : `${prefs.date(summary.startedAt)} · ${prefs.time(summary.startedAt)}`

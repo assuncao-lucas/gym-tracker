@@ -1,14 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
+import { dayKey, monthOf, type Month } from '../domain/calendar'
 import { repo } from '../data/instance'
 import { summarizeSets, volumeKg } from '../domain/calc'
 import { recordWorkoutIds, summarizeSessions, type Session } from '../domain/progress'
-import type { SetEntry, Workout } from '../domain/types'
+import type { Exercise, SetEntry, Workout, WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { EditWorkoutSheet } from '../ui/EditWorkoutSheet'
 import { PencilIcon, TrashIcon } from '../ui/icons'
+import { Sheet } from '../ui/common'
+import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
 
 /** For each exercise, the workouts in which it set a personal record. */
 function recordsByExercise(workouts: readonly Workout[], sets: readonly SetEntry[]): Map<string, Set<string>> {
@@ -28,10 +31,16 @@ function recordsByExercise(workouts: readonly Workout[], sets: readonly SetEntry
   )
 }
 
+type HistoryData = {
+  workouts: Workout[]
+  sets: SetEntry[]
+  workoutExercises: WorkoutExercise[]
+  exerciseById: Map<string, Exercise>
+}
+
 export function HistoryScreen() {
   const prefs = usePrefs()
   const { t } = prefs
-  const { openExercise } = useNav()
   const data = useLiveQuery(async () => {
     const workouts = await repo.finishedWorkouts()
     const contents = await repo.workoutContents(workouts.map((w) => w.id))
@@ -40,72 +49,132 @@ export function HistoryScreen() {
   }, [])
   const [summaryOf, setSummaryOf] = useState<string>()
   const [editingId, setEditingId] = useState<string>()
+  const [month, setMonth] = useState<Month>()
+  const [day, setDay] = useState<number>()
+  const [today] = useState(Date.now)
   const records = useMemo(
     () => (data ? recordsByExercise(data.workouts, data.sets) : new Map<string, Set<string>>()),
     [data],
   )
+  const days = useMemo(() => {
+    const byDay = new Map<string, TrainedDay>()
+    const withRecord = new Set([...records.values()].flatMap((ids) => [...ids]))
+    for (const w of data?.workouts ?? []) {
+      const key = dayKey(w.startedAt)
+      const d = byDay.get(key) ?? { workouts: 0, record: false }
+      byDay.set(key, { workouts: d.workouts + 1, record: d.record || withRecord.has(w.id) })
+    }
+    return byDay
+  }, [data, records])
 
   if (!data) return null
   if (data.workouts.length === 0) return <p className="muted center">{t('history.empty')}</p>
+
+  // finishedWorkouts() lists the newest first.
+  const latest = data.workouts[0]
+  const shown = month ?? monthOf(latest.startedAt)
+  const dayWorkouts = day === undefined ? [] : data.workouts.filter((w) => dayKey(w.startedAt) === dayKey(day))
+  const card = (w: Workout) => (
+    <HistoryCard
+      key={w.id}
+      workout={w}
+      data={data}
+      records={records}
+      onSummary={() => setSummaryOf(w.id)}
+      onEdit={() => setEditingId(w.id)}
+    />
+  )
 
   return (
     <div>
       {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
       {editingId && <EditWorkoutSheet workoutId={editingId} onClose={() => setEditingId(undefined)} />}
-      {data.workouts.map((w) => {
-        const sets = data.sets.filter((s) => s.workoutId === w.id && s.reps > 0)
-        const minutes = Math.max(1, Math.round(((w.finishedAt ?? w.startedAt) - w.startedAt) / 60000))
-        return (
-          <section key={w.id} className="card">
-            <div className="card-header">
-              <h2>{prefs.date(w.startedAt)}</h2>
-              <button className="button small" onClick={() => setSummaryOf(w.id)}>
-                {t('history.summary')}
-              </button>
-            </div>
-            <p className="muted small">
-              {prefs.time(w.startedAt)} · {t('history.duration', { minutes })} · {t('history.sets', { count: sets.length })}{' '}
-              · {t('history.volume', { volume: prefs.weight(volumeKg(sets), 0) })}
-            </p>
-            <ul className="history-exercises">
-              {data.workoutExercises
-                .filter((we) => we.workoutId === w.id)
-                .map((we) => {
-                  const exercise = data.exerciseById.get(we.exerciseId)
-                  const mine = sets.filter((s) => s.workoutExerciseId === we.id)
-                  if (!exercise || mine.length === 0) return null
-                  return (
-                    <li key={we.id}>
-                      <div className="history-exercise-name">
-                        <button className="link-button" onClick={() => openExercise(exercise.id)}>
-                          {prefs.exName(exercise)}
-                        </button>
-                        {records.get(exercise.id)?.has(w.id) && (
-                          <span className="tag pr" title={t('pr.session')}>
-                            {t('pr.badge')}
-                          </span>
-                        )}
-                      </div>
-                      <span>{summarizeSets(mine, (kg) => prefs.weight(kg))}</span>
-                    </li>
-                  )
-                })}
-            </ul>
-            <div className="routine-card-footer">
-              <button className="icon-button" onClick={() => setEditingId(w.id)} aria-label={t('history.edit')}>
-                <PencilIcon />
-              </button>
-              <button
-                className="icon-button danger-text"
-                onClick={() => confirm(t('history.confirmDelete')) && void repo.deleteWorkout(w.id)}
-                aria-label={t('history.delete')}
-              >
-                <TrashIcon />
-              </button>
-            </div>
-          </section>
-        )
-      })}
+      {day !== undefined && dayWorkouts.length > 0 && !summaryOf && !editingId && (
+        <Sheet title={prefs.date(day)} onClose={() => setDay(undefined)}>
+          {dayWorkouts.map(card)}
+        </Sheet>
+      )}
+      <MonthCalendar
+        month={shown}
+        first={monthOf(data.workouts[data.workouts.length - 1].startedAt)}
+        last={monthOf(today)}
+        today={today}
+        days={days}
+        onMonth={setMonth}
+        onPick={setDay}
+      />
+      <h2 className="section-title">{t('history.latest')}</h2>
+      {card(latest)}
     </div>
+  )
+}
+
+function HistoryCard({
+  workout: w,
+  data,
+  records,
+  onSummary,
+  onEdit,
+}: {
+  workout: Workout
+  data: HistoryData
+  records: ReadonlyMap<string, Set<string>>
+  onSummary(): void
+  onEdit(): void
+}) {
+  const prefs = usePrefs()
+  const { t } = prefs
+  const { openExercise } = useNav()
+  const sets = data.sets.filter((s) => s.workoutId === w.id && s.reps > 0)
+  const minutes = Math.max(1, Math.round(((w.finishedAt ?? w.startedAt) - w.startedAt) / 60000))
+  return (
+    <section className="card">
+      <div className="card-header">
+        <h2>{prefs.date(w.startedAt)}</h2>
+        <button className="button small" onClick={onSummary}>
+          {t('history.summary')}
+        </button>
+      </div>
+      <p className="muted small">
+        {prefs.time(w.startedAt)} · {t('history.duration', { minutes })} · {t('history.sets', { count: sets.length })}{' '}
+        · {t('history.volume', { volume: prefs.weight(volumeKg(sets), 0) })}
+      </p>
+      <ul className="history-exercises">
+        {data.workoutExercises
+          .filter((we) => we.workoutId === w.id)
+          .map((we) => {
+            const exercise = data.exerciseById.get(we.exerciseId)
+            const mine = sets.filter((s) => s.workoutExerciseId === we.id)
+            if (!exercise || mine.length === 0) return null
+            return (
+              <li key={we.id}>
+                <div className="history-exercise-name">
+                  <button className="link-button" onClick={() => openExercise(exercise.id)}>
+                    {prefs.exName(exercise)}
+                  </button>
+                  {records.get(exercise.id)?.has(w.id) && (
+                    <span className="tag pr" title={t('pr.session')}>
+                      {t('pr.badge')}
+                    </span>
+                  )}
+                </div>
+                <span>{summarizeSets(mine, (kg) => prefs.weight(kg))}</span>
+              </li>
+            )
+          })}
+      </ul>
+      <div className="routine-card-footer">
+        <button className="icon-button" onClick={onEdit} aria-label={t('history.edit')}>
+          <PencilIcon />
+        </button>
+        <button
+          className="icon-button danger-text"
+          onClick={() => confirm(t('history.confirmDelete')) && void repo.deleteWorkout(w.id)}
+          aria-label={t('history.delete')}
+        >
+          <TrashIcon />
+        </button>
+      </div>
+    </section>
   )
 }

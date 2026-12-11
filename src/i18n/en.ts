@@ -85,6 +85,10 @@ export const en = {
   'summary.moreReps': '{from} → {to} reps',
   'summary.done': 'Done',
   'history.summary': 'Summary',
+  'history.latest': 'Latest workout',
+  'history.monthCount': 'Workouts this month: {count}',
+  'history.prevMonth': 'Previous month',
+  'history.nextMonth': 'Next month',
 
   'settings.language': 'Language',
   'settings.unit': 'Weight unit',
