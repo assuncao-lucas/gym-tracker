@@ -5,9 +5,14 @@ import { usePrefs } from '../prefsContext'
 export interface TrainedDay {
   workouts: number
   record: boolean
+  /** Whether each of the day's workouts, earliest first, set a record. */
+  records: readonly boolean[]
 }
 
-/** A month of days; trained days carry a dot (a star on record days) and can be tapped. */
+/** Most workouts a day shows as dots; busier days get a ring instead. */
+const MAX_DOTS = 3
+
+/** A month of days; trained days carry one dot per workout (a star for a workout with a record) and can be tapped. */
 export function MonthCalendar({
   month,
   first,
@@ -73,14 +78,32 @@ export function MonthCalendar({
           const key = dayKey(d)
           const trained = days.get(key)
           const label = new Date(d).getDate()
-          const className = ['calendar-day', trained && 'trained', trained?.record && 'record', key === todayKey && 'today']
+          const many = trained !== undefined && trained.workouts > MAX_DOTS
+          const className = [
+            'calendar-day',
+            trained && 'trained',
+            trained?.record && 'record',
+            many && 'many',
+            key === todayKey && 'today',
+          ]
             .filter(Boolean)
             .join(' ')
           return trained ? (
-            <button key={key} className={className} onClick={() => onPick(d)} aria-label={prefs.date(d)}>
+            <button key={key} className={className} onClick={() => onPick(d)} aria-label={trained.workouts > 1 ? `${prefs.date(d)} · ${t('history.dayCount', { count: trained.workouts })}` : prefs.date(d)}
+            >
               {label}
               <span className="calendar-mark" aria-hidden="true">
-                {trained.record ? '★' : ''}
+                {many
+                  ? trained.record && <span className="calendar-star">★</span>
+                  : trained.records.map((record, n) =>
+                      record ? (
+                        <span key={n} className="calendar-star">
+                          ★
+                        </span>
+                      ) : (
+                        <span key={n} className="calendar-dot" />
+                      ),
+                    )}
               </span>
             </button>
           ) : (

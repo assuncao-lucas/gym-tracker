@@ -9,7 +9,7 @@ import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { EditWorkoutSheet } from '../ui/EditWorkoutSheet'
-import { PencilIcon, TrashIcon } from '../ui/icons'
+import { DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { Sheet } from '../ui/common'
 import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
 
@@ -61,8 +61,10 @@ export function HistoryScreen() {
     const withRecord = new Set([...records.values()].flatMap((ids) => [...ids]))
     for (const w of data?.workouts ?? []) {
       const key = dayKey(w.startedAt)
-      const d = byDay.get(key) ?? { workouts: 0, record: false }
-      byDay.set(key, { workouts: d.workouts + 1, record: d.record || withRecord.has(w.id) })
+      const d = byDay.get(key) ?? { workouts: 0, record: false, records: [] }
+      const record = withRecord.has(w.id)
+      // newest first, so each earlier workout goes in front
+      byDay.set(key, { workouts: d.workouts + 1, record: d.record || record, records: [record, ...d.records] })
     }
     return byDay
   }, [data, records])
@@ -73,6 +75,7 @@ export function HistoryScreen() {
   // finishedWorkouts() lists the newest first.
   const latest = data.workouts[0]
   const shown = month ?? monthOf(latest.startedAt)
+  const latestDay = data.workouts.filter((w) => dayKey(w.startedAt) === dayKey(latest.startedAt))
   const dayWorkouts = day === undefined ? [] : data.workouts.filter((w) => dayKey(w.startedAt) === dayKey(day))
   const card = (w: Workout) => (
     <HistoryCard
@@ -91,6 +94,7 @@ export function HistoryScreen() {
       {editingId && <EditWorkoutSheet workoutId={editingId} onClose={() => setEditingId(undefined)} />}
       {day !== undefined && dayWorkouts.length > 0 && !summaryOf && !editingId && (
         <Sheet title={prefs.date(day)} onClose={() => setDay(undefined)}>
+          <ChartHint />
           {dayWorkouts.map(card)}
         </Sheet>
       )}
@@ -103,9 +107,21 @@ export function HistoryScreen() {
         onMonth={setMonth}
         onPick={setDay}
       />
-      <h2 className="section-title">{t('history.latest')}</h2>
-      {card(latest)}
+      <h2 className="section-title">{t(latestDay.length > 1 ? 'history.latestDay' : 'history.latest')}</h2>
+      <ChartHint />
+      {latestDay.map(card)}
     </div>
+  )
+}
+
+/** The legend for the dumbbell buttons beside each exercise. */
+function ChartHint() {
+  const { t } = usePrefs()
+  return (
+    <p className="muted small chart-hint history-hint">
+      <DumbbellIcon />
+      {t('summary.chartHint')}
+    </p>
   )
 }
 
@@ -148,17 +164,26 @@ function HistoryCard({
             if (!exercise || mine.length === 0) return null
             return (
               <li key={we.id}>
-                <div className="history-exercise-name">
-                  <button className="link-button" onClick={() => openExercise(exercise.id)}>
-                    {prefs.exName(exercise)}
-                  </button>
-                  {records.get(exercise.id)?.has(w.id) && (
-                    <span className="tag pr" title={t('pr.session')}>
-                      {t('pr.badge')}
-                    </span>
-                  )}
+                <div className="history-exercise-text">
+                  <div className="history-exercise-name">
+                    <button className="link-button" onClick={() => openExercise(exercise.id)}>
+                      {prefs.exName(exercise)}
+                    </button>
+                    {records.get(exercise.id)?.has(w.id) && (
+                      <span className="tag pr" title={t('pr.session')}>
+                        {t('pr.badge')}
+                      </span>
+                    )}
+                  </div>
+                  <span>{summarizeSets(mine, (kg) => prefs.weight(kg))}</span>
                 </div>
-                <span>{summarizeSets(mine, (kg) => prefs.weight(kg))}</span>
+                <button
+                  className="icon-button chart-button"
+                  onClick={() => openExercise(exercise.id)}
+                  aria-label={t('summary.openChart', { name: prefs.exName(exercise) })}
+                >
+                  <DumbbellIcon />
+                </button>
               </li>
             )
           })}

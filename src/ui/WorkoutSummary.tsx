@@ -5,9 +5,11 @@ import { repo } from '../data/instance'
 import { toDisplayWeight } from '../domain/calc'
 import type { Change, ExerciseOutcome } from '../domain/summary'
 import type { SetEntry } from '../domain/types'
+import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { Burst } from './Burst'
 import { Cat } from './Cat'
+import { DumbbellIcon } from './icons'
 import { SNACK } from './snack'
 import { Sheet } from './common'
 import { NotesSheet } from './HeroNotes'
@@ -29,6 +31,7 @@ const CHANGE_ICON: Record<Change, string> = { record: '★', up: '↑', same: '=
 export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: string; celebrate?: boolean; onClose(): void }) {
   const prefs = usePrefs()
   const { t, unit } = prefs
+  const { openExercise } = useNav()
   const data = useLiveQuery(async () => {
     const [summary, exercises] = await Promise.all([repo.workoutSummary(workoutId), repo.listExercises()])
     return { summary, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])) }
@@ -144,6 +147,10 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
         )}
 
         <h3 className="summary-heading">{t('summary.exercisesHeading')}</h3>
+        <p className="muted small chart-hint summary-chart-hint">
+          <DumbbellIcon />
+          {t('summary.chartHint')}
+        </p>
         <ul className="summary-exercises">
           {summary.exercises.map((e) => (
             <li key={e.exerciseId} className={`change-${e.change}`}>
@@ -155,6 +162,16 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
                 {change(e)}
                 <span className="summary-change">{t(`summary.change.${e.change}`)}</span>
               </span>
+              <button
+                className="icon-button chart-button summary-chart"
+                onClick={() => {
+                  onClose()
+                  openExercise(e.exerciseId)
+                }}
+                aria-label={t('summary.openChart', { name: names.get(e.exerciseId) ?? '' })}
+              >
+                <DumbbellIcon />
+              </button>
             </li>
           ))}
         </ul>
