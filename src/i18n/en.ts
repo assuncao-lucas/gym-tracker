@@ -81,7 +81,11 @@ export const en = {
   'merge.irreversible': 'This cannot be undone.',
   'merge.confirm': 'Merge',
   'merge.done': 'Exercises merged',
-  'routineImport.similar': 'Similar to “{name}”: use it',
+  'routineImport.conflict': '⚠ You already have a similar exercise. Use one of them or keep this one as new:',
+  'routineImport.keepNew': 'Keep “{name}” as new',
+  'routineImport.keptNew': 'It will be created as a new exercise.',
+  'routineImport.reviewSimilar': 'See similar ones',
+  'routineImport.unresolved': 'Before saving, resolve the marked exercises ({count}).',
   'exerciseForm.createAndAdd': 'Create and add to workout',
   'exerciseForm.create': 'Create',
 

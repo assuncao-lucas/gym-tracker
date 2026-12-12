@@ -1,5 +1,5 @@
 import type { Exercise } from '../domain/types'
-import { nameDifference } from '../domain/similarity'
+import { nameDifference, nameOverlap } from '../domain/similarity'
 import { en, type MessageKey, type Messages } from './en'
 import { es } from './es'
 import { fr } from './fr'
@@ -71,8 +71,8 @@ export function findExerciseNamed<E extends Pick<Exercise, 'id' | 'name' | 'buil
 }
 
 /**
- * Exercises whose name looks like one of `names` in any language (see nameDifference), closest
- * first, at most `limit`. Exact matches count too; `exceptIds` are left out.
+ * Exercises whose name looks like one of `names` in any language, closest first, at most `limit`:
+ * near-identical names (nameDifference), then names with words more or less (nameOverlap). Exact matches count too; `exceptIds` are left out.
  */
 export function findSimilarExercises<E extends Pick<Exercise, 'id' | 'name' | 'builtinKey'>>(
   exercises: readonly E[],
@@ -86,7 +86,11 @@ export function findSimilarExercises<E extends Pick<Exercise, 'id' | 'name' | 'b
     let best: number | undefined
     for (const lang of LANGUAGES) {
       for (const name of names) {
-        const d = nameDifference(name, exerciseName(lang, e))
+        const other = exerciseName(lang, e)
+        // near-identical names first, then names with a word more or less
+        const near = nameDifference(name, other)
+        const overlap = near === undefined ? nameOverlap(name, other) : undefined
+        const d = near ?? (overlap === undefined ? undefined : 100 + overlap)
         if (d !== undefined && (best === undefined || d < best)) best = d
       }
     }

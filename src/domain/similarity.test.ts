@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editDistance, nameDifference, nameWords } from './similarity'
+import { editDistance, nameDifference, nameOverlap, nameWords } from './similarity'
 
 describe('nameWords', () => {
   it('drops accents, punctuation and little words', () => {
@@ -50,5 +50,18 @@ describe('nameDifference', () => {
   it('ranks closer names lower', () => {
     expect(nameDifference('Puxada frente', 'Puxada frente')).toBe(0)
     expect(nameDifference('Puxada frente', 'Frente puxada')!).toBeLessThan(nameDifference('Puxada frente', 'Puxada frentes')!)
+  })
+})
+
+describe('nameOverlap', () => {
+  it('finds names with words more or less', () => {
+    expect(nameOverlap('Rosca', 'Rosca direta')).toBe(1)
+    expect(nameOverlap('Rosca direta pegada fechada', 'Rosca direta')).toBe(2)
+    expect(nameOverlap('Roscas', 'Rosca Scott na máquina')).toBe(3)
+  })
+
+  it('needs one word spelled the same, and a different number of words', () => {
+    expect(nameOverlap('Rosca direta', 'Rosca direta')).toBeUndefined()
+    expect(nameOverlap('Remada', 'Supino reto')).toBeUndefined()
   })
 })

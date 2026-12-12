@@ -90,5 +90,7 @@ describe('exercise names', () => {
     expect(findSimilarExercises(list, ['bench presss']).map((e) => e.id)).toEqual(['a'])
     expect(findSimilarExercises(list, ['Supino reto barra'], new Set(['b'])).map((e) => e.id)).toEqual(['a'])
     expect(findSimilarExercises(list, ['Agachamento livre'])).toEqual([])
+    // a word more or less comes after the near-identical names
+    expect(findSimilarExercises(list, ['Supino reto']).map((e) => e.id)).toEqual(['a', 'b', 'c'])
   })
 })

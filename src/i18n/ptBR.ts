@@ -81,7 +81,11 @@ export const ptBR: Messages = {
   'merge.irreversible': 'Não dá para desfazer.',
   'merge.confirm': 'Fundir',
   'merge.done': 'Exercícios fundidos',
-  'routineImport.similar': 'Parecido com “{name}”: usar',
+  'routineImport.conflict': '⚠ Já existe exercício parecido. Use um deles ou mantenha este como novo:',
+  'routineImport.keepNew': 'Manter “{name}” como novo',
+  'routineImport.keptNew': 'Será criado como exercício novo.',
+  'routineImport.reviewSimilar': 'Rever parecidos',
+  'routineImport.unresolved': 'Antes de salvar, resolva os exercícios marcados ({count}).',
   'exerciseForm.createAndAdd': 'Criar e adicionar ao treino',
   'exerciseForm.create': 'Criar',
 

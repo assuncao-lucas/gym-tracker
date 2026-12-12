@@ -81,7 +81,11 @@ export const es: Messages = {
   'merge.irreversible': 'No se puede deshacer.',
   'merge.confirm': 'Fusionar',
   'merge.done': 'Ejercicios fusionados',
-  'routineImport.similar': 'Parecido a «{name}»: usarlo',
+  'routineImport.conflict': '⚠ Ya tienes un ejercicio parecido. Usa uno de ellos o mantén este como nuevo:',
+  'routineImport.keepNew': 'Mantener «{name}» como nuevo',
+  'routineImport.keptNew': 'Se creará como ejercicio nuevo.',
+  'routineImport.reviewSimilar': 'Ver parecidos',
+  'routineImport.unresolved': 'Antes de guardar, resuelve los ejercicios marcados ({count}).',
   'exerciseForm.createAndAdd': 'Crear y añadir al entreno',
   'exerciseForm.create': 'Crear',
 

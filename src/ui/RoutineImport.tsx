@@ -20,6 +20,8 @@ interface Row {
   choice: string
   group: MuscleGroup
   target: ExerciseTarget
+  /** The user chose to create it even though similar exercises exist. */
+  keepNew?: boolean
 }
 
 type State = { phase: 'reading' } | { phase: 'failed'; reason: 'unreadable' | 'empty' } | { phase: 'review'; name: string; rows: Row[] }
@@ -88,7 +90,11 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
     setState({ ...state, rows: state.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) })
   const active = exercises.filter((e) => !e.archived)
   const groups = groupByMuscle(prefs, active)
-  const canSave = state.name.trim() !== '' && state.rows.length > 0 && !saving
+  // A new exercise that looks like ones already there is a conflict until the user picks one of
+  // them or keeps it as new; saving waits for every conflict.
+  const similarByRow = state.rows.map((row) => (row.choice === NEW ? findSimilarExercises(active, [row.name], new Set(), 3) : []))
+  const conflicts = state.rows.filter((row, i) => similarByRow[i].length > 0 && !row.keepNew).length
+  const canSave = state.name.trim() !== '' && state.rows.length > 0 && conflicts === 0 && !saving
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -117,15 +123,15 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
 
         <ol className="list import-rows">
           {state.rows.map((row, i) => {
-            // a new exercise that looks like one already there: offer it
-            const similar = row.choice === NEW ? findSimilarExercises(active, [row.name], new Set(), 1)[0] : undefined
+            const similar = similarByRow[i]
+            const conflict = similar.length > 0 && !row.keepNew
             return (
-              <li key={i} className="import-row">
+              <li key={i} className={conflict ? 'import-row conflict' : 'import-row'}>
                 <span className="import-source">{row.name}</span>
                 <select
                   aria-label={`${row.name}: ${t('routineImport.exercise')}`}
                   value={row.choice}
-                  onChange={(e) => update(i, { choice: e.target.value })}
+                  onChange={(e) => update(i, { choice: e.target.value, keepNew: e.target.value === NEW })}
                 >
                   <option value={NEW}>{t('routineImport.createNew', { name: row.name })}</option>
                   {groups.map(([group, list]) => (
@@ -151,10 +157,26 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
                     ))}
                   </select>
                 )}
-                {similar && (
-                  <button type="button" className="add-drop import-similar" onClick={() => update(i, { choice: similar.id })}>
-                    {t('routineImport.similar', { name: prefs.exName(similar) })}
-                  </button>
+                {conflict && (
+                  <div className="import-similar" role="group" aria-label={t('routineImport.conflict')}>
+                    <span className="import-conflict-title">{t('routineImport.conflict')}</span>
+                    {similar.map((e) => (
+                      <button key={e.id} type="button" className="add-drop" onClick={() => update(i, { choice: e.id })}>
+                        {prefs.exName(e)}
+                      </button>
+                    ))}
+                    <button type="button" className="add-drop keep-new" onClick={() => update(i, { keepNew: true })}>
+                      {t('routineImport.keepNew', { name: row.name })}
+                    </button>
+                  </div>
+                )}
+                {similar.length > 0 && row.keepNew && (
+                  <span className="muted small">
+                    {t('routineImport.keptNew')}{' '}
+                    <button type="button" className="link-button small" onClick={() => update(i, { keepNew: false })}>
+                      {t('routineImport.reviewSimilar')}
+                    </button>
+                  </span>
                 )}
                 <button
                   type="button"
@@ -179,6 +201,11 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
           })}
         </ol>
 
+        {conflicts > 0 && (
+          <p className="import-blocked" role="status">
+            {t('routineImport.unresolved', { count: conflicts })}
+          </p>
+        )}
         <button className="button primary" type="submit" disabled={!canSave}>
           {t('routineImport.save')}
         </button>

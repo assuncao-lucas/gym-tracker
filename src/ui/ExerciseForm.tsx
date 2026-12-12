@@ -44,7 +44,7 @@ export function ExerciseForm({
         allExercises.filter((e) => !e.archived),
         [trimmed],
         new Set(editingId ? [editingId] : []),
-        5,
+        8,
       )
       if (matches.length) return setSimilar({ action, matches })
     }

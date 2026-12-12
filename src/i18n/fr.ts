@@ -81,7 +81,11 @@ export const fr: Messages = {
   'merge.irreversible': 'C’est irréversible.',
   'merge.confirm': 'Fusionner',
   'merge.done': 'Exercices fusionnés',
-  'routineImport.similar': 'Semblable à « {name} » : l’utiliser',
+  'routineImport.conflict': '⚠ Un exercice semblable existe déjà. Utilisez-en un ou gardez celui-ci comme nouveau :',
+  'routineImport.keepNew': 'Garder « {name} » comme nouveau',
+  'routineImport.keptNew': 'Il sera créé comme nouvel exercice.',
+  'routineImport.reviewSimilar': 'Revoir les semblables',
+  'routineImport.unresolved': 'Avant d’enregistrer, réglez les exercices signalés ({count}).',
   'exerciseForm.createAndAdd': 'Créer et ajouter à la séance',
   'exerciseForm.create': 'Créer',
 

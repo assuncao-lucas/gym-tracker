@@ -55,10 +55,34 @@ function wordDistance(a: string, b: string): number | undefined {
 }
 
 /**
+ * Pairs every word of `short` with a different word of `long` (closest first): the sum of their
+ * distances and how many are spelled the same, or undefined when some word has no match.
+ */
+function matchWords(short: readonly string[], long: readonly string[]): { total: number; exact: number } | undefined {
+  const free = [...long]
+  let total = 0
+  let exact = 0
+  for (const word of short) {
+    let best = -1
+    let bestDistance = Infinity
+    free.forEach((other, i) => {
+      const d = wordDistance(word, other)
+      if (d !== undefined && d < bestDistance) [best, bestDistance] = [i, d]
+    })
+    if (best < 0) return undefined
+    free.splice(best, 1)
+    total += bestDistance
+    if (bestDistance === 0) exact++
+  }
+  return { total, exact }
+}
+
+/**
  * How different two names are (0 = the same words), or undefined when they look like different
  * exercises. Similar means: the same words in any order, with typos or plurals (at least one word
  * spelled the same), or the same letters split differently ("Legpress" / "Leg press"). A word more
- * or less is not similar: it is usually a variation ("Rosca Scott" / "Rosca Scott na máquina").
+ * or less is not similar here: it is usually a variation ("Rosca Scott" / "Rosca Scott na máquina");
+ * see nameOverlap for that.
  */
 export function nameDifference(a: string, b: string): number | undefined {
   const wa = nameWords(a)
@@ -66,28 +90,23 @@ export function nameDifference(a: string, b: string): number | undefined {
   if (!wa.length || !wb.length) return undefined
   // also catches words joined or split differently ("Legpress" / "Leg press")
   if (wa.join('') === wb.join('')) return 0
-  if (wa.length === wb.length) {
-    const free = [...wb]
-    let total = 0
-    let exact = 0
-    let matched = true
-    for (const word of wa) {
-      let best = -1
-      let bestDistance = Infinity
-      free.forEach((other, i) => {
-        const d = wordDistance(word, other)
-        if (d !== undefined && d < bestDistance) [best, bestDistance] = [i, d]
-      })
-      if (best < 0) {
-        matched = false
-        break
-      }
-      free.splice(best, 1)
-      total += bestDistance
-      if (bestDistance === 0) exact++
-    }
-    // a one-word name has no other word to anchor it: its typo is enough
-    if (matched && (exact > 0 || wa.length === 1)) return total
-  }
-  return undefined
+  if (wa.length !== wb.length) return undefined
+  const m = matchWords(wa, wb)
+  // a one-word name has no other word to anchor it: its typo is enough
+  return m && (m.exact > 0 || wa.length === 1) ? m.total : undefined
+}
+
+/**
+ * When every word of one name is in the other, which has more ("Rosca" / "Rosca direta"): how many
+ * words more, plus any typos or plurals (at least one word spelled the same, unless the shorter
+ * name is a single word); else undefined. Weaker than nameDifference: a hint worth listing
+ * when creating, not a duplicate.
+ */
+export function nameOverlap(a: string, b: string): number | undefined {
+  const wa = nameWords(a)
+  const wb = nameWords(b)
+  if (!wa.length || !wb.length || wa.length === wb.length) return undefined
+  const [short, long] = wa.length < wb.length ? [wa, wb] : [wb, wa]
+  const m = matchWords(short, long)
+  return m && (m.exact > 0 || short.length === 1) ? m.total + (long.length - short.length) : undefined
 }
