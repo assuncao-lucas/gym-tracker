@@ -10,6 +10,7 @@ import { HistoryScreen } from './screens/HistoryScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { TabIcon } from './ui/icons'
+import { TermsGate } from './ui/Terms'
 import { Tour } from './ui/Tour'
 import { TOUR_DONE_KEY, TourContext } from './tourContext'
 import { takeUpdateResult } from './update'
@@ -116,6 +117,7 @@ export default function App() {
         </nav>
       </div>
       {touring && <Tour onDone={endTour} />}
+      <TermsGate />
       </TourContext.Provider>
     </NavContext.Provider>
   )

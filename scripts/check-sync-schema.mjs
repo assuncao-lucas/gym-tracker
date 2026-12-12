@@ -5,7 +5,9 @@
 //
 // Run it against the TEST project only (pump-dev): it needs anonymous sign-ins enabled there
 // (Authentication → Sign In / Providers → Allow anonymous sign-ins) to get two throwaway users,
-// and it leaves their rows behind (users cannot delete rows; that is the point).
+// approved automatically by the pump-dev-only setting (see supabase/README.md), and it leaves
+// their rows behind (users cannot delete rows; that is the point). It also signs up one e-mail
+// account at example.com, which stays waiting for approval (the sign-up e-mail skips those).
 import { createClient } from '@supabase/supabase-js'
 
 const [url, key] = process.argv.slice(2)
@@ -119,6 +121,65 @@ const nobody = createClient(url, key, opts)
     const { error } = await a.client.from(table).insert(row)
     check(`${table}: a row can be added`, !error, error?.message)
   }
+}
+
+// accounts by invitation (20261213120000_profiles_approval.sql)
+{
+  const profile = async (client, userId) =>
+    (await client.from('profiles').select('status, is_admin, terms_version').eq('user_id', userId).maybeSingle()).data
+  const mine = await profile(a.client, a.userId)
+  check('a new account gets a profile', !!mine, 'no profile row')
+  check('the throwaway users are approved (pump-dev setting)', mine?.status === 'approved', mine?.status)
+  check("a user cannot see another user's profile", (await profile(b.client, a.userId)) === null)
+
+  await a.client.from('profiles').update({ is_admin: true, status: 'approved' }).eq('user_id', a.userId)
+  check('a user cannot change their own profile', (await profile(a.client, a.userId))?.is_admin === false)
+
+  const { error: termsError } = await a.client.rpc('accept_terms', { version: 'check' })
+  check('accept_terms records the version', !termsError && (await profile(a.client, a.userId))?.terms_version === 'check', termsError?.message)
+
+  const { error: listError } = await a.client.rpc('admin_accounts')
+  check('only the admin can list accounts', !!listError)
+  const { error: reviewError } = await a.client.rpc('review_signup', { target: b.userId, approve: false })
+  check('only the admin can review sign-ups', !!reviewError)
+  check('and the attempt changed nothing', (await profile(b.client, b.userId))?.status === 'approved')
+
+  const { data: anonProfiles } = await nobody.from('profiles').select('user_id')
+  check('without signing in, no profile can be read', !anonProfiles || anonProfiles.length === 0)
+
+  // an e-mail sign-up waits for approval and cannot sync
+  const p = createClient(url, key, opts)
+  const { data: signUp, error: signUpError } = await p.auth.signUp({
+    email: `pump-check-${now}@example.com`,
+    password: `check-${now}-Aa1!`,
+    options: { data: { terms_version: 'check' } },
+  })
+  if (signUpError || !signUp.session) {
+    check('an e-mail sign-up gets a session (Confirm email off)', false, signUpError?.message ?? 'no session')
+  } else {
+    const pending = await profile(p, signUp.user.id)
+    check('an e-mail sign-up waits for approval', pending?.status === 'pending', pending?.status)
+    check('and records the terms it accepted', pending?.terms_version === 'check', pending?.terms_version)
+    const { error: pendingInsert } = await p.from('exercises').insert(exercise(signUp.user.id, { id: `${id}-pending` }))
+    check('a pending account cannot write', !!pendingInsert)
+    const { data: pendingRead } = await p.from('exercises').select('id')
+    check('a pending account reads nothing', !pendingRead || pendingRead.length === 0)
+  }
+}
+
+// deleting one's own account (20261213130000_delete_account.sql)
+{
+  const c = await signedInClient()
+  await c.client.from('exercises').insert(exercise(c.userId, { id: `${id}-delete` }))
+  const { error } = await c.client.rpc('delete_my_account')
+  if (error?.code === 'PGRST202') check('delete_my_account exists (run 20261213130000_delete_account.sql)', false)
+  else {
+    check('an account can delete itself', !error, error?.message)
+    const { error: afterError } = await c.client.from('exercises').insert(exercise(c.userId, { id: `${id}-after` }))
+    check('and the deleted account can no longer write', !!afterError)
+  }
+  const { error: anonDelete } = await nobody.rpc('delete_my_account')
+  check('without signing in, nothing can be deleted', !!anonDelete)
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed')

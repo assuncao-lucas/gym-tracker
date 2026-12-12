@@ -40,15 +40,49 @@ export function accountError(error: Pick<AuthError, 'code' | 'name' | 'status'>)
   return 'unknown'
 }
 
+/** Why an account cannot be used yet: waiting for the owner's approval, or not approved. */
+export type AccountNotice = 'pending' | 'rejected'
+
+/** An account as the admin sees it in Settings, with how many workouts it finished. */
+export interface AdminAccount {
+  userId: string
+  email: string
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: number
+  /** Finished workouts in the last 7 and 30 days, and in all. */
+  workouts7d: number
+  workouts30d: number
+  workoutsTotal: number
+  lastWorkout: number | null
+}
+
 export interface Account {
   /** False when the build has no Supabase project: the account UI is hidden. */
   available: boolean
-  /** Undefined while the saved session is being read. */
+  /**
+   * The signed-in account, once it is approved and has accepted the current terms (sync runs
+   * only then). Undefined while the saved session is being read.
+   */
   user: AccountUser | null | undefined
-  signIn(email: string, password: string): Promise<AccountError | null>
-  /** 'confirm' when the project requires e-mail confirmation before the first sign-in. */
-  signUp(email: string, password: string): Promise<AccountError | 'confirm' | null>
+  signIn(email: string, password: string): Promise<AccountError | AccountNotice | null>
+  /**
+   * Creates an account that has accepted the current terms. It then waits for approval
+   * ('pending'); 'confirm' when the project requires e-mail confirmation first.
+   */
+  signUp(email: string, password: string): Promise<AccountError | AccountNotice | 'confirm' | null>
   signOut(): Promise<void>
+  /** Deletes the account and everything it stored in the cloud (not this phone's data), then signs out. */
+  deleteAccount(): Promise<boolean>
+  /** Set when an account was turned away (at sign-in, or a saved one at start): shown in Settings. */
+  notice: AccountNotice | null
+  clearNotice(): void
+  /** Signed in and approved, but the current terms are not accepted yet: the app asks for them. */
+  termsNeeded: AccountUser | null
+  acceptTerms(): Promise<boolean>
+  /** The owner: approves sign-ups and sees how many workouts each account finished. */
+  isAdmin: boolean
+  listAccounts(): Promise<AdminAccount[] | null>
+  review(userId: string, approve: boolean): Promise<boolean>
 }
 
 export const AccountContext = createContext<Account | null>(null)

@@ -1484,6 +1484,221 @@ textarea {
 
 /* ---- account ----------------------------------------------------------------- */
 
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 48px;
+  box-sizing: border-box;
+}
+
+/* the app has its own eye: hide the browser's (Edge) */
+.password-field input::-ms-reveal,
+.password-field input::-ms-clear {
+  display: none;
+}
+
+.password-field .password-eye {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.password-rules p {
+  margin: 0 0 4px;
+}
+
+.password-rules ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.password-rules li {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+.password-rules li > span:first-child {
+  width: 1em;
+  text-align: center;
+  color: var(--muted);
+}
+
+.password-rules li.ok {
+  color: var(--muted);
+}
+
+.password-rules li.ok > span:first-child {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.terms-accept {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.form label.checkbox-row,
+.checkbox-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.checkbox-row input {
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.account .terms-accept .link-button {
+  margin-top: 0;
+  margin-left: 30px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration-color: currentColor;
+}
+
+.notice-text {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--text);
+}
+
+.terms-intro {
+  margin: 0 0 8px;
+}
+
+.terms-title {
+  font-size: 18px;
+  margin: 8px 0 0;
+}
+
+.terms-text h3 {
+  font-size: 15px;
+  margin: 14px 0 4px;
+}
+
+.terms-text p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.admin-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.admin-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.admin-item + .admin-item {
+  border-top: 1px solid var(--border);
+}
+
+.admin-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-links {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.admin-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+}
+
+.admin-link + .admin-link {
+  border-top: 1px solid var(--border);
+}
+
+.admin-link::after {
+  content: '›';
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.admin-count {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.admin-link.waiting .admin-count {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.admin-approved-title {
+  margin: 12px 0 0;
+}
+
+.account .delete-account {
+  color: var(--danger);
+  text-decoration: none;
+  font-weight: 600;
+}
+
 .account .link-button {
   margin-top: 12px;
 }

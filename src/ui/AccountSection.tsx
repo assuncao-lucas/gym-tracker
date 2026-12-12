@@ -2,6 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { useAccount, type AccountError } from '../accountContext'
 import { usePrefs } from '../prefsContext'
 import { useSync } from '../syncContext'
+import { missingPasswordRules, PASSWORD_MIN_LENGTH, PASSWORD_RULES } from '../domain/password'
+import { AdminAccounts } from './AdminAccounts'
+import { TermsPrompt, TermsSheet } from './Terms'
 
 /** Settings → Account: sign in or create an account (e-mail and password), or sign out. */
 export function AccountSection() {
@@ -11,13 +14,51 @@ export function AccountSection() {
   const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ error?: AccountError; info?: 'confirm' } | null>(null)
+  const [accepted, setAccepted] = useState(false)
+  const [reading, setReading] = useState(false)
 
-  if (!account.available || account.user === undefined) return null
+  if (!account.available) return null
+
+  const deleteAccount = async () => {
+    if (!confirm(t('account.confirmDelete'))) return
+    if (!confirm(t('account.confirmDeleteAgain'))) return
+    if (!(await account.deleteAccount())) alert(t('account.deleteFailed'))
+  }
+  const deleteButton = (
+    <button className="link-button small danger-text delete-account" onClick={() => void deleteAccount()}>
+      {t('account.delete')}
+    </button>
+  )
+
+  // Signed in on older terms: nothing syncs until they are accepted.
+  if (account.termsNeeded) {
+    return (
+      <section className="account">
+        {reading && <TermsPrompt onClose={() => setReading(false)} />}
+        <h3>{t('account.title')}</h3>
+        <p>{t('account.signedInAs', { email: account.termsNeeded.email })}</p>
+        <p className="error small">{t('account.termsPending')}</p>
+        <div className="account-actions">
+          <button className="button primary" onClick={() => setReading(true)}>
+            {t('terms.review')}
+          </button>
+          <button className="button" onClick={() => void account.signOut()}>
+            {t('account.signOut')}
+          </button>
+        </div>
+        {deleteButton}
+      </section>
+    )
+  }
+
+  if (account.user === undefined) return null
 
   if (account.user) {
     return (
+      <>
       <section className="account">
         <h3>{t('account.title')}</h3>
         <p>{t('account.signedInAs', { email: account.user.email })}</p>
@@ -40,9 +81,15 @@ export function AccountSection() {
             {t('account.signOut')}
           </button>
         </div>
+        {!account.isAdmin && deleteButton}
       </section>
+      {account.isAdmin && <AdminAccounts />}
+      </>
     )
   }
+
+  // A new account needs a password that meets every rule, typed twice, and the terms accepted.
+  const signUpReady = accepted && missingPasswordRules(password).length === 0 && password === repeat
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -51,12 +98,18 @@ export function AccountSection() {
     const result = mode === 'signIn' ? await account.signIn(email, password) : await account.signUp(email, password)
     setBusy(false)
     if (result === 'confirm') setMessage({ info: 'confirm' })
-    else if (result) setMessage({ error: result })
+    else if (result === 'pending' || result === 'rejected') {
+      // the notice below says so; the form starts over
+      setPassword('')
+      setRepeat('')
+      setMode('signIn')
+    } else if (result) setMessage({ error: result })
     else setPassword('')
   }
 
   return (
     <section className="account">
+      {reading && <TermsSheet onClose={() => setReading(false)} />}
       <h3>{t('account.title')}</h3>
       <p className="muted small">{t('account.why')}</p>
       <form className="form" onSubmit={(e) => void submit(e)}>
@@ -73,25 +126,41 @@ export function AccountSection() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label>
-          {t('account.password')}
-          <input
-            type="password"
-            autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-            minLength={mode === 'signUp' ? 8 : undefined}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {mode === 'signUp' && <p className="muted small">{t('account.passwordHint')}</p>}
+        <PasswordField
+          label={t('account.password')}
+          autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
+          value={password}
+          onChange={setPassword}
+        />
+        {mode === 'signUp' && (
+          <>
+            <PasswordField label={t('account.repeatPassword')} autoComplete="new-password" value={repeat} onChange={setRepeat} />
+            <PasswordChecklist password={password} repeat={repeat} />
+          </>
+        )}
+        {mode === 'signUp' && (
+          <div className="terms-accept">
+            <label className="checkbox-row">
+              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+              <span>{t('account.acceptTerms')}</span>
+            </label>
+            <button type="button" className="link-button small" onClick={() => setReading(true)}>
+              {t('account.readTerms')}
+            </button>
+          </div>
+        )}
+        {account.notice && (
+          <p className={account.notice === 'rejected' ? 'error small' : 'notice-text small'} role="status">
+            {t(`account.notice.${account.notice}`)}
+          </p>
+        )}
         {message?.error && (
           <p className="error small" role="alert">
             {t(`account.error.${message.error}`)}
           </p>
         )}
         {message?.info && <p className="small" role="status">{t('account.checkEmail')}</p>}
-        <button className="button primary" type="submit" disabled={busy}>
+        <button className="button primary" type="submit" disabled={busy || (mode === 'signUp' && !signUpReady)}>
           {busy ? t('account.wait') : mode === 'signIn' ? t('account.signIn') : t('account.signUp')}
         </button>
       </form>
@@ -99,12 +168,94 @@ export function AccountSection() {
         className="link-button small"
         onClick={() => {
           setMode(mode === 'signIn' ? 'signUp' : 'signIn')
+          setRepeat('')
           setMessage(null)
+          account.clearNotice()
         }}
       >
         {mode === 'signIn' ? t('account.toSignUp') : t('account.toSignIn')}
       </button>
     </section>
+  )
+}
+
+/** A password input with an eye button that shows or hides what is typed. */
+function PasswordField({
+  label,
+  autoComplete,
+  value,
+  onChange,
+}: {
+  label: string
+  autoComplete: string
+  value: string
+  onChange(value: string): void
+}) {
+  const { t } = usePrefs()
+  const [shown, setShown] = useState(false)
+  return (
+    <label>
+      {label}
+      <span className="password-field">
+        <input
+          type={shown ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          className="icon-button password-eye"
+          onClick={() => setShown(!shown)}
+          aria-label={t(shown ? 'account.hidePassword' : 'account.showPassword')}
+          aria-pressed={shown}
+        >
+          <EyeIcon crossed={shown} />
+        </button>
+      </span>
+    </label>
+  )
+}
+
+function EyeIcon({ crossed }: { crossed: boolean }) {
+  return (
+    <svg className="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="3" />
+      {crossed && <path d="M4 20 20 4" />}
+    </svg>
+  )
+}
+
+/** What the new password still needs, each line ticked once it is met. */
+function PasswordChecklist({ password, repeat }: { password: string; repeat: string }) {
+  const { t } = usePrefs()
+  const missing = new Set(missingPasswordRules(password))
+  const lines = [
+    ...PASSWORD_RULES.map((rule) => ({
+      key: rule,
+      text: t(`password.rule.${rule}`, { count: PASSWORD_MIN_LENGTH }),
+      ok: !missing.has(rule),
+    })),
+    { key: 'match', text: t('password.rule.match'), ok: password.length > 0 && password === repeat },
+  ]
+  return (
+    <div className="password-rules" aria-live="polite">
+      <p className="muted small">{t('password.needs')}</p>
+      <ul>
+        {lines.map((l) => (
+          <li key={l.key} className={l.ok ? 'ok' : undefined}>
+            <span aria-hidden="true">{l.ok ? '✓' : '•'}</span>
+            {l.text}
+            <span className="visually-hidden">{l.ok ? ` (${t('password.met')})` : ` (${t('password.missing')})`}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
