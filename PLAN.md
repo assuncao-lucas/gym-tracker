@@ -268,6 +268,14 @@ To do, one release each, in this order (user's choices):
 
 Suggested 2026-12-11 and kept for later by the user.
 
+## Later: merge identical exercises (to do)
+
+Two exercises registered with names that differ by a word or a character ("Supino reto barra" and "Supino reto com barra") are often the same exercise, and should share one history. Requested 2026-12-12.
+
+- **When creating (the safer path):** today the form only rejects an *exact* name match (ignoring case and accents, in any language). Add a similarity check against every exercise (built-in and custom, in all languages): small edit distance, the same words in another order, one word more or less. If a likely match exists, ask "Did you mean *X*?" with **Use X** (adds X instead, to the workout or routine) or **Create anyway**.
+- **After creating:** a **Merge into…** action on the exercise's page. Pick the exercise to keep (search list, likely matches first), see what moves ("12 workouts, 2 routines"), and confirm. Then every workout entry, routine entry, prescription and superset of the merged exercise points to the kept one. The merged exercise is soft-deleted, so sync and other devices follow. Records and the progress chart are then computed over the joined history.
+- **Edge cases:** a workout that has both exercises gets one card (sets joined in order); a routine that has both keeps the first. A built-in can be kept but never merged away. The merge must sync as ordinary updates (no hard deletes, RLS forbids them). The kept exercise's name and muscle group win, with the option to rename it first.
+
 ## Later: gendered wording (to do)
 
 When accounts can record the user's gender (only if they choose to give it), texts in languages with grammatical gender use the matching form: Portuguese "Pronto/Pronta", French "Prêt/Prête", Spanish "¿Listo/Lista para…?", "Bem-vindo/Bem-vinda" and the like. Without that information, keep the current wording or a neutral phrasing. Implementation idea: translation keys with optional `.f`/`.m` variants picked by a profile field, falling back to the plain key. Requested 2026-12-11.
