@@ -268,7 +268,7 @@ To do, one release each, in this order (user's choices):
 
 Suggested 2026-12-11 and kept for later by the user.
 
-## Later: merge identical exercises (to do)
+## Later: merge identical exercises (done in v0.18.0)
 
 Two exercises registered with names that differ by a word or a character ("Supino reto barra" and "Supino reto com barra") are often the same exercise, and should share one history. Requested 2026-12-12.
 
@@ -320,4 +320,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.15.0:** guided tour (spotlight on the real buttons, the cat's speech bubble, 8 steps) that opens once for someone with nothing recorded and can be replayed from Settings → Help; while nothing is recorded, the start screen shows where to start (import a trainer's PDF, build a routine, free workout).
 - **v0.16.0:** supersets (neighbouring exercises joined in the workout or routine; rest only after the round) and drop sets ("+ Drop": about 20% lighter, no rest before it, planned again next time). Migration 20261212120000_supersets_drops.sql applied to pump-dev and pump by the user on 2026-12-12.
 - **v0.17.0:** routine editor keeps [+ Exercises][Save] fixed at the bottom; the exercise picker ticks several at once, in the routine and in the workout. Routines prescribe drops (after the last set or after each, also read from "10+drop" in a PDF), and planned reps and loads (same for all sets or per set, with the record shown for reference) that fill the workout and stay editable. In the workout a small "+ drop?" sits under each set, and drop rows are indented on a tinted band. "Discard workout" also above Finish. Purple and pink colours; gray appearance.
+- **v0.18.0:** merge identical exercises. Creating one whose name looks like an existing one (any language: word order, little words, plurals, typos, joined words; not a word more) lists the similar ones to use instead, also in the PDF import review; Edit → "Merge with another exercise…" moves workouts, sets and routines to the one that stays (a built-in always stays) and deletes the other.
 - **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups). M7 is on hold until the native app.

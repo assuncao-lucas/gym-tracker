@@ -16,6 +16,7 @@ import { ExerciseEditSheet } from '../ui/ExerciseEditSheet'
 import { LoadEstimate } from '../ui/LoadEstimate'
 import { useExercisesInWorkout } from '../ui/useExercisesInWorkout'
 import { useToast } from '../ui/useToast'
+import { useNav } from '../nav'
 
 const RANGES = ['3m', '6m', '1y', 'all'] as const
 type Range = (typeof RANGES)[number]
@@ -40,6 +41,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   const [range, setRange] = useState<Range>('all')
   const [editing, setEditing] = useState(false)
   const [toast, setToast] = useToast()
+  const nav = useNav()
 
   const summaries = useMemo(() => summarizeSessions(sessions ?? []), [sessions])
   const records = useMemo(() => personalRecords(summaries), [summaries])
@@ -203,7 +205,18 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
         )}
       </main>
 
-      {editing && <ExerciseEditSheet exercise={exercise} allExercises={exercises} onClose={() => setEditing(false)} />}
+      {editing && (
+        <ExerciseEditSheet
+          exercise={exercise}
+          allExercises={exercises}
+          onClose={() => setEditing(false)}
+          onMerged={(keptId) => {
+            setEditing(false)
+            if (keptId === exerciseId) setToast(t('merge.done'))
+            else nav.openExercise(keptId)
+          }}
+        />
+      )}
       {toast && <div className="toast">{toast}</div>}
     </>
   )

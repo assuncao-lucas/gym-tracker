@@ -470,3 +470,74 @@ describe('Repo planned reps and loads', () => {
     expect((await repo.workoutSets(w2.id)).map((s) => [s.weightKg, s.reps])).toEqual([[50, 10], [55, 10]])
   })
 })
+
+describe('Repo.mergeExercises', () => {
+  async function logWorkout(exerciseIds: string[], weightKg: number): Promise<string> {
+    const workout = await repo.startWorkout()
+    for (const id of exerciseIds) {
+      const we = await repo.addExerciseToWorkout(workout.id, id)
+      const set = await repo.addSet(we.id)
+      await repo.updateSet(set.id, { weightKg, reps: 8 })
+      await repo.setDone(set.id, true)
+    }
+    await repo.finishWorkout(workout.id)
+    return workout.id
+  }
+
+  it('moves the history, joins a workout that has both, and deletes the merged one', async () => {
+    const bench = await exerciseId('benchPress')
+    const dup = await repo.createExercise({ name: 'Supino reto barra', muscleGroup: 'chest' })
+    await logWorkout([bench], 60)
+    await logWorkout([dup.id], 65)
+    const both = await logWorkout([bench, dup.id], 70)
+    expect(await repo.exerciseUsage(dup.id)).toEqual({ workouts: 2, routines: 0 })
+
+    await repo.mergeExercises(dup.id, bench)
+
+    expect((await repo.listExercises()).some((e) => e.id === dup.id)).toBe(false)
+    const sessions = await repo.exerciseSessions(bench)
+    // the three workouts start in the same instant, so compare them in any order
+    expect(sessions.map((s) => s.sets.map((x) => x.weightKg).join('+')).sort()).toEqual(['60', '65', '70+70'])
+    const entries = await repo.workoutExercises(both)
+    expect(entries.map((we) => we.exerciseId)).toEqual([bench])
+    const sets = await repo.workoutSets(both)
+    expect(sets.every((s) => s.workoutExerciseId === entries[0].id && s.exerciseId === bench)).toBe(true)
+    expect(sets.map((s) => s.order)).toEqual([0, 1])
+    expect(await repo.exerciseUsage(bench)).toEqual({ workouts: 3, routines: 0 })
+  })
+
+  it('updates routines: renames the id, keeps the first of the two and its prescription', async () => {
+    const bench = await exerciseId('benchPress')
+    const row = await exerciseId('barbellRow')
+    const dup = await repo.createExercise({ name: 'Supino reto barra', muscleGroup: 'chest' })
+    const onlyDup = await repo.saveRoutine({ name: 'A', exerciseIds: [dup.id, row], targets: { [dup.id]: { sets: 4 } }, supersets: [[dup.id, row]] })
+    const withBoth = await repo.saveRoutine({
+      name: 'B',
+      exerciseIds: [row, dup.id, bench],
+      targets: { [dup.id]: { sets: 3 }, [bench]: { sets: 5 } },
+      importedExerciseIds: [dup.id],
+    })
+
+    await repo.mergeExercises(dup.id, bench)
+
+    const routines = new Map((await repo.listRoutines()).map((r) => [r.id, r]))
+    const a = routines.get(onlyDup.id)!
+    expect(a.exerciseIds).toEqual([bench, row])
+    expect(a.targets).toEqual({ [bench]: { sets: 4 } })
+    expect(a.supersets).toEqual([[bench, row]])
+    const b = routines.get(withBoth.id)!
+    expect(b.exerciseIds).toEqual([row, bench])
+    expect(b.targets).toEqual({ [bench]: { sets: 3 } })
+    expect(b.importedExerciseIds).toBeUndefined()
+  })
+
+  it('never merges a built-in away, and un-archives the kept exercise', async () => {
+    const bench = await exerciseId('benchPress')
+    const dup = await repo.createExercise({ name: 'Supino reto barra', muscleGroup: 'chest' })
+    await expect(repo.mergeExercises(bench, dup.id)).rejects.toThrow()
+    await repo.updateExercise(dup.id, { archived: true })
+    const other = await repo.createExercise({ name: 'Supino barra reto', muscleGroup: 'chest' })
+    await repo.mergeExercises(other.id, dup.id)
+    expect((await repo.listExercises()).find((e) => e.id === dup.id)?.archived).toBeFalsy()
+  })
+})

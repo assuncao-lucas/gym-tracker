@@ -57,6 +57,18 @@ export function ExercisePicker({
                   await onPick?.(created.id)
                 }
               },
+              onUseExisting: async (existing) => {
+                if (many) {
+                  // already in the workout/routine: nothing to add
+                  if (!inWorkout.has(existing.id)) setSelected((s) => (s.includes(existing.id) ? s : [...s, existing.id]))
+                  setQuery('')
+                  setCreating(false)
+                } else if (!inWorkout.has(existing.id)) {
+                  await onPick?.(existing.id)
+                } else {
+                  setCreating(false)
+                }
+              },
             },
             { label: t('common.cancel'), onSubmit: () => setCreating(false) },
           ]}

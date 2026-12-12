@@ -1,15 +1,20 @@
 import { useState } from 'react'
 import { MUSCLE_GROUPS, type Exercise, type MuscleGroup } from '../domain/types'
-import { findExerciseNamed } from '../i18n/translate'
+import { findExerciseNamed, findSimilarExercises } from '../i18n/translate'
 import { usePrefs } from '../prefsContext'
 
 export interface ExerciseFormAction {
   label: string
   primary?: boolean
   onSubmit(values: { name: string; muscleGroup: MuscleGroup }): void | Promise<void>
+  /** When creating: an existing exercise with a similar name is offered first, used through this. */
+  onUseExisting?(exercise: Exercise): void | Promise<void>
 }
 
-/** Name + muscle group, with a duplicate-name check. Used to create and to edit exercises. */
+/**
+ * Name + muscle group, with a duplicate-name check. Used to create and to edit exercises. An action
+ * with `onUseExisting` first offers the existing exercises with a similar name ("Did you mean…?").
+ */
 export function ExerciseForm({
   initialName = '',
   initialMuscleGroup = 'other',
@@ -23,15 +28,26 @@ export function ExerciseForm({
   editingId?: string
   actions: ExerciseFormAction[]
 }) {
-  const { t } = usePrefs()
+  const prefs = usePrefs()
+  const { t } = prefs
   const [name, setName] = useState(initialName)
   const [muscleGroup, setMuscleGroup] = useState<MuscleGroup>(initialMuscleGroup)
   const [error, setError] = useState<string>()
+  const [similar, setSimilar] = useState<{ action: ExerciseFormAction; matches: Exercise[] }>()
 
-  const submit = async (action: ExerciseFormAction) => {
+  const submit = async (action: ExerciseFormAction, anyway = false) => {
     const trimmed = name.trim()
     if (!trimmed) return setError(t('exerciseForm.nameRequired'))
     if (findExerciseNamed(allExercises, trimmed, editingId)) return setError(t('exerciseForm.duplicate'))
+    if (!anyway && action.onUseExisting) {
+      const matches = findSimilarExercises(
+        allExercises.filter((e) => !e.archived),
+        [trimmed],
+        new Set(editingId ? [editingId] : []),
+        5,
+      )
+      if (matches.length) return setSimilar({ action, matches })
+    }
     await action.onSubmit({ name: trimmed, muscleGroup })
   }
 
@@ -54,6 +70,7 @@ export function ExerciseForm({
           onChange={(e) => {
             setName(e.target.value)
             setError(undefined)
+            setSimilar(undefined)
           }}
         />
       </label>
@@ -68,18 +85,40 @@ export function ExerciseForm({
         </select>
       </label>
       {error && <p className="error">{error}</p>}
-      <div className="button-column">
-        {actions.map((a) => (
-          <button
-            key={a.label}
-            type={a.primary ? 'submit' : 'button'}
-            className={a.primary ? 'button primary' : 'button'}
-            onClick={a.primary ? undefined : () => void submit(a)}
-          >
-            {a.label}
+      {similar ? (
+        <div className="similar-box" role="alert">
+          <p>{similar.matches.length > 1 ? t('exerciseForm.similarTitleMany') : t('exerciseForm.similarTitle')}</p>
+          <ul className="list">
+            {similar.matches.map((e) => (
+              <li key={e.id}>
+                <button type="button" className="list-row" onClick={() => void similar.action.onUseExisting?.(e)}>
+                  <span>
+                    {prefs.exName(e)}
+                    <span className="muted small similar-group">{t(`muscle.${e.muscleGroup}`)}</span>
+                  </span>
+                  <span className="similar-use">{t('exerciseForm.use')}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="button" onClick={() => void submit(similar.action, true)}>
+            {t('exerciseForm.createAnyway', { name: name.trim() })}
           </button>
-        ))}
-      </div>
+        </div>
+      ) : (
+        <div className="button-column">
+          {actions.map((a) => (
+            <button
+              key={a.label}
+              type={a.primary ? 'submit' : 'button'}
+              className={a.primary ? 'button primary' : 'button'}
+              onClick={a.primary ? undefined : () => void submit(a)}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
     </form>
   )
 }

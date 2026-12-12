@@ -1,4 +1,5 @@
 import type { Exercise } from '../domain/types'
+import { nameDifference } from '../domain/similarity'
 import { en, type MessageKey, type Messages } from './en'
 import { es } from './es'
 import { fr } from './fr'
@@ -67,4 +68,29 @@ export function findExerciseNamed<E extends Pick<Exercise, 'id' | 'name' | 'buil
   return exercises.find(
     (e) => e.id !== exceptId && LANGUAGES.some((lang) => normalizeForSearch(exerciseName(lang, e)) === wanted),
   )
+}
+
+/**
+ * Exercises whose name looks like one of `names` in any language (see nameDifference), closest
+ * first, at most `limit`. Exact matches count too; `exceptIds` are left out.
+ */
+export function findSimilarExercises<E extends Pick<Exercise, 'id' | 'name' | 'builtinKey'>>(
+  exercises: readonly E[],
+  names: readonly string[],
+  exceptIds: ReadonlySet<string> = new Set(),
+  limit = 3,
+): E[] {
+  const scored: [E, number][] = []
+  for (const e of exercises) {
+    if (exceptIds.has(e.id)) continue
+    let best: number | undefined
+    for (const lang of LANGUAGES) {
+      for (const name of names) {
+        const d = nameDifference(name, exerciseName(lang, e))
+        if (d !== undefined && (best === undefined || d < best)) best = d
+      }
+    }
+    if (best !== undefined) scored.push([e, best])
+  }
+  return scored.sort((a, b) => a[1] - b[1]).slice(0, limit).map(([e]) => e)
 }

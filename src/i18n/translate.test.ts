@@ -4,7 +4,7 @@ import { en } from './en'
 import { es } from './es'
 import { fr } from './fr'
 import { ptBR } from './ptBR'
-import { detectLanguage, exerciseName, findExerciseNamed, normalizeForSearch, translate } from './translate'
+import { detectLanguage, exerciseName, findExerciseNamed, findSimilarExercises, normalizeForSearch, translate } from './translate'
 
 describe('translations', () => {
   it.each([['Portuguese', ptBR], ['French', fr], ['Spanish', es]])('%s defines exactly the English keys, none empty', (_, dict) => {
@@ -77,5 +77,18 @@ describe('exercise names', () => {
     expect(findExerciseNamed(list, 'smith squat')?.id).toBe('b')
     expect(findExerciseNamed(list, 'smith squat', 'b')).toBeUndefined()
     expect(findExerciseNamed(list, 'Leg Press')).toBeUndefined()
+  })
+
+  it('finds similar exercises in any language, closest first', () => {
+    const list = [
+      { id: 'a', builtinKey: 'benchPress' },
+      { id: 'b', name: 'Supino reto barra' },
+      { id: 'c', name: 'Supino reto com halteres' },
+      { id: 'd', name: 'Puxada frente' },
+    ]
+    expect(findSimilarExercises(list, ['Supino reto com barras']).map((e) => e.id)).toEqual(['a', 'b'])
+    expect(findSimilarExercises(list, ['bench presss']).map((e) => e.id)).toEqual(['a'])
+    expect(findSimilarExercises(list, ['Supino reto barra'], new Set(['b'])).map((e) => e.id)).toEqual(['a'])
+    expect(findSimilarExercises(list, ['Agachamento livre'])).toEqual([])
   })
 })

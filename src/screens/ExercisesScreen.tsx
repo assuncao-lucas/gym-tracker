@@ -85,6 +85,11 @@ export function ExercisesScreen() {
                   await repo.createExercise(values)
                   setCreating(false)
                 },
+                onUseExisting: (existing) => {
+                  // show it in the list instead
+                  setQuery(prefs.exName(existing))
+                  setCreating(false)
+                },
               },
               {
                 label: t('exerciseForm.createAndAdd'),
@@ -92,6 +97,10 @@ export function ExercisesScreen() {
                   const created = await repo.createExercise(values)
                   setCreating(false)
                   await addToWorkout(created.id)
+                },
+                onUseExisting: async (existing) => {
+                  setCreating(false)
+                  if (!inWorkout.has(existing.id)) await addToWorkout(existing.id)
                 },
               },
             ]}

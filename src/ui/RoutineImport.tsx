@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { repo } from '../data/instance'
 import { cleanTarget, guessMuscleGroup, matchExercise, parseRoutineText } from '../domain/routineImport'
 import { MUSCLE_GROUPS, type ExerciseTarget, type MuscleGroup } from '../domain/types'
+import { findSimilarExercises } from '../i18n/translate'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
 import { groupByMuscle } from './exerciseList'
@@ -85,7 +86,8 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
 
   const update = (i: number, patch: Partial<Row>) =>
     setState({ ...state, rows: state.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) })
-  const groups = groupByMuscle(prefs, exercises.filter((e) => !e.archived))
+  const active = exercises.filter((e) => !e.archived)
+  const groups = groupByMuscle(prefs, active)
   const canSave = state.name.trim() !== '' && state.rows.length > 0 && !saving
 
   return (
@@ -114,58 +116,67 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
         <p className="muted small">{t('routineImport.hint')}</p>
 
         <ol className="list import-rows">
-          {state.rows.map((row, i) => (
-            <li key={i} className="import-row">
-              <span className="import-source">{row.name}</span>
-              <select
-                aria-label={`${row.name}: ${t('routineImport.exercise')}`}
-                value={row.choice}
-                onChange={(e) => update(i, { choice: e.target.value })}
-              >
-                <option value={NEW}>{t('routineImport.createNew', { name: row.name })}</option>
-                {groups.map(([group, list]) => (
-                  <optgroup key={group} label={t(`muscle.${group}`)}>
-                    {list.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {prefs.exName(e)}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              {row.choice === NEW && (
+          {state.rows.map((row, i) => {
+            // a new exercise that looks like one already there: offer it
+            const similar = row.choice === NEW ? findSimilarExercises(active, [row.name], new Set(), 1)[0] : undefined
+            return (
+              <li key={i} className="import-row">
+                <span className="import-source">{row.name}</span>
                 <select
-                  aria-label={`${row.name}: ${t('exerciseForm.muscleGroup')}`}
-                  value={row.group}
-                  onChange={(e) => update(i, { group: e.target.value as MuscleGroup })}
+                  aria-label={`${row.name}: ${t('routineImport.exercise')}`}
+                  value={row.choice}
+                  onChange={(e) => update(i, { choice: e.target.value })}
                 >
-                  {MUSCLE_GROUPS.map((g) => (
-                    <option key={g} value={g}>
-                      {t(`muscle.${g}`)}
-                    </option>
+                  <option value={NEW}>{t('routineImport.createNew', { name: row.name })}</option>
+                  {groups.map(([group, list]) => (
+                    <optgroup key={group} label={t(`muscle.${group}`)}>
+                      {list.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {prefs.exName(e)}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
-              )}
-              <button
-                type="button"
-                className="link-button small routine-target-toggle"
-                aria-expanded={open === i}
-                onClick={() => setOpen(open === i ? null : i)}
-              >
-                {prescriptionSummary(t, cleanTarget(row.target) ?? {}, prefs) || t('target.add')}{' '}
-                <span aria-hidden="true">{open === i ? '▴' : '▾'}</span>
-              </button>
-              {open === i ? (
-                <TargetFields label={row.name} exerciseId={row.choice === NEW ? undefined : row.choice} target={row.target} onChange={(target) => update(i, { target })} />
-              ) : (
-                prescriptionDetails(t, cleanTarget(row.target) ?? {}).map((line, j) => (
-                  <span key={j} className="muted small prescription-notes">
-                    {line}
-                  </span>
-                ))
-              )}
-            </li>
-          ))}
+                {row.choice === NEW && (
+                  <select
+                    aria-label={`${row.name}: ${t('exerciseForm.muscleGroup')}`}
+                    value={row.group}
+                    onChange={(e) => update(i, { group: e.target.value as MuscleGroup })}
+                  >
+                    {MUSCLE_GROUPS.map((g) => (
+                      <option key={g} value={g}>
+                        {t(`muscle.${g}`)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {similar && (
+                  <button type="button" className="add-drop import-similar" onClick={() => update(i, { choice: similar.id })}>
+                    {t('routineImport.similar', { name: prefs.exName(similar) })}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="link-button small routine-target-toggle"
+                  aria-expanded={open === i}
+                  onClick={() => setOpen(open === i ? null : i)}
+                >
+                  {prescriptionSummary(t, cleanTarget(row.target) ?? {}, prefs) || t('target.add')}{' '}
+                  <span aria-hidden="true">{open === i ? '▴' : '▾'}</span>
+                </button>
+                {open === i ? (
+                  <TargetFields label={row.name} exerciseId={row.choice === NEW ? undefined : row.choice} target={row.target} onChange={(target) => update(i, { target })} />
+                ) : (
+                  prescriptionDetails(t, cleanTarget(row.target) ?? {}).map((line, j) => (
+                    <span key={j} className="muted small prescription-notes">
+                      {line}
+                    </span>
+                  ))
+                )}
+              </li>
+            )
+          })}
         </ol>
 
         <button className="button primary" type="submit" disabled={!canSave}>

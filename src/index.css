@@ -2434,3 +2434,49 @@ textarea {
 .set-drop + .set-drop td {
   border-top: 1px solid color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
+
+/* ---- similar exercises and merging --------------------------------------- */
+
+.similar-box {
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.similar-box p {
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.similar-box .list {
+  margin-bottom: 10px;
+}
+
+.similar-box .button {
+  width: 100%;
+}
+
+.similar-group {
+  display: block;
+}
+
+.similar-use {
+  flex: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.merge-warning {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.merge-all {
+  margin-top: 16px;
+}
+
+.import-similar {
+  justify-self: start;
+  margin-left: 0;
+  text-align: left;
+}

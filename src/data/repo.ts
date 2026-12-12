@@ -40,6 +40,75 @@ export class Repo {
     await this.db.exercises.update(id, { ...patch, updatedAt: Date.now() })
   }
 
+  /** How many workouts and routines use an exercise (what a merge would move). */
+  async exerciseUsage(exerciseId: string): Promise<{ workouts: number; routines: number }> {
+    const entries = (await this.db.workoutExercises.where({ exerciseId }).toArray()).filter(alive)
+    const workouts = (await this.db.workouts.bulkGet([...new Set(entries.map((we) => we.workoutId))])).filter(alive)
+    const routines = (await this.listRoutines()).filter((r) => r.exerciseIds.includes(exerciseId))
+    return { workouts: workouts.length, routines: routines.length }
+  }
+
+  /**
+   * Merges two exercises that are the same one: everything recorded or planned for `fromId` moves
+   * to `intoId`, which keeps its name, and `fromId` is deleted. A workout with both gets one entry
+   * (the sets of `fromId` after the others); a routine with both keeps the first one's place and
+   * prescription. A built-in exercise is never merged away.
+   */
+  async mergeExercises(fromId: string, intoId: string): Promise<void> {
+    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines]
+    await this.db.transaction('rw', tables, async () => {
+      const [from, into] = await this.db.exercises.bulkGet([fromId, intoId])
+      if (fromId === intoId || !alive(from) || !alive(into)) throw new Error('Cannot merge these exercises')
+      if (from.builtinKey) throw new Error('A built-in exercise cannot be merged away')
+      const now = Date.now()
+
+      for (const we of (await this.db.workoutExercises.where({ exerciseId: fromId }).toArray()).filter(alive)) {
+        const twin = (await this.db.workoutExercises.where({ workoutId: we.workoutId }).toArray()).find(
+          (x) => alive(x) && x.exerciseId === intoId,
+        )
+        if (!twin) {
+          await this.db.workoutExercises.update(we.id, { exerciseId: intoId, updatedAt: now })
+          continue
+        }
+        const twinSets = (await this.db.sets.where({ workoutExerciseId: twin.id }).toArray()).filter(alive)
+        let order = twinSets.reduce((max, s) => Math.max(max, s.order + 1), 0)
+        const own = (await this.db.sets.where({ workoutExerciseId: we.id }).toArray()).filter(alive).sort(byOrder)
+        for (const s of own) await this.db.sets.update(s.id, { workoutExerciseId: twin.id, exerciseId: intoId, order: order++, updatedAt: now })
+        await this.db.workoutExercises.update(we.id, { deletedAt: now, updatedAt: now })
+      }
+      await this.db.sets
+        .where({ exerciseId: fromId })
+        .filter(alive)
+        .modify({ exerciseId: intoId, updatedAt: now })
+
+      for (const r of await this.listRoutines()) {
+        if (!r.exerciseIds.includes(fromId)) continue
+        const rename = (id: string) => (id === fromId ? intoId : id)
+        const exerciseIds = [...new Set(r.exerciseIds.map(rename))]
+        const targets: Record<string, ExerciseTarget> = {}
+        for (const id of r.exerciseIds) {
+          const target = r.targets?.[id]
+          if (target && !targets[rename(id)]) targets[rename(id)] = target
+        }
+        const groups = r.supersets?.map((g) => [...new Set(g.map(rename))])
+        const supersets = groupsFromLinks(exerciseIds, linksFromGroups(exerciseIds, groups))
+        const imported = r.importedExerciseIds?.filter((id) => id !== fromId)
+        await this.db.routines.put({
+          ...r,
+          exerciseIds,
+          targets: Object.keys(targets).length ? targets : undefined,
+          supersets: supersets.length ? supersets : undefined,
+          importedExerciseIds: imported?.length ? imported : undefined,
+          updatedAt: now,
+        })
+      }
+
+      // the kept exercise stays visible unless both were archived
+      await this.db.exercises.update(intoId, { archived: into.archived && from.archived ? true : undefined, updatedAt: now })
+      await this.db.exercises.update(fromId, { deletedAt: now, updatedAt: now })
+    })
+  }
+
   // ---- workouts -----------------------------------------------------------
 
   async activeWorkout(): Promise<Workout | undefined> {
