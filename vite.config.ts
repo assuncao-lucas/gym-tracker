@@ -18,7 +18,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // A new version waits for the person to tap Update (src/update.ts), so it never reloads mid-workout.
+      registerType: 'prompt',
+      injectRegister: false,
       // Precache the embedded handwriting font too, so it works offline.
       // pdf.js (~1.8 MB, only for importing a routine from a PDF) is fetched when needed instead.
       workbox: { globPatterns: ['**/*.{js,css,html,woff}'], globIgnores: ['**/pdf*'] },

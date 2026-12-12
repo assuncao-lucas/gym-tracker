@@ -12,6 +12,7 @@ import { WorkoutScreen } from './screens/WorkoutScreen'
 import { TabIcon } from './ui/icons'
 import { Tour } from './ui/Tour'
 import { TOUR_DONE_KEY, TourContext } from './tourContext'
+import { takeUpdateResult } from './update'
 
 const TABS = [
   { id: 'workout', label: 'tab.workout', Screen: WorkoutScreen },
@@ -22,7 +23,10 @@ const TABS = [
 
 export default function App() {
   const { t } = usePrefs()
-  const [tab, setTab] = useState<TabId>('workout')
+  // After an update the app reloads: back to the tab it was on, saying what changed.
+  const [updated] = useState(takeUpdateResult)
+  const [showUpdated, setShowUpdated] = useState(updated !== null)
+  const [tab, setTab] = useState<TabId>(updated?.tab ?? 'workout')
   // An exercise's progress page, shown over the current tab; Back returns to the tab.
   const [exerciseId, setExerciseId] = useState<string | null>(null)
   const current = TABS.find((x) => x.id === tab)!
@@ -39,6 +43,12 @@ export default function App() {
     setTouring(false)
     window.scrollTo(0, 0)
   }, [])
+
+  useEffect(() => {
+    if (!showUpdated) return
+    const timer = setTimeout(() => setShowUpdated(false), 4000)
+    return () => clearTimeout(timer)
+  }, [showUpdated])
 
   // The tour opens by itself once, for someone with nothing recorded yet.
   useEffect(() => {
@@ -80,6 +90,11 @@ export default function App() {
               <current.Screen />
             </main>
           </>
+        )}
+        {showUpdated && updated && (
+          <div className="toast wrap" role="status">
+            {updated.from === __APP_VERSION__ ? t('update.latest') : t('update.done', { version: __APP_VERSION__ })}
+          </div>
         )}
         <RestTimerBar onWorkoutTab={tab === 'workout' && !exerciseId} />
         <nav className="tab-bar">

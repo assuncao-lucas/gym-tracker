@@ -9,6 +9,8 @@ import { Cat } from '../ui/Cat'
 import { AccountSection } from '../ui/AccountSection'
 import { BackupSection } from '../ui/BackupSection'
 import { useStartTour } from '../tourContext'
+import { UpdateNotice } from '../ui/UpdateNotice'
+import { applyUpdate, checkForUpdate, type CheckResult } from '../update'
 
 function isInstalled(): boolean {
   return (
@@ -29,6 +31,7 @@ export function SettingsScreen() {
 
   return (
     <div className="settings">
+      <UpdateNotice tab="settings" />
       <label>
         {t('settings.language')}
         <select value={lang} onChange={(e) => setLang(e.target.value as Language)}>
@@ -160,7 +163,33 @@ export function SettingsScreen() {
         </button>
       </section>
 
+      <UpdateCheck />
+    </div>
+  )
+}
+
+/** The version, and a button that looks for a newer one and switches to it straight away. */
+function UpdateCheck() {
+  const { t } = usePrefs()
+  const [state, setState] = useState<'idle' | 'checking' | CheckResult>('idle')
+  const check = async () => {
+    setState('checking')
+    const result = await checkForUpdate()
+    setState(result)
+    if (result === 'ready') applyUpdate('settings')
+  }
+  const busy = state === 'checking' || state === 'ready'
+  return (
+    <div className="update-check">
       <p className="muted small center">{t('settings.version', { version: __APP_VERSION__ })}</p>
+      <button className="button small" onClick={() => void check()} disabled={busy}>
+        {t(state === 'checking' ? 'update.checking' : state === 'ready' ? 'update.applying' : 'update.check')}
+      </button>
+      {(state === 'latest' || state === 'offline') && (
+        <p className="muted small center" role="status">
+          {t(state === 'latest' ? 'update.latest' : 'update.offline')}
+        </p>
+      )}
     </div>
   )
 }

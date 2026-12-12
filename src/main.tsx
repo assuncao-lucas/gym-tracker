@@ -6,9 +6,19 @@ import './index.css'
 import { PrefsProvider } from './prefs.tsx'
 import { RestTimerProvider } from './restTimer.tsx'
 import { SyncProvider } from './sync.tsx'
+import { registerSW } from 'virtual:pwa-register'
+import { connectUpdates, markUpdateReady } from './update'
 
 // Ask the browser not to evict our data. Safari grants this to apps installed on the home screen.
 void navigator.storage?.persist?.()
+
+// A new version downloads in the background and waits until the person taps Update (see update.ts).
+const activateWaiting = registerSW({
+  onNeedRefresh: markUpdateReady,
+  onRegisteredSW(_url, registration) {
+    if (registration) connectUpdates(registration, () => activateWaiting(true))
+  },
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
