@@ -1,4 +1,5 @@
 import { UpdateNotice } from '../ui/UpdateNotice'
+import { InstallNotice } from '../ui/InstallGuide'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { repo } from '../data/instance'
@@ -109,6 +110,7 @@ function StartScreen() {
     <div className="start-screen">
       <UpdateNotice tab="workout" />
       <BackupReminder />
+      <InstallNotice />
       <div className={intro ? 'hero' : 'hero no-intro'}>
         <div className="hero-art">
           <Cat cat={prefs.cat} pose="lift" className="hero-cat" />

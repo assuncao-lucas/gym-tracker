@@ -11,13 +11,7 @@ import { BackupSection } from '../ui/BackupSection'
 import { useStartTour } from '../tourContext'
 import { UpdateNotice } from '../ui/UpdateNotice'
 import { applyUpdate, checkForUpdate, type CheckResult } from '../update'
-
-function isInstalled(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  )
-}
+import { InstallSection } from '../ui/InstallGuide'
 
 export function SettingsScreen() {
   const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance, cat, setCat, catStage, setCatStage } =
@@ -149,12 +143,7 @@ export function SettingsScreen() {
         )}
       </section>
 
-      {!isInstalled() && (
-        <section>
-          <h3>{t('settings.install')}</h3>
-          <p className="muted">{t('settings.installHint')}</p>
-        </section>
-      )}
+      <InstallSection />
 
       <section>
         <h3>{t('settings.help')}</h3>

@@ -8,6 +8,7 @@ import { RestTimerProvider } from './restTimer.tsx'
 import { SyncProvider } from './sync.tsx'
 import { registerSW } from 'virtual:pwa-register'
 import { connectUpdates, markUpdateReady } from './update'
+import './install' // catches Chrome's install prompt, which fires early
 
 // Ask the browser not to evict our data. Safari grants this to apps installed on the home screen.
 void navigator.storage?.persist?.()
