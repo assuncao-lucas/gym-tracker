@@ -12,6 +12,7 @@ import {
 } from '../domain/progress'
 import { usePrefs } from '../prefsContext'
 import { LineChart } from '../ui/chart/LineChart'
+import { byDay } from '../ui/chart/scale'
 import { ExerciseEditSheet } from '../ui/ExerciseEditSheet'
 import { LoadEstimate } from '../ui/LoadEstimate'
 import { useExercisesInWorkout } from '../ui/useExercisesInWorkout'
@@ -154,7 +155,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 <p className="muted center chart-empty">{t('progress.noneInRange')}</p>
               ) : (
                 <LineChart
-                  points={inRange.map((s) => ({ x: s.date, y: display(metricValue(s, metric)) }))}
+                  points={byDay(inRange.map((s) => ({ x: s.date, y: display(metricValue(s, metric)) })))}
                   ariaLabel={`${t('progress.chartTitle', { metric: metricName })} (${unit})`}
                   formatY={(v) => `${prefs.num(v, decimals)}\u00a0${unit}`}
                   formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v, 1))}

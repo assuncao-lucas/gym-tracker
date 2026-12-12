@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nearestIndex, niceScale, placeEndLabel, timeTicks } from './scale'
+import { nearestIndex, niceScale, placeEndLabel, timeTicks, byDay } from './scale'
 
 describe('niceScale', () => {
   it('covers the data with round ticks', () => {
@@ -66,5 +66,27 @@ describe('placeEndLabel', () => {
     // 2 points, from top-left to bottom-right: above, below, left and right all touch the line or the edges
     const c = placeEndLabel([{ x: 62, y: 112 }, { x: 340, y: 240 }], 37.5, { left: 62, right: 340, top: 56, bottom: 240 })
     expect(c).toEqual({ x: 354, y: 222, anchor: 'end' })
+  })
+})
+
+describe('byDay', () => {
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime()
+  const midnight = (day: number) => new Date(2026, 11, day).getTime()
+
+  it('puts sessions of one day on the same x, in time order', () => {
+    expect(byDay([{ x: at(1, 8), y: 50 }, { x: at(3, 7), y: 60 }, { x: at(3, 19), y: 70 }, { x: at(5, 9), y: 65 }])).toEqual([
+      { x: midnight(1), y: 50 },
+      { x: midnight(3), y: 60 },
+      { x: midnight(3), y: 70 },
+      { x: midnight(5), y: 65 },
+    ])
+  })
+
+  it('draws a value repeated on the same day once', () => {
+    expect(byDay([{ x: at(3, 7), y: 60 }, { x: at(3, 19), y: 60 }])).toEqual([{ x: midnight(3), y: 60 }])
+  })
+
+  it('keeps the same value on different days', () => {
+    expect(byDay([{ x: at(3, 7), y: 60 }, { x: at(4, 7), y: 60 }])).toHaveLength(2)
   })
 })

@@ -93,3 +93,18 @@ export function placeEndLabel(
   }
   return candidates.find(fits) ?? candidates[0]
 }
+
+/**
+ * Sessions on the same day share one x (the day's local midnight), in time order, so two workouts
+ * of one day stand one above the other, joined by the line. A value repeated on the same day is
+ * drawn once.
+ */
+export function byDay<P extends { x: number; y: number }>(points: readonly P[]): P[] {
+  const out: P[] = []
+  for (const p of points) {
+    const day = new Date(p.x).setHours(0, 0, 0, 0)
+    if (out.some((q) => q.x === day && q.y === p.y)) continue
+    out.push({ ...p, x: day })
+  }
+  return out
+}

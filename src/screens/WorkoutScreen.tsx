@@ -274,7 +274,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     const planned = sets.filter((s) => s.pending && s.reps > 0).length
     if (done === 0) {
       if (!confirm(t('workout.confirmFinishEmpty'))) return
-    } else if (planned > 0 && !confirm(t('workout.confirmFinishPending', { count: planned }))) {
+    } else if (!confirm(planned > 0 ? t('workout.confirmFinishPending', { count: planned }) : t('workout.confirmFinish'))) {
       return
     }
     const result = await repo.finishWorkout(workout.id)
@@ -291,20 +291,21 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   return (
     <div className="workout">
       <div className="workout-header">
-        <span className="muted">{t('workout.startedAt', { time: time(workout.startedAt) })}</span>
-        <div className="workout-controls">
+        <div className="workout-header-top">
+          <span className="muted">{t('workout.startedAt', { time: time(workout.startedAt) })}</span>
           {/* also at the bottom; it asks before discarding */}
           <button className="link-button small discard-link" onClick={() => void discard()}>
             {t('workout.discard')}
           </button>
-          <div className="header-actions">
-            <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
-              ⏱ {t('rest.label')}
-            </button>
-            <button className="button primary" onClick={() => void finish()}>
-              {t('workout.finish')}
-            </button>
-          </div>
+        </div>
+        <div className="header-actions">
+          <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
+            ⏱ {t('rest.label')}
+          </button>
+          {/* "Finish workout", not just "Finish": it ends the whole workout, and asks first */}
+          <button className="button primary finish-button" onClick={() => void finish()}>
+            {t('workout.finish')}
+          </button>
         </div>
       </div>
 

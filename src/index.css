@@ -407,10 +407,27 @@ input[type='checkbox'] {
 
 .workout-header {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.workout-header-top {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 4px;
+  gap: 8px;
+}
+
+.workout-header .header-actions .button {
+  white-space: nowrap;
+}
+
+.workout-header .finish-button {
+  flex: 1;
+  min-width: 0;
+  /* wraps rather than overflowing on a narrow phone with a long label */
+  white-space: normal;
 }
 
 .sets {
@@ -2544,19 +2561,7 @@ textarea {
   color: var(--text);
 }
 
-.workout-header > .muted {
-  /* level with the button row, not the whole right-hand column */
-  padding-bottom: 12px;
-}
-
-.workout-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.workout-controls .discard-link {
+.workout-header .discard-link {
   padding: 4px 0;
   color: var(--danger);
   font-size: 14px;

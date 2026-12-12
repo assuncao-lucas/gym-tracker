@@ -76,8 +76,12 @@ export function LineChart({
   }
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     const current = activeIndex ?? points.length - 1
-    if (e.key === 'ArrowLeft') setActive(Math.max(0, current - 1))
-    else if (e.key === 'ArrowRight') setActive(Math.min(points.length - 1, current + 1))
+    // step a day at a time: points sharing a day share an x
+    const x = points[current].x
+    const prev = points.findIndex((p) => p.x === points.findLast((q) => q.x < x)?.x)
+    const next = points.findIndex((p) => p.x > x)
+    if (e.key === 'ArrowLeft') setActive(prev >= 0 ? prev : current)
+    else if (e.key === 'ArrowRight') setActive(next >= 0 ? next : current)
     else if (e.key === 'Home') setActive(0)
     else if (e.key === 'End') setActive(points.length - 1)
     else return
@@ -94,9 +98,12 @@ export function LineChart({
   )
   const showMarkers = points.length <= MAX_MARKERS
   const activePoint = activeIndex !== null ? points[activeIndex] : null
+  // Two workouts on one day share an x: the crosshair picks the day and shows every value on it.
+  const activeDay = activePoint ? points.filter((p) => p.x === activePoint.x) : []
+  const activeValues = activeDay.map((p) => formatY(p.y)).join(' · ')
 
   // Tooltip box: centred on the crosshair, kept inside the chart.
-  const TIP_W = 150
+  const TIP_W = activeDay.length > 1 ? 210 : 150
   const tipLeft =
     activeIndex !== null ? Math.min(Math.max(xs[activeIndex] - TIP_W / 2, 0), Math.max(0, width - TIP_W)) : 0
 
@@ -146,12 +153,12 @@ export function LineChart({
           <path className="chart-line" d={path} />
 
           {points.map((p, i) =>
-            showMarkers || i === lastIndex || i === activeIndex ? (
+            showMarkers || i === lastIndex || p.x === activePoint?.x ? (
               // the Workout tab's dumbbell, centred on the point; bigger and filled when selected
               <g
                 key={i}
-                className={i === activeIndex ? 'chart-marker active' : 'chart-marker'}
-                transform={`translate(${xs[i]} ${sy(p.y)}) scale(${i === activeIndex ? 1.05 : 0.85}) translate(-12 -12)`}
+                className={p.x === activePoint?.x ? 'chart-marker active' : 'chart-marker'}
+                transform={`translate(${xs[i]} ${sy(p.y)}) scale(${p.x === activePoint?.x ? 1.05 : 0.85}) translate(-12 -12)`}
               >
                 {/* a patch of card colour, so the line stops at the dumbbell */}
                 <rect className="chart-marker-bg" x="1" y="4.5" width="22" height="15" rx="4" />
@@ -171,12 +178,12 @@ export function LineChart({
 
       {activePoint && (
         <div className="chart-tooltip" style={{ left: tipLeft, width: TIP_W }} aria-hidden="true">
-          <strong>{formatY(activePoint.y)}</strong>
+          <strong>{activeValues}</strong>
           <span>{formatDate(activePoint.x)}</span>
         </div>
       )}
       <div className="visually-hidden" aria-live="polite">
-        {activePoint ? `${formatDate(activePoint.x)}: ${formatY(activePoint.y)}` : ''}
+        {activePoint ? `${formatDate(activePoint.x)}: ${activeValues}` : ''}
       </div>
     </div>
   )
