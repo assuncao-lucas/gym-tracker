@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePrefs } from './prefsContext'
-import { RestTimerContext, useRestTimer, type RestTimer } from './restTimerContext'
-import { ringBell, unlockAudio, watchAudio } from './bell'
+import { RestTimerContext, useRestTimer, type RecordCelebration, type RestTimer } from './restTimerContext'
+import { playCelebration, playSnack, ringBell, unlockAudio, watchAudio } from './bell'
+import { Burst } from './ui/Burst'
+import { SNACK } from './ui/snack'
 import { Cat } from './ui/Cat'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { repo } from './data/instance'
 
 const STORAGE_KEY = 'gym-tracker.rest'
+/** When the rest is over, the cat gets up and picks its dumbbells up from the floor in this time. */
+const PICK_UP_SECONDS = 1.2
+/** A record's celebration: the cat eats its treat (falling this soon) and is happy, then sleeps on. */
+const RECORD_SNACK_AT = 0.5
+const RECORD_SECONDS = RECORD_SNACK_AT + SNACK.happy + SNACK.happyFor + 0.2
+const CONFETTI = ['#f5b301', '#e8590c', '#ff6b9a', '#4c8dff', '#3cc38a', '#ffd43b']
 
 function loadRest(): { endAt: number; duration: number } | null {
   try {
@@ -55,6 +65,8 @@ function useWakeLock(active: boolean) {
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const { restSeconds } = usePrefs()
   const [rest, setRest] = useState(loadRest)
+  const [record, setRecord] = useState<RecordCelebration | null>(null)
+  const recordTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
   const keepAwake = useWakeLock(rest !== null)
   useEffect(watchAudio, [])
 
@@ -79,8 +91,18 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
         update({ endAt, duration: Math.max(rest.duration + seconds, 1) })
       },
       stop: () => update(null),
+      record,
+      celebrate(next) {
+        clearTimeout(recordTimeout.current)
+        setRecord(next)
+        recordTimeout.current = setTimeout(() => setRecord(null), RECORD_SECONDS * 1000)
+      },
+      dismissRecord() {
+        clearTimeout(recordTimeout.current)
+        setRecord(null)
+      },
     }),
-    [rest, restSeconds, update, keepAwake],
+    [rest, restSeconds, update, keepAwake, record],
   )
 
   return <RestTimerContext.Provider value={timer}>{children}</RestTimerContext.Provider>
@@ -91,18 +113,27 @@ function formatClock(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-/** The countdown bar above the tab bar while resting. */
-export function RestTimerBar() {
-  const { t, cat } = usePrefs()
+/**
+ * The panel above the tab bar: the rest countdown with the cat asleep, which gets up in the same
+ * spot when the rest is over, picks its dumbbells up and lifts. With the cat "always" on, it also
+ * stays on the workout screen between rests, the cat lifting (it draws the eye of people nearby);
+ * with the cat off it is a compact countdown. A record set is celebrated in it too.
+ */
+export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
+  const { t, cat, catStage } = usePrefs()
   const timer = useRestTimer()
   const [now, setNow] = useState(() => Date.now())
-  const { endAt, stop } = timer
+  const { endAt, stop, record } = timer
+  const workout = useLiveQuery(() => repo.activeWorkout(), [])
+  const [bursts, setBursts] = useState<{ key: string; list: { at: number; x: number; y: number; count?: number }[] }>()
+  const docked = catStage === 'always' && onWorkoutTab && workout !== undefined
 
   useEffect(() => {
-    if (endAt === null) return
-    const tick = setInterval(() => setNow(Date.now()), 250)
+    if (endAt === null && !docked) return
+    // the countdown needs a fast tick; the workout's minutes only a slow one
+    const tick = setInterval(() => setNow(Date.now()), endAt === null ? 15000 : 250)
     return () => clearInterval(tick)
-  }, [endAt])
+  }, [endAt, docked])
 
   const finished = endAt !== null && now >= endAt
   useEffect(() => {
@@ -111,37 +142,106 @@ export function RestTimerBar() {
     if (endAt !== null && Date.now() - endAt < 3000) ringBell()
     // Browsers refuse vibration before the user has tapped the page (e.g. right after reopening).
     if (navigator.userActivation?.hasBeenActive ?? true) navigator.vibrate?.([200, 100, 200])
-    // Long enough to watch the cat do three reps.
+    // Long enough to see the cat pick its dumbbells up and press them a couple of times.
     const hide = setTimeout(stop, 5000)
     return () => clearTimeout(hide)
   }, [finished, stop, endAt])
 
-  if (endAt === null) return null
+  const withCat = catStage !== 'off'
+
+  // A record: a boom and confetti out of the cat (or the panel, without it), then the treat's crunches.
+  useEffect(() => {
+    if (!record) return
+    const boom = setTimeout(() => {
+      const box = (document.querySelector('.rest-bar .panel-cat') ?? document.querySelector('.rest-bar'))?.getBoundingClientRect()
+      if (box) setBursts({ key: record.id, list: [{ at: 0, x: box.left + box.width / 2, y: box.top + box.height / 2, count: 70 }] })
+      playCelebration()
+    }, 80)
+    const snack = withCat ? setTimeout(() => playSnack(SNACK.gulp - SNACK.eaten), (RECORD_SNACK_AT + SNACK.eaten) * 1000) : undefined
+    return () => {
+      clearTimeout(boom)
+      clearTimeout(snack)
+    }
+  }, [record, withCat])
+  const confetti = bursts && record && bursts.key === record.id && <Burst key={bursts.key} bursts={bursts.list} colors={CONFETTI} />
+  const recordInfo = record && (
+    <>
+      <span className="rest-label record-label">★ {t('summary.recordNote')}</span>
+      <span className="record-detail">
+        {record.exercise} · {record.lift}
+      </span>
+    </>
+  )
+  const recordCat = record && withCat && (
+    <Cat key={`record-${record.id}`} cat={cat} pose="lift" once plates={2} snackAt={RECORD_SNACK_AT} className="panel-cat" />
+  )
+
+  // celebrating a record with no rest running: the panel shows just for it
+  if (endAt === null && record) {
+    return (
+      <div className={withCat ? 'rest-bar panel celebrating' : 'rest-bar compact celebrating'} role="status">
+        {confetti}
+        <div className="rest-content">
+          {recordCat}
+          <div className="panel-info">{recordInfo}</div>
+          <button className="icon-button panel-close" onClick={timer.dismissRecord} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (endAt === null) {
+    if (!docked || !workout) return null
+    const minutes = Math.max(0, Math.floor((now - workout.startedAt) / 60000))
+    return (
+      <div className="rest-bar panel">
+        <div className="rest-content">
+          <Cat cat={cat} pose="lift" className="panel-cat" />
+          <div className="panel-info">
+            <span className="rest-label">{t('workout.elapsed', { min: minutes })}</span>
+          </div>
+          <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
+            ⏱ {t('rest.label')}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   const remaining = endAt - now
   const fraction = Math.min(1, Math.max(0, remaining / (timer.duration * 1000)))
+  const classes = ['rest-bar', withCat ? 'panel' : 'compact', finished ? 'finished' : '', record ? 'celebrating' : ''].filter(Boolean).join(' ')
 
   return (
-    <div className={finished ? 'rest-bar finished' : 'rest-bar'} role="timer" aria-live={finished ? 'assertive' : 'off'}>
-      <div className="rest-progress" style={{ transform: `scaleX(${fraction})` }} />
-      <div className="rest-content">
-        <Cat cat={cat} pose={finished ? 'lift' : 'sleep'} className={finished ? 'rest-cat awake' : 'rest-cat'} />
-        <span className={finished ? 'rest-label' : 'rest-label visually-hidden'}>{finished ? t('rest.done') : t('rest.label')}</span>
-        {!finished && <span className="rest-spacer" />}
-        <span className="rest-clock">{formatClock(remaining)}</span>
-        {!finished && (
-          <>
-            <button className="button small" onClick={() => timer.add(-15)} aria-label={t('rest.minus')}>
-              −15
-            </button>
-            <button className="button small" onClick={() => timer.add(15)} aria-label={t('rest.plus')}>
-              +15
-            </button>
-          </>
-        )}
-        <button className="icon-button" onClick={stop} aria-label={t('rest.skip')}>
-          ✕
-        </button>
+    <div className={classes} role="timer" aria-live={finished ? 'assertive' : 'off'}>
+        {confetti}
+        <div className="rest-progress" style={{ transform: `scaleX(${fraction})` }} />
+        <div className="rest-content">
+          {/* asleep while resting; when it is over it gets up and lifts in the same spot (a new
+              drawing, keyed, so its animations start from 0 instead of the sleeping one's clock) */}
+          {/* a record is celebrated first: the cat stays up with its extra plates and a treat */}
+          {recordCat}
+          {withCat && !recordCat && <Cat key={finished ? 'awake' : 'asleep'} cat={cat} pose={finished ? 'lift' : 'sleep'} pickUp={finished ? PICK_UP_SECONDS : undefined} className="panel-cat" />}
+          <div className="panel-info">
+            {recordInfo || <span className="rest-label">{finished ? t('rest.done') : t('rest.label')}</span>}
+            <span className="rest-clock">{formatClock(remaining)}</span>
+            {!finished && (
+              <div className="panel-steps">
+                <button className="button small" onClick={() => timer.add(-15)} aria-label={t('rest.minus')}>
+                  −15
+                </button>
+                <button className="button small" onClick={() => timer.add(15)} aria-label={t('rest.plus')}>
+                  +15
+                </button>
+              </div>
+            )}
+          </div>
+          <button className="icon-button panel-close" onClick={stop} aria-label={t('rest.skip')}>
+            ✕
+          </button>
+        </div>
       </div>
-    </div>
   )
 }

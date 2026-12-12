@@ -463,6 +463,23 @@ function ExerciseCard({
   const { openExercise } = useNav()
   const name = prefs.exName(exercise)
 
+  // A set that newly beats a record (just ticked off, or its load raised) is celebrated in the rest
+  // panel. Records already shown when the card appears are not; each set is celebrated once.
+  const timer = useRestTimer()
+  const celebrated = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (sessions === undefined) return // records not loaded yet: every mark would look new
+    const marked = sets.filter((_, i) => prMarks[i].length > 0)
+    if (celebrated.current === null) {
+      celebrated.current = new Set(marked.map((s) => s.id))
+      return
+    }
+    const fresh = marked.filter((s) => !celebrated.current?.has(s.id))
+    for (const s of fresh) celebrated.current.add(s.id)
+    const last = fresh.at(-1)
+    if (last) timer.celebrate({ id: last.id, exercise: name, lift: `${prefs.weight(last.weightKg)} × ${last.reps}` })
+  }, [sessions, sets, prMarks, timer, name, prefs])
+
   // Last time's best set (weight and reps together: the best estimated 1RM).
   const lastBest = useMemo(
     () => (previous?.length ? summarizeSession({ workoutId: '', date: 0, sets: previous })?.bestE1rmSet : undefined),
@@ -556,6 +573,7 @@ function ExerciseCard({
                   set={s}
                   index={numbers[i]}
                   pr={prMarks[i]}
+                  locked={s.pending ? sets.slice(0, i).some((above) => above.pending) : sets.slice(i + 1).some((below) => !below.pending)}
                   rests={() => restsAfter(s, workoutSets, workoutExercises)}
                   restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
                 />
@@ -589,6 +607,7 @@ function SetRow({
   set,
   index,
   pr,
+  locked,
   rests,
   restSeconds,
 }: {
@@ -596,6 +615,11 @@ function SetRow({
   /** The set's number; a drop set shows the number of the set it follows. */
   index: number
   pr: PrKind[]
+  /**
+   * Sets of an exercise are ticked off in order: a pending set waits for the ones above it, and a
+   * done set cannot be unticked while one below it is done.
+   */
+  locked: boolean
   /** Whether ticking this set off starts the rest (not before a drop or mid-superset). */
   rests(): boolean
   restSeconds?: number
@@ -607,8 +631,8 @@ function SetRow({
   const label = `${t('workout.set')} ${index}${set.drop ? ` · ${t('workout.drop')}` : ''}`
 
   const toggle = () => {
-    // Ticking off a set with no reps makes no sense; leave it planned.
-    if (!done && set.reps <= 0) return
+    // Ticking off a set with no reps makes no sense; leave it planned. And it goes in order (locked).
+    if (locked || (!done && set.reps <= 0)) return
     void repo.setDone(set.id, !done)
     if (!done && restAuto && rests()) timer.start(restSeconds) // the routine's rest, else the default
   }
@@ -653,7 +677,8 @@ function SetRow({
           className={done ? 'check-button checked' : 'check-button'}
           aria-pressed={done}
           aria-label={`${label}: ${t('workout.done')}`}
-          disabled={!done && set.reps <= 0}
+          title={locked ? t(done ? 'workout.undoInOrder' : 'workout.doneInOrder') : undefined}
+          disabled={locked || (!done && set.reps <= 0)}
           onClick={toggle}
         >
           ✓

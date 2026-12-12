@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
+import { markPersonalRecords, personalRecords, summarizeSessions } from '../domain/progress'
 import { isDone } from '../domain/types'
 import { newId, openDatabase } from './db'
 import { Repo } from './repo'
@@ -539,5 +540,46 @@ describe('Repo.mergeExercises', () => {
     const other = await repo.createExercise({ name: 'Supino barra reto', muscleGroup: 'chest' })
     await repo.mergeExercises(other.id, dup.id)
     expect((await repo.listExercises()).find((e) => e.id === dup.id)?.archived).toBeFalsy()
+  })
+})
+
+describe('Records after deleting or correcting history', () => {
+  async function logWorkout(exerciseId: string, weightKg: number, reps: number) {
+    const workout = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(workout.id, exerciseId)
+    const set = await repo.addSet(we.id)
+    await repo.updateSet(set.id, { weightKg, reps })
+    await repo.setDone(set.id, true)
+    await repo.finishWorkout(workout.id)
+    return { workoutId: workout.id, setId: set.id }
+  }
+  const recordsOf = async (exerciseId: string) => personalRecords(summarizeSessions(await repo.exerciseSessions(exerciseId)))
+
+  it('a record logged by mistake is gone once its workout is deleted', async () => {
+    const bench = await exerciseId('benchPress')
+    await logWorkout(bench, 60, 8)
+    const mistake = await logWorkout(bench, 600, 8) // a typo: 600 instead of 60
+    expect((await recordsOf(bench)).heaviest?.weightKg).toBe(600)
+
+    await repo.deleteWorkout(mistake.workoutId)
+
+    const records = await recordsOf(bench)
+    expect(records.heaviest?.weightKg).toBe(60)
+    // a later 70 kg set is a record again (it was not, against the 600)
+    expect(markPersonalRecords([{ weightKg: 70, reps: 8 }], records)).toEqual([['weight', 'e1rm']])
+    // nor does it linger in the start screen's log sheet or the workout summaries
+    expect((await repo.recentProgressions()).flatMap((p) => p.loadsKg)).not.toContain(600)
+  })
+
+  it('a record set removed or corrected when editing history is gone too', async () => {
+    const bench = await exerciseId('benchPress')
+    await logWorkout(bench, 60, 8)
+    const removed = await logWorkout(bench, 600, 8)
+    await repo.correctSets({ update: [], remove: [removed.setId], add: [] })
+    expect((await recordsOf(bench)).heaviest?.weightKg).toBe(60)
+
+    const corrected = await logWorkout(bench, 650, 8)
+    await repo.correctSets({ update: [{ id: corrected.setId, weightKg: 65, reps: 8 }], remove: [], add: [] })
+    expect((await recordsOf(bench)).heaviest?.weightKg).toBe(65)
   })
 })

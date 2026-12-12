@@ -961,6 +961,11 @@ legend {
   color: var(--accent-text);
 }
 
+/* a done set that cannot be unticked yet (a set below is done) still looks done */
+.check-button.checked:disabled {
+  opacity: 1;
+}
+
 .set-done .number-field {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
@@ -1001,14 +1006,13 @@ legend {
 .rest-content {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   padding: 6px 12px;
   max-width: 640px;
   margin: 0 auto;
 }
 
 .rest-label {
-  flex: 1;
   color: var(--muted);
   font-size: 15px;
 }
@@ -1017,8 +1021,7 @@ legend {
   font-size: 26px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  min-width: 72px;
-  text-align: right;
+  line-height: 1.1;
 }
 
 .rest-bar.finished .rest-label {
@@ -1026,45 +1029,89 @@ legend {
   font-weight: 700;
 }
 
-.rest-spacer {
+.panel-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.panel-close {
+  align-self: flex-start;
+  flex: none;
+}
+
+.panel-steps {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* compact (cat off): one row, as before */
+.rest-bar.compact .rest-content {
+  min-height: 56px;
+}
+
+.rest-bar.compact .panel-info {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.rest-bar.compact .rest-label {
   flex: 1;
 }
 
-.rest-cat {
-  height: 60px;
-  margin: -4px 0 -2px;
+.rest-bar.compact .panel-steps {
+  margin-top: 0;
+}
+
+.rest-bar.compact .panel-close {
+  align-self: center;
+}
+
+/* the panel with the cat: big enough to be seen from the next bench */
+.rest-bar.panel .rest-content {
+  padding: 8px 12px 10px;
+}
+
+.rest-bar.panel .rest-clock {
+  font-size: 44px;
+}
+
+.panel-cat {
+  height: 104px;
   width: auto;
   flex: none;
 }
 
-/* The cat wakes up with a little jump, then starts lifting. */
-.rest-cat.awake {
-  height: 66px;
-  margin: -12px 0 -2px;
-  animation: cat-wake 0.45s ease-out;
+/* a record set, celebrated in the panel */
+.rest-bar .record-label {
+  color: var(--accent);
+  font-family: 'Pump Hand', cursive;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
-@keyframes cat-wake {
-  0% {
-    transform: translateY(8px) scale(0.85);
-  }
-  60% {
-    transform: translateY(-6px) scale(1.05);
-  }
-  100% {
-    transform: none;
-  }
+.record-detail {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rest-cat.awake {
-    animation: none;
-  }
+.rest-bar.panel.celebrating .rest-clock {
+  font-size: 32px;
 }
 
-/* leave room for the rest bar */
+.rest-bar.compact.celebrating .record-label {
+  font-size: 20px;
+}
+
+/* leave room for the rest panel */
 .app-main {
-  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 96px);
+  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 150px);
 }
 
 .start-screen {

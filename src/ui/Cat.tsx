@@ -274,6 +274,13 @@ interface Props {
   plates?: number
   /** Lifting: a treat for the cat, falling this many seconds after the drawing appears (see Snack). */
   snackAt?: number
+  /**
+   * Lifting: first get up and pick the dumbbells up from the floor, over this many seconds, then
+   * start pressing (the cat waking up at the end of a rest, its dumbbells next to it).
+   */
+  pickUp?: number
+  /** Lifting: press once and hold the dumbbells up, instead of pressing over and over. */
+  once?: boolean
 }
 
 function prefersReducedMotion(): boolean {
@@ -337,7 +344,7 @@ function UprightHead({ coat, clip, happyAt }: { coat: Coat; clip: string; happyA
   )
 }
 
-export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props) {
+export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, once }: Props) {
   const id = useId()
   const coat = COATS[cat]
   const still = prefersReducedMotion()
@@ -378,12 +385,14 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props)
         <path d="M26 75 q3 2.4 6 0 M40 75 q3 2.4 6 0" fill="none" stroke={coat.lid} strokeWidth="1.3" strokeLinecap="round" />
         <path d="M34.3 79.5 h3.4 l-1.7 1.8 Z" fill={coat.nose} />
         <ellipse cx="48" cy="90" rx="7" ry="3.6" fill={coat.paw} {...edge(coat, 1)} />
-        {/* its dumbbell, waiting */}
-        <g transform="translate(108 92) scale(0.85)">
-          <rect x="-9" y="-1.2" width="18" height="2.4" rx="1" className="cat-bar" />
-          <rect x="-11" y="-5" width="5" height="10" rx="1.5" className="cat-iron" />
-          <rect x="6" y="-5" width="5" height="10" rx="1.5" className="cat-iron" />
-        </g>
+        {/* its dumbbells on the floor, waiting (it picks them up when it wakes, see pickUp) */}
+        {[99, 112].map((x) => (
+          <g key={x} transform={`translate(${x} 93) scale(0.7)`}>
+            <rect x="-9" y="-1.2" width="18" height="2.4" rx="1" className="cat-bar" />
+            <rect x="-11" y="-5" width="5" height="10" rx="1.5" className="cat-iron" />
+            <rect x="6" y="-5" width="5" height="10" rx="1.5" className="cat-iron" />
+          </g>
+        ))}
         {/* Zzz */}
         <g fontFamily="system-ui, sans-serif" fontWeight="700" fill="#9a9aa5">
           {[
@@ -411,6 +420,18 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props)
     ['M45 64 Q30 52 33 30', 'M45 64 Q31 40 35 12'],
     ['M75 64 Q90 52 87 30', 'M75 64 Q89 40 85 12'],
   ]
+  // Picking up: arms reaching down to the dumbbells on the floor, lifting them to the chest, then
+  // the presses start. The lift animations begin after it (and take over from the freeze).
+  const intro = pickUp && !still ? pickUp : undefined
+  const begin = intro ? `${intro}s` : LIFT.begin
+  // once: only the way up (the first 45% of a press), then held there
+  const lift = once
+    ? { begin, dur: '0.72s', fill: 'freeze' as const, calcMode: 'spline' as const, keyTimes: '0;1', keySplines: '.4 0 .2 1' }
+    : { ...LIFT, begin }
+  /** An attribute's values over a press: rest, up, rest; or just rest, up when pressing once. */
+  const press = (rest: string | number, up: string | number) => (once ? `${rest};${up}` : `${rest};${up};${rest}`)
+  const reach = ['M45 64 Q36 78 35 90', 'M75 64 Q84 78 85 90']
+  const introTiming = { begin: '0.01s', dur: `${intro}s`, fill: 'freeze' as const, calcMode: 'spline' as const }
   return (
     <svg className={className} viewBox="10 -2 100 100" {...a11y}>
       <defs>
@@ -425,10 +446,10 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props)
             <rect key={x} x={x} y="-6.5" width="5" height="13" rx="1.6" className="cat-iron">
               {!still && (
                 <>
-                  <animate attributeName="x" values={`${x};${xUp};${x}`} {...LIFT} />
-                  <animate attributeName="width" values="5;9;5" {...LIFT} />
-                  <animate attributeName="y" values="-6.5;-9;-6.5" {...LIFT} />
-                  <animate attributeName="height" values="13;18;13" {...LIFT} />
+                  <animate attributeName="x" values={press(x, xUp)} {...lift} />
+                  <animate attributeName="width" values={press(5, 9)} {...lift} />
+                  <animate attributeName="y" values={press(-6.5, -9)} {...lift} />
+                  <animate attributeName="height" values={press(13, 18)} {...lift} />
                 </>
               )}
             </rect>
@@ -440,7 +461,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props)
               [9.5 + 4 * k, 13.5 + 4 * k],
             ].map(([x, xUp]) => (
               <rect key={`${k}${x}`} x={x} y="-5.25" width="3.5" height="10.5" rx="1.2" className="cat-iron">
-                {!still && <animate attributeName="x" values={`${x};${xUp};${x}`} {...LIFT} />}
+                {!still && <animate attributeName="x" values={press(x, xUp)} {...lift} />}
               </rect>
             )),
           )}
@@ -449,6 +470,11 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props)
           <ellipse cx="60" cy="74" rx="21" ry="20" />
         </clipPath>
       </defs>
+      {/* picking up: the cat rises from a crouch (scaled from its feet) */}
+      <g transform="translate(60 95)">
+        <g>
+          {intro && <animateTransform attributeName="transform" type="scale" values="1 0.86;1 0.86;1 1" keyTimes="0;0.25;1" keySplines=".4 0 .2 1;.4 0 .2 1" {...introTiming} />}
+          <g transform="translate(-60 -95)">
       {/* tail */}
       {coat.outline && <path d={tail} fill="none" stroke={coat.outline} strokeWidth="7.8" strokeLinecap="round" />}
       <path d={tail} fill="none" stroke={coat.tail ?? coat.limb} strokeWidth="6" strokeLinecap="round" />
@@ -474,14 +500,16 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props)
         [coat.outline && { color: coat.outline, width: 8.8 }, { color: coat.limb, width: 7 }].map(
           (stroke, j) =>
             stroke && (
-              <path key={`${i}${j}`} d={still ? up : down} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinecap="round">
-                {!still && <animate attributeName="d" values={`${down};${up};${down}`} {...LIFT} />}
+              <path key={`${i}${j}`} d={still ? up : intro ? reach[i] : down} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinecap="round">
+                {intro && <animate attributeName="d" values={`${reach[i]};${reach[i]};${down}`} keyTimes="0;0.3;1" keySplines=".4 0 .2 1;.4 0 .2 1" {...introTiming} />}
+                {!still && <animate attributeName="d" values={press(down, up)} {...lift} />}
               </path>
             ),
         ),
       )}
-      <g transform={still ? undefined : 'translate(0 18)'}>
-        {!still && <animateTransform attributeName="transform" type="translate" values="0 18;0 0;0 18" {...LIFT} />}
+      <g transform={still ? undefined : intro ? 'translate(0 78)' : 'translate(0 18)'}>
+        {intro && <animateTransform attributeName="transform" type="translate" values="0 78;0 78;0 18" keyTimes="0;0.3;1" keySplines=".4 0 .2 1;.4 0 .2 1" {...introTiming} />}
+        {!still && <animateTransform attributeName="transform" type="translate" values={press('0 18', '0 0')} {...lift} />}
         <use href={`#${id}db`} x="35" y="12" />
         <use href={`#${id}db`} x="85" y="12" />
         <circle cx="35" cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
@@ -489,22 +517,25 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt }: Props)
       </g>
       <UprightHead coat={coat} clip={`${id}head`} happyAt={snackAt === undefined || still ? undefined : snackAt + SNACK.happy} />
       {snackAt !== undefined && !still && <Snack coat={coat} at={snackAt} />}
+          </g>
+        </g>
+      </g>
     </svg>
   )
 }
 
 
 /**
- * A treat for the cat: a little fish drops into its mouth, which opens to take it; it chews, the
+ * A treat for the cat: a cookie ("getting a cookie" for doing well) drops into its mouth, which opens to take it; it chews, the
  * cheeks puffing, swallows (a lump going down its chest), then shuts its eyes happily (see
- * UprightHead) and a heart rises. `at`: when the fish starts falling, in seconds of the drawing.
+ * UprightHead) and a heart rises. `at`: when the cookie starts falling, in seconds of the drawing.
  */
 function Snack({ coat, at }: { coat: Coat; at: number }) {
   const t = (offset: number) => `${at + offset}s`
   const once = { fill: 'freeze' as const }
   return (
     <g>
-      {/* the fish, falling into the mouth */}
+      {/* the cookie, falling into the mouth */}
       <g opacity="0">
         <set attributeName="opacity" to="1" begin={t(0)} />
         <set attributeName="opacity" to="0" begin={t(SNACK.eaten)} />
@@ -522,11 +553,14 @@ function Snack({ coat, at }: { coat: Coat; at: number }) {
           />
           <g transform="rotate(-60)">
             <animateTransform attributeName="transform" type="rotate" values="-60;-100" dur={`${SNACK.eaten}s`} begin={t(0)} {...once} />
+            {/* a chocolate-chip cookie: the cat "gets a cookie" (a treat for doing well) */}
             <g transform="scale(1.5)">
-              <ellipse rx="5" ry="2.6" fill="#6f9fd0" />
-              <path d="M4 0 L8.5 -3 L8.5 3 Z" fill="#6f9fd0" />
-              <circle cx="-2.6" cy="-0.6" r="0.7" fill={INK} />
-              <path d="M0 -2 q1 2 0 4" fill="none" stroke="#3f6f9f" strokeWidth="0.6" />
+              <circle r="4.4" fill="#d9a05b" stroke="#a8692c" strokeWidth="0.7" />
+              <circle cx="-1.6" cy="-1.5" r="0.75" fill="#5a3218" />
+              <circle cx="1.7" cy="-0.6" r="0.65" fill="#5a3218" />
+              <circle cx="-0.4" cy="1.8" r="0.7" fill="#5a3218" />
+              <circle cx="2" cy="2.1" r="0.5" fill="#5a3218" />
+              <circle cx="-2.6" cy="1" r="0.45" fill="#5a3218" />
             </g>
           </g>
         </g>

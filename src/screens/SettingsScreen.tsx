@@ -3,7 +3,7 @@ import { LANGUAGE_LABELS, LANGUAGES, type Language } from '../i18n/translate'
 
 import { REST_OPTIONS, usePrefs } from '../prefsContext'
 import { ringBell, unlockAudio } from '../bell'
-import { CATS } from '../cats'
+import { CAT_STAGES, CATS } from '../cats'
 import { APPEARANCES, THEMES } from '../theme'
 import { Cat } from '../ui/Cat'
 import { AccountSection } from '../ui/AccountSection'
@@ -18,7 +18,7 @@ function isInstalled(): boolean {
 }
 
 export function SettingsScreen() {
-  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance, cat, setCat } =
+  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance, cat, setCat, catStage, setCatStage } =
     usePrefs()
   const startTour = useStartTour()
   const [persistent, setPersistent] = useState<boolean>()
@@ -64,6 +64,17 @@ export function SettingsScreen() {
       </fieldset>
 
       <fieldset>
+        <legend>{t('settings.appearance')}</legend>
+        <div className="segmented">
+          {APPEARANCES.map((a) => (
+            <button key={a} className={a === appearance ? 'selected' : undefined} aria-pressed={a === appearance} onClick={() => setAppearance(a)}>
+              {t(`appearance.${a}`)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
         <legend>{t('settings.cat')}</legend>
         <div className="segmented cat-picker">
           {CATS.map((c) => (
@@ -76,14 +87,15 @@ export function SettingsScreen() {
       </fieldset>
 
       <fieldset>
-        <legend>{t('settings.appearance')}</legend>
+        <legend>{t('settings.catStage')}</legend>
         <div className="segmented">
-          {APPEARANCES.map((a) => (
-            <button key={a} className={a === appearance ? 'selected' : undefined} aria-pressed={a === appearance} onClick={() => setAppearance(a)}>
-              {t(`appearance.${a}`)}
+          {CAT_STAGES.map((s) => (
+            <button key={s} className={s === catStage ? 'selected' : undefined} aria-pressed={s === catStage} onClick={() => setCatStage(s)}>
+              {t(`catStage.${s}`)}
             </button>
           ))}
         </div>
+        <p className="muted small">{t(`catStage.${catStage}Hint`)}</p>
       </fieldset>
 
       <fieldset>

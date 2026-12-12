@@ -81,7 +81,7 @@ export default function App() {
             </main>
           </>
         )}
-        <RestTimerBar />
+        <RestTimerBar onWorkoutTab={tab === 'workout' && !exerciseId} />
         <nav className="tab-bar">
           {TABS.map((x) => (
             <button

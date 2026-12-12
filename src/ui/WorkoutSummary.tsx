@@ -23,8 +23,8 @@ const CHANGE_ICON: Record<Change, string> = { record: '★', up: '↑', same: '=
 
 /**
  * What a finished workout achieved: totals, muscle groups, and each exercise's top weight against
- * last time. Right after finishing (`celebrate`), the cat lifts, with an extra plate per weight
- * record and the records written on the log sheet beside it.
+ * last time. Right after finishing (`celebrate`), the cat lifts, with two extra plates when there
+ * is any record, and the records written on the log sheet beside it.
  */
 export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: string; celebrate?: boolean; onClose(): void }) {
   const prefs = usePrefs()
@@ -92,7 +92,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
       <div className="summary">
         {celebrate && (
           <div ref={art} className={recordCount > 0 ? 'hero-art summary-art exploding' : 'hero-art summary-art'}>
-            <Cat cat={prefs.cat} pose="lift" className="hero-cat" plates={records.length} snackAt={records.length > 0 ? SNACK_AT : undefined} />
+            <Cat cat={prefs.cat} pose="lift" className="hero-cat" plates={records.length > 0 ? 2 : 0} snackAt={records.length > 0 ? SNACK_AT : undefined} />
             {records.length > 0 && (
               <NotesSheet
                 title={t('summary.recordNote')}
