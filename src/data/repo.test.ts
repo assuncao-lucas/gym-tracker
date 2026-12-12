@@ -331,3 +331,56 @@ describe('Repo planned sets and routines', () => {
     expect((await repo.listExercises()).some((e) => e.name === 'X')).toBe(true)
   })
 })
+
+describe('Repo supersets and drop sets', () => {
+  it('links and unlinks neighbouring exercises of a workout', async () => {
+    const [a, b, c] = await Promise.all(['benchPress', 'barbellRow', 'squat'].map(exerciseId))
+    const w = await repo.startWorkout()
+    const [wa, wb, wc] = [await repo.addExerciseToWorkout(w.id, a), await repo.addExerciseToWorkout(w.id, b), await repo.addExerciseToWorkout(w.id, c)]
+    await repo.linkWithNext(wa.id, true)
+    await repo.linkWithNext(wb.id, true)
+    let wes = await repo.workoutExercises(w.id)
+    expect(new Set(wes.map((x) => x.supersetId)).size).toBe(1)
+    expect(wes[0].supersetId).toBeDefined()
+    await repo.linkWithNext(wa.id, false)
+    wes = await repo.workoutExercises(w.id)
+    expect(wes.find((x) => x.id === wa.id)!.supersetId).toBeUndefined()
+    expect(wes.find((x) => x.id === wb.id)!.supersetId).toBe(wes.find((x) => x.id === wc.id)!.supersetId)
+    expect(wes.find((x) => x.id === wb.id)!.supersetId).toBeDefined()
+  })
+
+  it('adds drop sets lighter, keeps them out of weight carry-over, and plans them again next time', async () => {
+    const bench = await exerciseId('benchPress')
+    const row = await exerciseId('barbellRow')
+    const routine = await repo.saveRoutine({ name: 'A', exerciseIds: [bench, row], supersets: [[bench, row]] })
+    expect(routine.supersets).toEqual([[bench, row]])
+
+    const w1 = await repo.startRoutine(routine.id)
+    const wes = await repo.workoutExercises(w1.id)
+    expect(wes[0].supersetId).toBeDefined()
+    expect(wes[0].supersetId).toBe(wes[1].supersetId)
+    const benchWe = wes[0]
+    const first = (await repo.workoutSets(w1.id)).find((s) => s.workoutExerciseId === benchWe.id)!
+    await repo.updateSet(first.id, { weightKg: 60, reps: 8 })
+    const drop = (await repo.addDrop(benchWe.id, 2.5))!
+    expect(drop).toMatchObject({ drop: true, pending: true, weightKg: 47.5, reps: 8 })
+    // a heavier first set does not move the drop's weight; a new normal set copies the set, not the drop
+    await repo.updateSet(first.id, { weightKg: 62.5 })
+    expect((await repo.db.sets.get(drop.id))!.weightKg).toBe(47.5)
+    const next = await repo.addSet(benchWe.id)
+    expect(next.weightKg).toBe(62.5)
+    expect(next.drop).toBeUndefined()
+    for (const s of await repo.workoutSets(w1.id)) await repo.updateSet(s.id, { reps: 8 })
+    for (const s of await repo.workoutSets(w1.id)) await repo.setDone(s.id, true)
+    await repo.finishWorkout(w1.id)
+
+    const w2 = await repo.startRoutine(routine.id)
+    const benchWe2 = (await repo.workoutExercises(w2.id))[0]
+    const planned = (await repo.workoutSets(w2.id)).filter((s) => s.workoutExerciseId === benchWe2.id)
+    expect(planned.map((s) => [s.weightKg, !!s.drop])).toEqual([
+      [62.5, false],
+      [47.5, true],
+      [62.5, false],
+    ])
+  })
+})

@@ -56,7 +56,7 @@ export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId
     }
     case 'workoutExercises': {
       const r = record as WorkoutExercise
-      return { ...common, workout_id: r.workoutId, exercise_id: r.exerciseId, sort_order: r.order, target: r.target ?? null }
+      return { ...common, workout_id: r.workoutId, exercise_id: r.exerciseId, sort_order: r.order, target: r.target ?? null, superset_id: r.supersetId ?? null }
     }
     case 'sets': {
       const r = record as SetEntry
@@ -69,12 +69,13 @@ export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId
         weight_kg: r.weightKg,
         reps: r.reps,
         pending: r.pending ?? false,
+        is_drop: r.drop ?? false,
         created_at: r.createdAt,
       }
     }
     case 'routines': {
       const r = record as Routine
-      return { ...common, name: r.name, exercise_ids: r.exerciseIds, targets: r.targets ?? null, imported_exercise_ids: r.importedExerciseIds ?? null, created_at: r.createdAt }
+      return { ...common, name: r.name, exercise_ids: r.exerciseIds, targets: r.targets ?? null, supersets: r.supersets ?? null, imported_exercise_ids: r.importedExerciseIds ?? null, created_at: r.createdAt }
     }
   }
 }
@@ -106,6 +107,7 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
         exerciseId: String(row.exercise_id),
         order: num(row.sort_order),
         target: safeTarget(row.target),
+        supersetId: opt(row.superset_id as string | null),
       })
     case 'sets':
       return clean<SetEntry>({
@@ -117,6 +119,7 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
         weightKg: num(row.weight_kg),
         reps: num(row.reps),
         pending: row.pending ? true : undefined,
+        drop: row.is_drop ? true : undefined,
         createdAt: num(row.created_at),
       })
     case 'routines':
@@ -125,10 +128,18 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
         name: String(row.name),
         exerciseIds: Array.isArray(row.exercise_ids) ? row.exercise_ids.map(String) : [],
         targets: safeTargets(row.targets),
+        supersets: safeSupersets(row.supersets),
         importedExerciseIds: Array.isArray(row.imported_exercise_ids) ? row.imported_exercise_ids.map(String) : undefined,
         createdAt: num(row.created_at),
       })
   }
+}
+
+/** Supersets from a jsonb column: lists of exercise ids; anything else is dropped. */
+function safeSupersets(value: unknown): string[][] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const groups = value.filter((g): g is string[] => Array.isArray(g) && g.length > 1 && g.every((id) => typeof id === 'string'))
+  return groups.length ? groups : undefined
 }
 
 /** A prescription from a jsonb column; a malformed one is dropped rather than breaking sync. */

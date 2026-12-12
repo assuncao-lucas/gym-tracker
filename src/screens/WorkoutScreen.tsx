@@ -21,6 +21,7 @@ import { Prescription } from '../ui/Prescription'
 import { prescriptionSummary } from '../ui/prescriptionSummary'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { unlockAudio } from '../bell'
+import { groupsFromLinks, linksFromGroups, linksFromSupersetIds, restSecondsAfter, restsAfter, supersetPlaces, type SupersetPlace } from '../domain/superset'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -186,11 +187,12 @@ function StartScreen() {
                   {r.exerciseIds
                     .map((id) => exerciseById.get(id))
                     .filter((e): e is Exercise => !!e)
-                    .map((e) => {
+                    .map((e, i, list) => {
                       const target = r.targets![e.id]
                       const summary = target && prescriptionSummary(t, target)
+                      const place = supersetPlaces(linksFromGroups(list.map((x) => x.id), r.supersets))[i]
                       return (
-                        <li key={e.id}>
+                        <li key={e.id} className={place ? 'in-superset' : undefined}>
                           {prefs.exName(e)}
                           {summary && <span className="routine-plan-target"> · {summary}</span>}
                         </li>
@@ -199,11 +201,12 @@ function StartScreen() {
                 </ul>
               ) : (
                 <p className="muted small">
-                  {r.exerciseIds
-                    .map((id) => exerciseById.get(id))
-                    .filter((e): e is Exercise => !!e)
-                    .map((e) => prefs.exName(e))
-                    .join(' · ')}
+                  {(() => {
+                    const list = r.exerciseIds.map((id) => exerciseById.get(id)).filter((e): e is Exercise => !!e)
+                    const links = linksFromGroups(list.map((e) => e.id), r.supersets)
+                    // exercises of a superset joined by "+", the others by "·"
+                    return list.map((e, i) => (i === 0 ? '' : links[i - 1] ? ' + ' : ' · ') + prefs.exName(e)).join('')
+                  })()}
                 </p>
               )}
               <div className="routine-card-footer">
@@ -260,6 +263,8 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
+  const links = linksFromSupersetIds(workoutExercises)
+  const places = supersetPlaces(links)
 
   const finish = async () => {
     unlockAudio() // inside the tap, so that a record's celebration may sound
@@ -312,16 +317,30 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         </label>
       )}
 
-      {workoutExercises.map((we) => {
+      {workoutExercises.map((we, i) => {
         const exercise = exerciseById.get(we.exerciseId)
-        return exercise ? (
-          <ExerciseCard
-            key={we.id}
-            workoutExercise={we}
-            exercise={exercise}
-            sets={sets.filter((s) => s.workoutExerciseId === we.id)}
-          />
-        ) : null
+        if (!exercise) return null
+        return (
+          <div key={we.id} className="exercise-slot">
+            <ExerciseCard
+              workoutExercise={we}
+              exercise={exercise}
+              sets={sets.filter((s) => s.workoutExerciseId === we.id)}
+              place={places[i]}
+              workoutSets={sets}
+              workoutExercises={workoutExercises}
+            />
+            {i < workoutExercises.length - 1 && (
+              <button
+                className={links[i] ? 'superset-link linked' : 'superset-link'}
+                aria-pressed={links[i]}
+                onClick={() => void repo.linkWithNext(we.id, !links[i])}
+              >
+                {links[i] ? t('superset.unlink') : t('superset.link')}
+              </button>
+            )}
+          </div>
+        )
       })}
 
       <button className="button large" onClick={() => setPicking(true)}>
@@ -354,13 +373,20 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         />
       )}
       {savingRoutine && (
-        <SaveRoutineSheet exerciseIds={workoutExercises.map((we) => we.exerciseId)} onClose={() => setSavingRoutine(false)} />
+        <SaveRoutineSheet
+          exerciseIds={workoutExercises.map((we) => we.exerciseId)}
+          supersets={groupsFromLinks(
+            workoutExercises.map((we) => we.exerciseId),
+            links,
+          )}
+          onClose={() => setSavingRoutine(false)}
+        />
       )}
     </div>
   )
 }
 
-function SaveRoutineSheet({ exerciseIds, onClose }: { exerciseIds: string[]; onClose(): void }) {
+function SaveRoutineSheet({ exerciseIds, supersets, onClose }: { exerciseIds: string[]; supersets: string[][]; onClose(): void }) {
   const { t } = usePrefs()
   const [name, setName] = useState('')
   return (
@@ -370,7 +396,7 @@ function SaveRoutineSheet({ exerciseIds, onClose }: { exerciseIds: string[]; onC
         onSubmit={async (e) => {
           e.preventDefault()
           if (!name.trim()) return
-          await repo.saveRoutine({ name, exerciseIds })
+          await repo.saveRoutine({ name, exerciseIds, supersets })
           onClose()
         }}
       >
@@ -397,10 +423,18 @@ function ExerciseCard({
   workoutExercise,
   exercise,
   sets,
+  place,
+  workoutSets,
+  workoutExercises,
 }: {
   workoutExercise: WorkoutExercise
   exercise: Exercise
   sets: SetEntry[]
+  /** Where the exercise sits in its superset, if it is in one. */
+  place?: SupersetPlace
+  /** Every set and exercise of the workout, to know when rest starts. */
+  workoutSets: SetEntry[]
+  workoutExercises: WorkoutExercise[]
 }) {
   const prefs = usePrefs()
   const { t, unit } = prefs
@@ -440,8 +474,17 @@ function ExerciseCard({
     }
   }
 
+  const cardClass = ['card', place && 'superset', place?.first && 'superset-first', place?.last && 'superset-last']
+    .filter(Boolean)
+    .join(' ')
+  const stepKg = fromDisplayWeight(WEIGHT_STEP[unit], unit)
+  // a drop set shows the number of the set it follows
+  const numbers: number[] = []
+  for (const s of sets) numbers.push((numbers.at(-1) ?? 0) + (s.drop ? 0 : 1))
+
   return (
-    <section className="card">
+    <section className={cardClass}>
+      {place?.first && <span className="superset-tag">{t('superset.label')}</span>}
       <div className="card-header">
         <h2>
           <button className="link-button" onClick={() => openExercise(exercise.id)}>
@@ -497,35 +540,68 @@ function ExerciseCard({
           </thead>
           <tbody>
             {sets.map((s, i) => (
-              <SetRow key={s.id} set={s} index={i + 1} pr={prMarks[i]} restSeconds={workoutExercise.target?.restSeconds} />
+              <SetRow
+                key={s.id}
+                set={s}
+                index={numbers[i]}
+                pr={prMarks[i]}
+                rests={() => restsAfter(s, workoutSets, workoutExercises)}
+                restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
+              />
             ))}
           </tbody>
         </table>
       )}
-      <button className="button" onClick={() => void repo.addSet(workoutExercise.id)}>
-        + {t('workout.addSet')}
-      </button>
+      <div className="set-actions">
+        <button className="button" onClick={() => void repo.addSet(workoutExercise.id)}>
+          + {t('workout.addSet')}
+        </button>
+        <button className="button" disabled={sets.length === 0} onClick={() => void repo.addDrop(workoutExercise.id, stepKg)}>
+          + {t('workout.addDrop')}
+        </button>
+      </div>
     </section>
   )
 }
 
-function SetRow({ set, index, pr, restSeconds }: { set: SetEntry; index: number; pr: PrKind[]; restSeconds?: number }) {
+function SetRow({
+  set,
+  index,
+  pr,
+  rests,
+  restSeconds,
+}: {
+  set: SetEntry
+  /** The set's number; a drop set shows the number of the set it follows. */
+  index: number
+  pr: PrKind[]
+  /** Whether ticking this set off starts the rest (not before a drop or mid-superset). */
+  rests(): boolean
+  restSeconds?: number
+}) {
   const prefs = usePrefs()
   const { t, unit, restAuto } = prefs
   const timer = useRestTimer()
   const done = !set.pending
+  const label = `${t('workout.set')} ${index}${set.drop ? ` · ${t('workout.drop')}` : ''}`
 
   const toggle = () => {
     // Ticking off a set with no reps makes no sense; leave it planned.
     if (!done && set.reps <= 0) return
     void repo.setDone(set.id, !done)
-    if (!done && restAuto) timer.start(restSeconds) // the routine's rest, else the default
+    if (!done && restAuto && rests()) timer.start(restSeconds) // the routine's rest, else the default
   }
 
   return (
-    <tr className={done ? 'set-done' : undefined}>
+    <tr className={[done && 'set-done', set.drop && 'set-drop'].filter(Boolean).join(' ') || undefined}>
       <td className="set-index">
-        {index}
+        {set.drop ? (
+          <span className="drop-mark" title={t('workout.drop')}>
+            ↘<span className="drop-label">{t('workout.drop')}</span>
+          </span>
+        ) : (
+          index
+        )}
         {pr.length > 0 && (
           <span className="tag pr" title={pr.map((k) => t(k === 'weight' ? 'pr.weight' : 'pr.e1rm')).join(' · ')}>
             {t('pr.badge')}
@@ -534,7 +610,7 @@ function SetRow({ set, index, pr, restSeconds }: { set: SetEntry; index: number;
       </td>
       <td>
         <NumberField
-          ariaLabel={`${t('workout.set')} ${index}: ${unit}`}
+          ariaLabel={`${label}: ${unit}`}
           value={toDisplayWeight(set.weightKg, unit)}
           format={(v) => prefs.num(v)}
           onCommit={(v) => void repo.updateSet(set.id, { weightKg: fromDisplayWeight(v, unit) })}
@@ -544,7 +620,7 @@ function SetRow({ set, index, pr, restSeconds }: { set: SetEntry; index: number;
       <td>
         <NumberField
           integer
-          ariaLabel={`${t('workout.set')} ${index}: ${t('workout.reps')}`}
+          ariaLabel={`${label}: ${t('workout.reps')}`}
           value={set.reps}
           format={(v) => String(v)}
           onCommit={(v) => void repo.updateSet(set.id, { reps: v })}
@@ -555,7 +631,7 @@ function SetRow({ set, index, pr, restSeconds }: { set: SetEntry; index: number;
         <button
           className={done ? 'check-button checked' : 'check-button'}
           aria-pressed={done}
-          aria-label={`${t('workout.set')} ${index}: ${t('workout.done')}`}
+          aria-label={`${label}: ${t('workout.done')}`}
           disabled={!done && set.reps <= 0}
           onClick={toggle}
         >

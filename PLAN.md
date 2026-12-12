@@ -255,7 +255,7 @@ To do, one release each, in this order (user's choices):
    day trained (arrows to change month); a day opens its workout's summary.
 3. **Tutorial** (done in v0.15.0, with the first impression below) for newcomers: a guided tour through each screen (pairs with the "first impression"
    idea below).
-4. **Supersets and drop sets** (answers to the user's open questions, to confirm before building):
+4. **Supersets and drop sets** (done in v0.16.0, as proposed and confirmed by the user):
    - superset: exercises grouped in the workout or routine; the rest timer starts only after the
      set of the group's last exercise; grouped cards joined by a bar;
    - drop set: each drop logged as a short set marked "drop", attached to the set before it and
@@ -310,4 +310,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.13.0:** workout summary after Finish (stats, sets per muscle group, top weight vs last time) with a celebration on records (confetti, sound, extra plates, a "Record!" note, the cat eats a fish), also from History via "Summary"; finished workouts editable from History with explicit Save/Cancel; the exercise card shows the best set last time, the all-time record and three varied targets for a new record.
 - **v0.14.0:** History opens on a compact month calendar (trained days filled, ★ on record days, arrows between the first workout's month and now, workouts per month); a day opens its workouts with Summary, edit and delete; the latest workout below. Weights never break between number and unit.
 - **v0.15.0:** guided tour (spotlight on the real buttons, the cat's speech bubble, 8 steps) that opens once for someone with nothing recorded and can be replayed from Settings → Help; while nothing is recorded, the start screen shows where to start (import a trainer's PDF, build a routine, free workout).
+- **v0.16.0:** supersets (neighbouring exercises joined in the workout or routine; rest only after the round) and drop sets ("+ Drop": about 20% lighter, no rest before it, planned again next time). Migration 20261212120000_supersets_drops.sql applied to pump-dev and pump by the user on 2026-12-12.
 - **Next:** M6.4 (choices when the phone's data belongs to another account; sign-out options), M6.5 (encrypted database backups). M7 is on hold until the native app.

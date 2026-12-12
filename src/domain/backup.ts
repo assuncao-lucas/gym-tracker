@@ -90,19 +90,23 @@ function parseWorkout(r: Raw, where: string): Workout {
 }
 
 function parseWorkoutExercise(r: Raw, where: string): WorkoutExercise {
+  const supersetId = opt(r, 'supersetId', str, where)
   return {
     ...syncFields(r, where),
     workoutId: req(r, 'workoutId', str, where),
     exerciseId: req(r, 'exerciseId', str, where),
     order: req(r, 'order', count, where),
     ...(r.target !== undefined && r.target !== null && { target: parseTarget(r.target, `${where}.target`) }),
+    ...(supersetId && { supersetId }),
   }
 }
 
 function parseSet(r: Raw, where: string): SetEntry {
   const pending = opt(r, 'pending', bool, where)
+  const drop = opt(r, 'drop', bool, where)
   return {
     ...(pending && { pending }),
+    ...(drop && { drop }),
     ...syncFields(r, where),
     workoutId: req(r, 'workoutId', str, where),
     workoutExerciseId: req(r, 'workoutExerciseId', str, where),
@@ -143,6 +147,12 @@ function parseRoutine(r: Raw, where: string): Routine {
   const imported = r.importedExerciseIds
   if (imported !== undefined && (!Array.isArray(imported) || !imported.every(str) || imported.length > 200))
     throw new BackupError('invalid', `${where}.importedExerciseIds`)
+  const supersets = r.supersets
+  if (
+    supersets !== undefined &&
+    (!Array.isArray(supersets) || supersets.length > 100 || !supersets.every((g) => Array.isArray(g) && g.length <= 200 && g.every(str)))
+  )
+    throw new BackupError('invalid', `${where}.supersets`)
   let targets: Routine['targets']
   if (r.targets !== undefined && r.targets !== null) {
     if (typeof r.targets !== 'object' || Array.isArray(r.targets)) throw new BackupError('invalid', `${where}.targets`)
@@ -157,6 +167,7 @@ function parseRoutine(r: Raw, where: string): Routine {
     name: req(r, 'name', str, where),
     exerciseIds: [...ids],
     ...(targets && { targets }),
+    ...(supersets && { supersets: (supersets as string[][]).map((g) => [...g]) }),
     ...(imported && { importedExerciseIds: [...imported] }),
     createdAt: req(r, 'createdAt', isTime, where),
   }
@@ -260,6 +271,7 @@ export function planMerge(local: BackupData, incoming: BackupData): MergePlan {
       ...r,
       exerciseIds: r.exerciseIds.map(remap),
       ...(r.targets && { targets: Object.fromEntries(Object.entries(r.targets).map(([id, t]) => [remap(id), t])) }),
+      ...(r.supersets && { supersets: r.supersets.map((g) => g.map(remap)) }),
     })),
   )
   return {

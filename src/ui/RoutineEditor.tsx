@@ -8,6 +8,7 @@ import { ExercisePicker } from './ExercisePicker'
 import { prescriptionSummary } from './prescriptionSummary'
 import { cleanTarget } from '../domain/routineImport'
 import { TargetFields } from './TargetFields'
+import { groupsFromLinks, linksFromGroups, supersetPlaces } from '../domain/superset'
 
 /** Create or edit a routine: its name, its exercises in order, and each one's prescription. */
 export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose(): void }) {
@@ -22,8 +23,16 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
   const [targets, setTargets] = useState<Record<string, ExerciseTarget>>(routine?.targets ?? {})
   // the exercise whose prescription is open for editing
   const [open, setOpen] = useState<string | null>(null)
+  const [groups, setGroups] = useState<string[][]>(routine?.supersets ?? [])
 
   const visible = ids.filter((id) => exerciseById.has(id))
+  const links = linksFromGroups(visible, groups)
+  const places = supersetPlaces(links)
+  const toggleLink = (index: number) => {
+    const next = [...links]
+    next[index] = !next[index]
+    setGroups(groupsFromLinks(visible, next))
+  }
   const move = (index: number, by: number) => {
     const next = [...visible]
     const [item] = next.splice(index, 1)
@@ -62,7 +71,7 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
             const target = targets[id] && cleanTarget(targets[id])
             if (target) cleaned[id] = target
           }
-          await repo.saveRoutine({ id: routine?.id, name, exerciseIds: visible, targets: cleaned })
+          await repo.saveRoutine({ id: routine?.id, name, exerciseIds: visible, targets: cleaned, supersets: groupsFromLinks(visible, links) })
           onClose()
         }}
       >
@@ -79,7 +88,12 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
 
         <ol className="list routine-exercises">
           {visible.map((id, i) => (
-            <li key={id} className="routine-exercise">
+            <li
+              key={id}
+              className={['routine-exercise', places[i] && 'superset', places[i]?.first && 'superset-first', places[i]?.last && 'superset-last']
+                .filter(Boolean)
+                .join(' ')}
+            >
               <div className="routine-exercise-row">
               <span className="routine-exercise-name">{prefs.exName(exerciseById.get(id)!)}</span>
               <button type="button" className="icon-button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('routines.moveUp')}>
@@ -119,6 +133,16 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
                   target={targets[id] ?? {}}
                   onChange={(target) => setTargets({ ...targets, [id]: target })}
                 />
+              )}
+              {i < visible.length - 1 && (
+                <button
+                  type="button"
+                  className={links[i] ? 'superset-link linked' : 'superset-link'}
+                  aria-pressed={links[i]}
+                  onClick={() => toggleLink(i)}
+                >
+                  {links[i] ? t('superset.unlink') : t('superset.link')}
+                </button>
               )}
             </li>
           ))}

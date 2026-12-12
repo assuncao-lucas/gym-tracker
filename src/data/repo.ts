@@ -5,6 +5,7 @@ import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import { recentProgressions, summarizeSessions, type Progression, type Session } from '../domain/progress'
 import { plannedReps } from '../domain/routineImport'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
+import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
 import { newId, withoutPending, type GymDB } from './db'
 
 const alive = <T extends { deletedAt?: number }>(r: T | undefined): r is T => !!r && !r.deletedAt
@@ -133,6 +134,24 @@ export class Repo {
     return this.addExerciseToWorkout(workout.id, exerciseId)
   }
 
+  /** Joins an exercise with the next one in a superset, or separates them. */
+  async linkWithNext(workoutExerciseId: string, linked: boolean) {
+    await this.db.transaction('rw', this.db.workoutExercises, async () => {
+      const we = await this.db.workoutExercises.get(workoutExerciseId)
+      if (!alive(we)) return
+      const all = await this.workoutExercises(we.workoutId)
+      const index = all.findIndex((x) => x.id === workoutExerciseId)
+      if (index < 0 || index === all.length - 1) return
+      const links = linksFromSupersetIds(all)
+      links[index] = linked
+      const now = Date.now()
+      for (const [id, supersetId] of supersetIdsFor(all, links, newId)) {
+        const current = all.find((x) => x.id === id)!
+        if (current.supersetId !== supersetId) await this.db.workoutExercises.update(id, { supersetId, updatedAt: now })
+      }
+    })
+  }
+
   async removeWorkoutExercise(workoutExerciseId: string) {
     const now = Date.now()
     const gone = { deletedAt: now, updatedAt: now }
@@ -227,7 +246,7 @@ export class Repo {
       const we = await this.db.workoutExercises.get(workoutExerciseId)
       if (!alive(we)) throw new Error('Exercise is no longer in the workout')
       const mine = (await this.db.sets.where({ workoutExerciseId }).toArray()).filter(alive).sort(byOrder)
-      let template: Pick<SetEntry, 'weightKg' | 'reps'> | undefined = mine[mine.length - 1]
+      let template: Pick<SetEntry, 'weightKg' | 'reps'> | undefined = mine.filter((s) => !s.drop).at(-1)
       if (!template) template = (await this.previousSets(we.exerciseId, we.workoutId))[0]
       const now = Date.now()
       const set: SetEntry = {
@@ -248,6 +267,35 @@ export class Repo {
   }
 
   /**
+   * Adds a planned drop set after the exercise's last set: about 20% lighter (see dropWeight), the
+   * same reps. Nothing happens when the exercise has no set yet.
+   */
+  async addDrop(workoutExerciseId: string, stepKg: number): Promise<SetEntry | undefined> {
+    return this.db.transaction('rw', [this.db.workoutExercises, this.db.sets], async () => {
+      const we = await this.db.workoutExercises.get(workoutExerciseId)
+      if (!alive(we)) return undefined
+      const last = (await this.db.sets.where({ workoutExerciseId }).toArray()).filter(alive).sort(byOrder).at(-1)
+      if (!last) return undefined
+      const now = Date.now()
+      const set: SetEntry = {
+        id: newId(),
+        workoutId: we.workoutId,
+        workoutExerciseId,
+        exerciseId: we.exerciseId,
+        order: last.order + 1,
+        weightKg: dropWeight(last.weightKg, stepKg),
+        reps: last.reps,
+        pending: true,
+        drop: true,
+        createdAt: now,
+        updatedAt: now,
+      }
+      await this.db.sets.add(set)
+      return set
+    })
+  }
+
+  /**
    * Changes a set. A new weight also goes to the planned sets below it in the same exercise that
    * were still empty or at this set's old weight (not to done sets, nor to a pyramid's other weights).
    */
@@ -258,9 +306,9 @@ export class Repo {
       const now = Date.now()
       await this.db.sets.update(id, { ...patch, updatedAt: now })
       const weightKg = patch.weightKg
-      if (weightKg === undefined || weightKg === set.weightKg) return
+      if (weightKg === undefined || weightKg === set.weightKg || set.drop) return
       const below = (await this.db.sets.where({ workoutExerciseId: set.workoutExerciseId }).toArray()).filter(
-        (s) => alive(s) && s.pending && s.order > set.order && (s.weightKg === 0 || s.weightKg === set.weightKg),
+        (s) => alive(s) && s.pending && !s.drop && s.order > set.order && (s.weightKg === 0 || s.weightKg === set.weightKg),
       )
       for (const s of below) await this.db.sets.update(s.id, { weightKg, updatedAt: now })
     })
@@ -322,6 +370,7 @@ export class Repo {
     name: string
     exerciseIds: string[]
     targets?: Record<string, ExerciseTarget>
+    supersets?: string[][]
     importedExerciseIds?: string[]
   }): Promise<Routine> {
     const now = Date.now()
@@ -330,11 +379,13 @@ export class Repo {
     const given = input.targets ?? existing?.targets ?? {}
     const targets = Object.fromEntries(exerciseIds.filter((id) => given[id]).map((id) => [id, given[id]]))
     const imported = input.importedExerciseIds ?? existing?.importedExerciseIds
+    const supersets = groupsFromLinks(exerciseIds, linksFromGroups(exerciseIds, input.supersets ?? existing?.supersets))
     const routine: Routine = {
       id: existing?.id ?? newId(),
       name: input.name.trim(),
       exerciseIds,
       ...(Object.keys(targets).length > 0 && { targets }),
+      ...(supersets.length > 0 && { supersets }),
       ...(imported?.length && { importedExerciseIds: imported }),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -427,20 +478,30 @@ export class Repo {
       const routine = await this.db.routines.get(routineId)
       if (!alive(routine)) throw new Error('Routine not found')
       const exercises = new Map((await this.listExercises()).map((e) => [e.id, e]))
+      const added = new Map<string, WorkoutExercise>()
       for (const exerciseId of routine.exerciseIds) {
         if (!exercises.has(exerciseId)) continue // deleted since the routine was saved
         const we = await this.addExerciseToWorkout(workoutId, exerciseId)
+        added.set(exerciseId, we)
         const target = routine.targets?.[exerciseId]
         if (target && !we.target) await this.db.workoutExercises.update(we.id, { target, updatedAt: Date.now() })
         if ((await this.db.sets.where({ workoutExerciseId: we.id }).filter(alive).count()) > 0) continue
         const previous = await this.previousSets(exerciseId, workoutId)
         const now = Date.now()
-        const count = target?.sets ?? Math.max(previous.length, 1)
+        // last time's sets, each with the drop sets that followed it
+        const rounds: { set: SetEntry; drops: SetEntry[] }[] = []
+        for (const p of previous) {
+          if (p.drop && rounds.length) rounds[rounds.length - 1].drops.push(p)
+          else rounds.push({ set: p, drops: [] })
+        }
+        const count = target?.sets ?? Math.max(rounds.length, 1)
         const reps = plannedReps(target, count)
         const plan = Array.from({ length: count }, (_, i) => {
-          const last = previous[Math.min(i, previous.length - 1)]
-          return last ? { weightKg: last.weightKg, reps: last.reps } : { weightKg: 0, reps: reps[i] }
-        })
+          const round = rounds[Math.min(i, rounds.length - 1)]
+          if (!round) return [{ weightKg: 0, reps: reps[i] }]
+          const drops = i < rounds.length ? round.drops.map((d) => ({ weightKg: d.weightKg, reps: d.reps, drop: true })) : []
+          return [{ weightKg: round.set.weightKg, reps: round.set.reps }, ...drops]
+        }).flat()
         await this.db.sets.bulkAdd(
           plan.map((p, i) => ({
             id: newId(),
@@ -451,10 +512,18 @@ export class Repo {
             weightKg: p.weightKg,
             reps: p.reps,
             pending: true,
+            ...('drop' in p && { drop: true }),
             createdAt: now + i,
             updatedAt: now,
           })),
         )
+      }
+      // the routine's supersets, for exercises that came in with it and are not grouped yet
+      for (const group of routine.supersets ?? []) {
+        const members = group.map((id) => added.get(id)).filter((we): we is WorkoutExercise => !!we && !we.supersetId)
+        if (members.length < 2) continue
+        const supersetId = newId()
+        for (const we of members) await this.db.workoutExercises.update(we.id, { supersetId, updatedAt: Date.now() })
       }
     })
   }

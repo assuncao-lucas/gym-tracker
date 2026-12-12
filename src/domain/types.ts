@@ -46,6 +46,11 @@ export interface WorkoutExercise extends Syncable {
   order: number
   /** The routine's prescription, copied when the workout started from it. */
   target?: ExerciseTarget
+  /**
+   * Exercises next to each other with the same id form a superset: done in turn, with rest only
+   * after the group's last exercise.
+   */
+  supersetId?: string
 }
 
 export interface SetEntry extends Syncable {
@@ -60,6 +65,8 @@ export interface SetEntry extends Syncable {
    * which is also what every set from before this field existed is.
    */
   pending?: boolean
+  /** A drop set: done right after the set before it, lighter and with no rest in between. */
+  drop?: boolean
   createdAt: number
 }
 
@@ -74,6 +81,8 @@ export interface Routine extends Syncable {
   exerciseIds: string[]
   /** Prescription per exercise id, for some or all of `exerciseIds`. */
   targets?: Record<string, ExerciseTarget>
+  /** Supersets: runs of consecutive exercise ids done in turn (see WorkoutExercise.supersetId). */
+  supersets?: string[][]
   /** Exercises created when the routine was imported, offered for removal with it. */
   importedExerciseIds?: string[]
   createdAt: number

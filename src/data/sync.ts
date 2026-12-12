@@ -141,9 +141,11 @@ export class SyncEngine {
         const exerciseIds = r.exerciseIds.map((id) => (id === from ? to : id))
         const targets = r.targets && Object.fromEntries(Object.entries(r.targets).map(([id, t]) => [id === from ? to : id, t]))
         const importedExerciseIds = r.importedExerciseIds?.map((id) => (id === from ? to : id))
+        const supersets = r.supersets?.map((g) => g.map((id) => (id === from ? to : id)))
         await this.table('routines').update(r.id, {
           exerciseIds,
           targets,
+          supersets,
           importedExerciseIds,
           updatedAt: now,
           [PENDING]: 1,

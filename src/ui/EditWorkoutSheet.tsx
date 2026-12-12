@@ -12,6 +12,7 @@ interface Row {
   workoutExerciseId: string
   weightKg: number
   reps: number
+  drop?: boolean
 }
 
 let addedCount = 0
@@ -42,7 +43,7 @@ export function EditWorkoutSheet({ workoutId, onClose }: { workoutId: string; on
   const rowsOf = (workoutExerciseId: string): Row[] => [
     ...data.sets
       .filter((s) => s.workoutExerciseId === workoutExerciseId && !removed.has(s.id))
-      .map((s) => ({ id: s.id, key: s.id, workoutExerciseId, weightKg: s.weightKg, reps: s.reps, ...changed[s.id] })),
+      .map((s) => ({ id: s.id, key: s.id, workoutExerciseId, weightKg: s.weightKg, reps: s.reps, drop: s.drop, ...changed[s.id] })),
     ...added.filter((a) => a.workoutExerciseId === workoutExerciseId),
   ]
   const edit = (row: Row, patch: { weightKg?: number; reps?: number }) => {
@@ -76,6 +77,7 @@ export function EditWorkoutSheet({ workoutId, onClose }: { workoutId: string; on
           const exercise = data.exerciseById.get(we.exerciseId)
           if (!exercise) return null
           const rows = rowsOf(we.id)
+          let setNumber = 0
           return (
             <section key={we.id} className="card">
               <h3>{prefs.exName(exercise)}</h3>
@@ -89,12 +91,23 @@ export function EditWorkoutSheet({ workoutId, onClose }: { workoutId: string; on
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row, i) => (
-                    <tr key={row.key}>
-                      <td className="set-index">{i + 1}</td>
+                  {rows.map((row) => {
+                    const n = row.drop ? setNumber : ++setNumber
+                    const label = `${t('workout.set')} ${n}${row.drop ? ` · ${t('workout.drop')}` : ''}`
+                    return (
+                    <tr key={row.key} className={row.drop ? 'set-drop' : undefined}>
+                      <td className="set-index">
+                        {row.drop ? (
+                          <span className="drop-mark" title={t('workout.drop')}>
+                            ↘<span className="drop-label">{t('workout.drop')}</span>
+                          </span>
+                        ) : (
+                          n
+                        )}
+                      </td>
                       <td>
                         <NumberField
-                          ariaLabel={`${t('workout.set')} ${i + 1}: ${unit}`}
+                          ariaLabel={`${label}: ${unit}`}
                           value={toDisplayWeight(row.weightKg, unit)}
                           format={(v) => prefs.num(v)}
                           onCommit={(v) => edit(row, { weightKg: fromDisplayWeight(v, unit) })}
@@ -104,7 +117,7 @@ export function EditWorkoutSheet({ workoutId, onClose }: { workoutId: string; on
                       <td>
                         <NumberField
                           integer
-                          ariaLabel={`${t('workout.set')} ${i + 1}: ${t('workout.reps')}`}
+                          ariaLabel={`${label}: ${t('workout.reps')}`}
                           value={row.reps}
                           format={(v) => String(v)}
                           onCommit={(v) => edit(row, { reps: v })}
@@ -117,7 +130,8 @@ export function EditWorkoutSheet({ workoutId, onClose }: { workoutId: string; on
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
               <button

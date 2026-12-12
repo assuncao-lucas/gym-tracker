@@ -2153,3 +2153,85 @@ textarea {
 .first-step:active {
   transform: scale(0.98);
 }
+
+/* ---- supersets and drop sets ---------------------------------------------- */
+
+.exercise-slot {
+  display: flex;
+  flex-direction: column;
+}
+
+.exercise-slot > .card {
+  margin-bottom: 0;
+}
+
+.superset-link {
+  align-self: center;
+  margin: 4px 0;
+  padding: 6px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.superset-link.linked {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.exercise-slot:last-of-type > .card {
+  margin-bottom: 12px;
+}
+
+.card.superset,
+.routine-exercise.superset {
+  border-left: 4px solid var(--accent);
+}
+
+.superset-tag {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.set-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.set-drop td {
+  padding-top: 0;
+}
+
+.drop-mark {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.drop-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.routine-exercise .superset-link {
+  display: block;
+  margin: 8px auto 0;
+}
+
+.routine-plan li.in-superset {
+  border-left: 3px solid var(--accent);
+  padding-left: 6px;
+}

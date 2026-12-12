@@ -1,0 +1,109 @@
+// Supersets (exercises done in turn) and drop sets: how they are stored and when rest starts.
+import type { SetEntry, WorkoutExercise } from './types'
+
+/**
+ * Whether each exercise is linked to the next one, from groups of exercise ids (a routine's
+ * `supersets`). Only neighbours in the same group are linked. One entry per gap: ids.length - 1.
+ */
+export function linksFromGroups(ids: readonly string[], groups: readonly (readonly string[])[] | undefined): boolean[] {
+  const groupOf = new Map<string, number>()
+  groups?.forEach((g, k) => g.forEach((id) => groupOf.set(id, k)))
+  return ids.slice(1).map((id, i) => groupOf.has(id) && groupOf.get(id) === groupOf.get(ids[i]))
+}
+
+/** The groups of two or more linked neighbours. */
+export function groupsFromLinks(ids: readonly string[], links: readonly boolean[]): string[][] {
+  const groups: string[][] = []
+  let run: string[] = []
+  ids.forEach((id, i) => {
+    run.push(id)
+    if (!links[i]) {
+      if (run.length > 1) groups.push(run)
+      run = []
+    }
+  })
+  return groups
+}
+
+/** Whether each exercise of a workout (in order) is linked to the next one. */
+export function linksFromSupersetIds(items: readonly Pick<WorkoutExercise, 'supersetId'>[]): boolean[] {
+  return items.slice(1).map((we, i) => we.supersetId !== undefined && we.supersetId === items[i].supersetId)
+}
+
+/**
+ * The superset id each exercise should have for these links: one per run of two or more (the
+ * run's first existing id is kept), none for an exercise on its own.
+ */
+export function supersetIdsFor(
+  items: readonly Pick<WorkoutExercise, 'id' | 'supersetId'>[],
+  links: readonly boolean[],
+  newId: () => string,
+): Map<string, string | undefined> {
+  const result = new Map<string, string | undefined>()
+  const used = new Set<string>()
+  let run: Pick<WorkoutExercise, 'id' | 'supersetId'>[] = []
+  items.forEach((item, i) => {
+    run.push(item)
+    if (links[i]) return
+    let id: string | undefined
+    if (run.length > 1) {
+      id = run.map((r) => r.supersetId).find((x) => x !== undefined && !used.has(x)) ?? newId()
+      used.add(id)
+    }
+    for (const r of run) result.set(r.id, id)
+    run = []
+  })
+  return result
+}
+
+/** Where an exercise sits in its superset, if it is in one. */
+export interface SupersetPlace {
+  first: boolean
+  last: boolean
+}
+
+export function supersetPlaces(links: readonly boolean[]): (SupersetPlace | undefined)[] {
+  const n = links.length + 1
+  return Array.from({ length: n }, (_, i) => {
+    const before = i > 0 && links[i - 1]
+    const after = i < n - 1 && links[i]
+    return before || after ? { first: !before, last: !after } : undefined
+  })
+}
+
+const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order
+
+/**
+ * Whether ticking off this set starts the rest timer. Not when a planned drop set follows it, nor
+ * when a later exercise of its superset still has a set to do: rest comes after the round.
+ */
+export function restsAfter(set: SetEntry, sets: readonly SetEntry[], workoutExercises: readonly WorkoutExercise[]): boolean {
+  const mine = sets.filter((s) => s.workoutExerciseId === set.workoutExerciseId).sort(byOrder)
+  const next = mine[mine.findIndex((s) => s.id === set.id) + 1]
+  if (next?.drop && next.pending) return false
+  const ordered = [...workoutExercises].sort(byOrder)
+  const links = linksFromSupersetIds(ordered)
+  for (let j = ordered.findIndex((we) => we.id === set.workoutExerciseId); j >= 0 && links[j]; j++) {
+    const later = ordered[j + 1]
+    if (sets.some((s) => s.workoutExerciseId === later.id && s.pending && !s.drop && s.reps > 0)) return false
+  }
+  return true
+}
+
+/** The rest after a superset's round: the prescription of its last exercise, else this one's. */
+export function restSecondsAfter(workoutExerciseId: string, workoutExercises: readonly WorkoutExercise[]): number | undefined {
+  const ordered = [...workoutExercises].sort(byOrder)
+  const links = linksFromSupersetIds(ordered)
+  let j = ordered.findIndex((we) => we.id === workoutExerciseId)
+  if (j < 0) return undefined
+  const own = ordered[j].target?.restSeconds
+  while (links[j]) j++
+  return ordered[j].target?.restSeconds ?? own
+}
+
+/** A drop set's weight: about 20% lighter, rounded down to a plate step (never below zero). */
+export function dropWeight(weightKg: number, stepKg: number): number {
+  const target = weightKg * 0.8
+  const rounded = Math.floor(target / stepKg + 1e-9) * stepKg
+  return Math.max(0, rounded >= weightKg ? weightKg - stepKg : rounded)
+}
