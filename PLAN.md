@@ -276,6 +276,10 @@ Two exercises registered with names that differ by a word or a character ("Supin
 - **After creating:** a **Merge into…** action on the exercise's page. Pick the exercise to keep (search list, likely matches first), see what moves ("12 workouts, 2 routines"), and confirm. Then every workout entry, routine entry, prescription and superset of the merged exercise points to the kept one. The merged exercise is soft-deleted, so sync and other devices follow. Records and the progress chart are then computed over the joined history.
 - **Edge cases:** a workout that has both exercises gets one card (sets joined in order); a routine that has both keeps the first. A built-in can be kept but never merged away. The merge must sync as ordinary updates (no hard deletes, RLS forbids them). The kept exercise's name and muscle group win, with the option to rename it first.
 
+## Later: catalogue of routines by muscle group (to do)
+
+A catalogue of ready-made routines, grouped by muscle group (chest, back, legs, shoulders, arms, core…), to browse and copy into one's own routines, then edit like any other. Requested 2026-12-12; details (who writes the routines, how many per group, levels) to decide when it is picked up.
+
 ## Later: gendered wording (to do)
 
 When accounts can record the user's gender (only if they choose to give it), texts in languages with grammatical gender use the matching form: Portuguese "Pronto/Pronta", French "Prêt/Prête", Spanish "¿Listo/Lista para…?", "Bem-vindo/Bem-vinda" and the like. Without that information, keep the current wording or a neutral phrasing. Implementation idea: translation keys with optional `.f`/`.m` variants picked by a profile field, falling back to the plain key. Requested 2026-12-11.
