@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
@@ -178,7 +178,7 @@ function StartScreen() {
                     {r.name}
                   </button>
                 </h2>
-                <button className="button primary small" onClick={() => void repo.startRoutine(r.id)}>
+                <button className="button primary small" onClick={() => void repo.startRoutine(r.id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))}>
                   {t('routines.start')}
                 </button>
               </div>
@@ -189,7 +189,7 @@ function StartScreen() {
                     .filter((e): e is Exercise => !!e)
                     .map((e, i, list) => {
                       const target = r.targets![e.id]
-                      const summary = target && prescriptionSummary(t, target)
+                      const summary = target && prescriptionSummary(t, target, prefs)
                       const place = supersetPlaces(linksFromGroups(list.map((x) => x.id), r.supersets))[i]
                       return (
                         <li key={e.id} className={place ? 'in-superset' : undefined}>
@@ -254,7 +254,7 @@ function BackupReminder() {
 }
 
 function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(workoutId: string): void }) {
-  const { t, time } = usePrefs()
+  const { t, time, unit } = usePrefs()
   const timer = useRestTimer()
   const [picking, setPicking] = useState(false)
   const [savingRoutine, setSavingRoutine] = useState(false)
@@ -290,13 +290,19 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     <div className="workout">
       <div className="workout-header">
         <span className="muted">{t('workout.startedAt', { time: time(workout.startedAt) })}</span>
-        <div className="header-actions">
-          <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
-            ⏱ {t('rest.label')}
+        <div className="workout-controls">
+          {/* also at the bottom; it asks before discarding */}
+          <button className="link-button small discard-link" onClick={() => void discard()}>
+            {t('workout.discard')}
           </button>
-          <button className="button primary" onClick={() => void finish()}>
-            {t('workout.finish')}
-          </button>
+          <div className="header-actions">
+            <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
+              ⏱ {t('rest.label')}
+            </button>
+            <button className="button primary" onClick={() => void finish()}>
+              {t('workout.finish')}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -304,7 +310,10 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
       {workoutExercises.length === 0 && routines.length > 0 && (
         <label className="load-routine">
           {t('workout.loadRoutine')}
-          <select value="" onChange={(e) => e.target.value && void repo.loadRoutine(workout.id, e.target.value)}>
+          <select
+            value=""
+            onChange={(e) => e.target.value && void repo.loadRoutine(workout.id, e.target.value, fromDisplayWeight(WEIGHT_STEP[unit], unit))}
+          >
             <option value="" disabled>
               {t('workout.chooseRoutine')}
             </option>
@@ -364,11 +373,13 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         <ExercisePicker
           inWorkout={new Set(workoutExercises.map((we) => we.exerciseId))}
           onClose={() => setPicking(false)}
-          onPick={async (exerciseId) => {
-            const we = await repo.addExerciseToWorkout(workout.id, exerciseId)
+          onPickMany={async (exerciseIds) => {
             setPicking(false)
-            // Start the new exercise with one set ready to fill in.
-            if (!sets.some((s) => s.workoutExerciseId === we.id)) await repo.addSet(we.id)
+            for (const exerciseId of exerciseIds) {
+              const we = await repo.addExerciseToWorkout(workout.id, exerciseId)
+              // Start each new exercise with one set ready to fill in.
+              if (!sets.some((s) => s.workoutExerciseId === we.id)) await repo.addSet(we.id)
+            }
           }}
         />
       )}
@@ -495,7 +506,7 @@ function ExerciseCard({
           {t('workout.removeExercise')}
         </button>
       </div>
-      {workoutExercise.target && <Prescription t={t} target={workoutExercise.target} />}
+      {workoutExercise.target && <Prescription t={t} target={workoutExercise.target} weights={prefs} />}
       {previous && previous.length === 0 && <p className="muted small">{t('workout.firstTime')}</p>}
       {lastBest && (
         <p className="muted small">
@@ -540,26 +551,36 @@ function ExerciseCard({
           </thead>
           <tbody>
             {sets.map((s, i) => (
-              <SetRow
-                key={s.id}
-                set={s}
-                index={numbers[i]}
-                pr={prMarks[i]}
-                rests={() => restsAfter(s, workoutSets, workoutExercises)}
-                restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
-              />
+              <Fragment key={s.id}>
+                <SetRow
+                  set={s}
+                  index={numbers[i]}
+                  pr={prMarks[i]}
+                  rests={() => restsAfter(s, workoutSets, workoutExercises)}
+                  restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
+                />
+                {/* after a set and its drops: where another drop would go */}
+                {!sets[i + 1]?.drop && numbers[i] > 0 && (
+                  <tr className="add-drop-row">
+                    <td colSpan={5}>
+                      <button
+                        className="add-drop"
+                        onClick={() => void repo.addDropAfter(s.id, stepKg)}
+                        aria-label={t('workout.addDropAfter', { n: numbers[i] })}
+                      >
+                        ↳ {t('workout.addDropPrompt')}
+                      </button>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
       )}
-      <div className="set-actions">
-        <button className="button" onClick={() => void repo.addSet(workoutExercise.id)}>
-          + {t('workout.addSet')}
-        </button>
-        <button className="button" disabled={sets.length === 0} onClick={() => void repo.addDrop(workoutExercise.id, stepKg)}>
-          + {t('workout.addDrop')}
-        </button>
-      </div>
+      <button className="button" onClick={() => void repo.addSet(workoutExercise.id)}>
+        + {t('workout.addSet')}
+      </button>
     </section>
   )
 }

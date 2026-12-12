@@ -284,7 +284,8 @@ describe('Repo planned sets and routines', () => {
     const sets = await repo.workoutSets(w2.id)
     const of = (id: string) => sets.filter((s) => s.workoutExerciseId === id).map((s) => [s.weightKg, s.reps])
     expect(of(wes[0].id)).toEqual([[60, 9], [60, 9], [60, 9]]) // last time's numbers, prescribed count
-    expect(of(wes[1].id)).toEqual([[0, 10], [0, 10]]) // never done: the prescribed reps
+    expect(of(wes[1].id)).toEqual([[0, 10], [0, 10], [0, 10]]) // never done: the prescribed reps, and "+drop"
+    expect(sets.filter((s) => s.workoutExerciseId === wes[1].id).map((s) => !!s.drop)).toEqual([false, false, true])
     expect(of(wes[2].id)).toEqual([[0, 0]])
 
     // editing the routine keeps the prescriptions of the exercises it still has
@@ -362,7 +363,7 @@ describe('Repo supersets and drop sets', () => {
     const benchWe = wes[0]
     const first = (await repo.workoutSets(w1.id)).find((s) => s.workoutExerciseId === benchWe.id)!
     await repo.updateSet(first.id, { weightKg: 60, reps: 8 })
-    const drop = (await repo.addDrop(benchWe.id, 2.5))!
+    const drop = (await repo.addDropAfter(first.id, 2.5))!
     expect(drop).toMatchObject({ drop: true, pending: true, weightKg: 47.5, reps: 8 })
     // a heavier first set does not move the drop's weight; a new normal set copies the set, not the drop
     await repo.updateSet(first.id, { weightKg: 62.5 })
@@ -382,5 +383,90 @@ describe('Repo supersets and drop sets', () => {
       [47.5, true],
       [62.5, false],
     ])
+  })
+})
+
+describe('Repo prescribed drop sets', () => {
+  it('plans the routine\'s drops after the last set, lighter each time, then at last time\'s weights', async () => {
+    const bench = await exerciseId('benchPress')
+    const routine = await repo.saveRoutine({ name: 'D', exerciseIds: [bench], targets: { [bench]: { sets: 2, reps: '10', drops: 2 } } })
+    const w1 = await repo.startRoutine(routine.id)
+    let sets = await repo.workoutSets(w1.id)
+    expect(sets.map((s) => [s.reps, !!s.drop])).toEqual([[10, false], [10, false], [10, true], [10, true]])
+    // fill the weights and do them all
+    const weights = [60, 60, 45, 35]
+    for (const [i, s] of sets.entries()) await repo.updateSet(s.id, { weightKg: weights[i] })
+    for (const s of sets) await repo.setDone(s.id, true)
+    await repo.finishWorkout(w1.id)
+
+    const w2 = await repo.startRoutine(routine.id)
+    sets = await repo.workoutSets(w2.id)
+    expect(sets.map((s) => [s.weightKg, !!s.drop])).toEqual([[60, false], [60, false], [45, true], [35, true]])
+
+    // with no history yet, the drops are worked out from the set's weight
+    await repo.saveRoutine({ id: routine.id, name: 'D', exerciseIds: [bench], targets: { [bench]: { sets: 1, drops: 0 } } })
+    await repo.deleteWorkout(w2.id)
+    const w3 = await repo.startRoutine(routine.id)
+    expect((await repo.workoutSets(w3.id)).filter((s) => s.drop)).toHaveLength(0)
+  })
+})
+
+describe('Repo drop sets per set', () => {
+  it('adds a drop right after a set and its drops, moving the later sets down', async () => {
+    const bench = await exerciseId('benchPress')
+    const w = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(w.id, bench)
+    const s1 = await repo.addSet(we.id)
+    await repo.updateSet(s1.id, { weightKg: 60, reps: 8 })
+    const s2 = await repo.addSet(we.id)
+    await repo.addDropAfter(s1.id, 2.5)
+    await repo.addDropAfter(s1.id, 2.5) // a second drop goes after the first
+    await repo.addDropAfter(s2.id, 2.5)
+    const sets = await repo.workoutSets(w.id)
+    expect(sets.map((s) => [s.id === s1.id ? 's1' : s.id === s2.id ? 's2' : 'drop', s.weightKg])).toEqual([
+      ['s1', 60],
+      ['drop', 47.5],
+      ['drop', 37.5],
+      ['s2', 60],
+      ['drop', 47.5],
+    ])
+    expect(new Set(sets.map((s) => s.order)).size).toBe(5)
+  })
+
+  it("plans a routine's drops after every set when asked", async () => {
+    const bench = await exerciseId('benchPress')
+    const routine = await repo.saveRoutine({ name: 'E', exerciseIds: [bench], targets: { [bench]: { sets: 2, reps: '10', drops: 1, dropsOn: 'each' } } })
+    const w = await repo.startRoutine(routine.id)
+    expect((await repo.workoutSets(w.id)).map((s) => !!s.drop)).toEqual([false, true, false, true])
+  })
+})
+
+describe('Repo planned reps and loads', () => {
+  it("fills the workout with the routine's planned numbers, over last time's, still editable", async () => {
+    const bench = await exerciseId('benchPress')
+    // last time: 50 kg × 10
+    const w0 = await repo.startWorkout()
+    const s0 = await repo.addSet((await repo.addExerciseToWorkout(w0.id, bench)).id)
+    await repo.updateSet(s0.id, { weightKg: 50, reps: 10 })
+    await repo.setDone(s0.id, true)
+    await repo.finishWorkout(w0.id)
+
+    const routine = await repo.saveRoutine({
+      name: 'P',
+      exerciseIds: [bench],
+      targets: { [bench]: { sets: 3, repsPlan: [12, 10, 8], weightsPlan: [60] } },
+    })
+    const w1 = await repo.startRoutine(routine.id)
+    let sets = await repo.workoutSets(w1.id)
+    expect(sets.map((s) => [s.weightKg, s.reps])).toEqual([[60, 12], [60, 10], [60, 8]])
+    await repo.updateSet(sets[2].id, { reps: 6 }) // could not follow the plan
+    sets = await repo.workoutSets(w1.id)
+    expect(sets[2].reps).toBe(6)
+    await repo.deleteWorkout(w1.id)
+
+    // a per-set load with a gap keeps last time's number there
+    await repo.saveRoutine({ id: routine.id, name: 'P', exerciseIds: [bench], targets: { [bench]: { sets: 2, weightsPlan: [0, 55] } } })
+    const w2 = await repo.startRoutine(routine.id)
+    expect((await repo.workoutSets(w2.id)).map((s) => [s.weightKg, s.reps])).toEqual([[50, 10], [55, 10]])
   })
 })

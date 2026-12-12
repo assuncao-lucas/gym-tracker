@@ -152,11 +152,11 @@ export function RoutineImport({ file, onClose }: { file: File; onClose(): void }
                 aria-expanded={open === i}
                 onClick={() => setOpen(open === i ? null : i)}
               >
-                {prescriptionSummary(t, cleanTarget(row.target) ?? {}) || t('target.add')}{' '}
+                {prescriptionSummary(t, cleanTarget(row.target) ?? {}, prefs) || t('target.add')}{' '}
                 <span aria-hidden="true">{open === i ? '▴' : '▾'}</span>
               </button>
               {open === i ? (
-                <TargetFields label={row.name} target={row.target} onChange={(target) => update(i, { target })} />
+                <TargetFields label={row.name} exerciseId={row.choice === NEW ? undefined : row.choice} target={row.target} onChange={(target) => update(i, { target })} />
               ) : (
                 prescriptionDetails(t, cleanTarget(row.target) ?? {}).map((line, j) => (
                   <span key={j} className="muted small prescription-notes">

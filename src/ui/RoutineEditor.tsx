@@ -45,8 +45,9 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
       <ExercisePicker
         inWorkout={new Set(visible)}
         onClose={() => setPicking(false)}
-        onPick={(id) => {
-          setIds([...visible, id])
+        addedTag={t('picker.inRoutine')}
+        onPickMany={(picked) => {
+          setIds([...visible, ...picked])
           setPicking(false)
         }}
       />
@@ -123,13 +124,14 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
                 aria-expanded={open === id}
                 onClick={() => setOpen(open === id ? null : id)}
               >
-                {(targets[id] && prescriptionSummary(t, cleanTarget(targets[id]) ?? {})) || t('target.add')}
+                {(targets[id] && prescriptionSummary(t, cleanTarget(targets[id]) ?? {}, prefs)) || t('target.add')}
                 {' '}
                 <span aria-hidden="true">{open === id ? '▴' : '▾'}</span>
               </button>
               {open === id && (
                 <TargetFields
                   label={prefs.exName(exerciseById.get(id)!)}
+                  exerciseId={id}
                   target={targets[id] ?? {}}
                   onChange={(target) => setTargets({ ...targets, [id]: target })}
                 />
@@ -147,13 +149,6 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
             </li>
           ))}
         </ol>
-        <button type="button" className="button" onClick={() => setPicking(true)}>
-          + {t('workout.addExercise')}
-        </button>
-
-        <button className="button primary" type="submit" disabled={!canSave}>
-          {t('common.save')}
-        </button>
         {routine && (
           <button
             type="button"
@@ -163,6 +158,15 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
             {t('routines.delete')}
           </button>
         )}
+        {/* always in reach at the bottom, however long the list gets */}
+        <div className="sticky-actions">
+          <button type="button" className="button" onClick={() => setPicking(true)}>
+            + {t('routines.addExercises')}
+          </button>
+          <button className="button primary" type="submit" disabled={!canSave}>
+            {t('common.save')}
+          </button>
+        </div>
       </form>
     </Sheet>
   )

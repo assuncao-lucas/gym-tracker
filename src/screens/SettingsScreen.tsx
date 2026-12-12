@@ -53,7 +53,7 @@ export function SettingsScreen() {
 
       <fieldset>
         <legend>{t('settings.theme')}</legend>
-        <div className="segmented">
+        <div className="segmented cat-picker color-picker">
           {THEMES.map((th) => (
             <button key={th} className={th === theme ? 'selected' : undefined} aria-pressed={th === theme} onClick={() => setTheme(th)}>
               <span className="swatch" data-swatch={th} aria-hidden="true" />

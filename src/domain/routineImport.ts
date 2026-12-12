@@ -147,5 +147,30 @@ export function cleanTarget(target: ExerciseTarget): ExerciseTarget | undefined 
   if (target.reps?.trim()) clean.reps = target.reps.trim()
   if (target.restSeconds !== undefined) clean.restSeconds = target.restSeconds
   if (target.notes?.trim()) clean.notes = target.notes.trim()
+  if (target.drops !== undefined) clean.drops = target.drops
+  if (target.dropsOn === 'each') clean.dropsOn = 'each'
+  for (const key of ['repsPlan', 'weightsPlan'] as const) {
+    const plan = target[key]
+    if (plan?.some((n) => n > 0)) clean[key] = plan.length > 1 && target.sets ? plan.slice(0, target.sets) : [...plan]
+  }
   return Object.keys(clean).length ? clean : undefined
+}
+
+/**
+ * How many drop sets follow the last set: the prescription's own number, else what its reps or
+ * notes say ("10+drop" → 1, "1x6 + 2 drop" → 2), else none.
+ */
+export function plannedDrops(target: ExerciseTarget | undefined): number {
+  if (target?.drops !== undefined) return target.drops
+  for (const text of [target?.reps, ...(target?.notes ?? '').split('\n').reverse()]) {
+    const m = /(?:(\d+)\s*)?drops?\b/i.exec(text ?? '')
+    if (m) return Math.min(10, Number(m[1] ?? 1))
+  }
+  return 0
+}
+
+/** A planned number for set i (0-based): the one for every set, or set i's own; 0 when not planned. */
+export function planFor(plan: readonly number[] | undefined, i: number): number {
+  if (!plan?.length) return 0
+  return plan.length === 1 ? plan[0] : (plan[i] ?? 0)
 }

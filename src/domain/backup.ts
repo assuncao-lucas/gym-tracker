@@ -133,6 +133,21 @@ export function parseTarget(value: unknown, where: string): ExerciseTarget | und
       throw new BackupError('invalid', `${where}.restSeconds`)
     target.restSeconds = t.restSeconds as number
   }
+  if (t.drops !== undefined) {
+    if (!Number.isInteger(t.drops) || (t.drops as number) < 0 || (t.drops as number) > 10) throw new BackupError('invalid', `${where}.drops`)
+    target.drops = t.drops as number
+  }
+  if (t.dropsOn !== undefined) {
+    if (t.dropsOn !== 'last' && t.dropsOn !== 'each') throw new BackupError('invalid', `${where}.dropsOn`)
+    target.dropsOn = t.dropsOn
+  }
+  for (const [key, max] of [['repsPlan', 1000], ['weightsPlan', 2000]] as const) {
+    const plan = t[key]
+    if (plan === undefined) continue
+    if (!Array.isArray(plan) || plan.length > 50 || !plan.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= max))
+      throw new BackupError('invalid', `${where}.${key}`)
+    target[key] = [...(plan as number[])]
+  }
   for (const key of ['reps', 'notes'] as const) {
     if (t[key] === undefined) continue
     if (typeof t[key] !== 'string' || (t[key] as string).length > 2000) throw new BackupError('invalid', `${where}.${key}`)

@@ -3,8 +3,8 @@ import type { ExerciseTarget } from '../domain/types'
 import type { Prefs } from '../prefsContext'
 
 /** A routine's prescription for an exercise, with the trainer's notes. */
-export function Prescription({ t, target }: { t: Prefs['t']; target: ExerciseTarget }) {
-  const summary = prescriptionSummary(t, target)
+export function Prescription({ t, target, weights }: { t: Prefs['t']; target: ExerciseTarget; weights?: Pick<Prefs, 'weightValue' | 'unit'> }) {
+  const summary = prescriptionSummary(t, target, weights)
   return (
     <div className="prescription small">
       {summary && <p>{summary}</p>}

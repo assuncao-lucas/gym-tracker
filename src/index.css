@@ -51,6 +51,24 @@
   --series-d: #338ced;
 }
 
+:root[data-theme='purple'] {
+  --accent-l: #7c3aed;
+  --accent-d: #a78bfa;
+  --on-accent-l: #ffffff;
+  --on-accent-d: #160d2b;
+  --series-l: #7048e8;
+  --series-d: #9775fa;
+}
+
+:root[data-theme='pink'] {
+  --accent-l: #c2255c;
+  --accent-d: #f06595;
+  --on-accent-l: #ffffff;
+  --on-accent-d: #1f0812;
+  --series-l: #d6336c;
+  --series-d: #f06595;
+}
+
 /* Dark mode: the system's choice unless Settings forces one (keep both blocks identical). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-appearance='light']) {
@@ -83,6 +101,23 @@
   --grid: #2e2e33;
   --iron: #8a8a95;
   --iron-bar: #b4b4bd;
+  color-scheme: dark;
+}
+
+/* Gray: a dimmer dark mode, with the dark accents on mid-gray surfaces (after the dark blocks, so it wins). */
+:root[data-appearance='gray'] {
+  --bg: #2a2a2f;
+  --surface: #3a3a41;
+  --text: #f2f2f5;
+  --muted: #b3b3bd;
+  --border: #4d4d55;
+  --accent: var(--accent-d);
+  --accent-text: var(--on-accent-d);
+  --danger: #ff8080;
+  --series-1: var(--series-d);
+  --grid: #4d4d55;
+  --iron: #9a9aa5;
+  --iron-bar: #c4c4cc;
   color-scheme: dark;
 }
 
@@ -372,7 +407,8 @@ input[type='checkbox'] {
 
 .workout-header {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  gap: 8px;
   justify-content: space-between;
   margin-bottom: 4px;
 }
@@ -1172,6 +1208,14 @@ textarea {
   background: #1f6feb;
 }
 
+.swatch[data-swatch='purple'] {
+  background: #7c3aed;
+}
+
+.swatch[data-swatch='pink'] {
+  background: #d6336c;
+}
+
 .cat-picker button {
   display: flex;
   flex-direction: column;
@@ -1179,6 +1223,11 @@ textarea {
   gap: 2px;
   padding: 8px 4px 6px;
   font-size: 14px;
+}
+
+/* five colours in a row: the dot sits above the name, so even "Laranja" fits at 320px */
+.color-picker .swatch {
+  margin: 4px 0 2px;
 }
 
 .cat-face {
@@ -1504,7 +1553,8 @@ textarea {
   }
 }
 
-:root[data-appearance='dark'] .hero-notes {
+:root[data-appearance='dark'] .hero-notes,
+:root[data-appearance='gray'] .hero-notes {
   --paper: #ebe6d8;
   --rule: #b9c6d6;
 }
@@ -1926,13 +1976,16 @@ textarea {
   font-size: 17px;
 }
 
-.edit-workout-actions {
+.edit-workout-actions,
+.sticky-actions {
   position: sticky;
-  bottom: 0;
+  /* down over the sheet body's bottom padding, so nothing shows through below the bar */
+  bottom: -24px;
+  margin-bottom: -24px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  padding: 8px 0;
+  padding: 8px 0 calc(8px + 24px);
   background: var(--bg);
 }
 
@@ -2201,10 +2254,26 @@ textarea {
   color: var(--accent);
 }
 
-.set-actions {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
+.add-drop-row td {
+  padding: 0 0 4px;
+  text-align: left;
+}
+
+.add-drop {
+  display: inline-block;
+  min-height: 26px;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border: 1.5px dashed var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.add-drop:active {
+  background: var(--accent-soft);
 }
 
 .set-drop td {
@@ -2234,4 +2303,134 @@ textarea {
 .routine-plan li.in-superset {
   border-left: 3px solid var(--accent);
   padding-left: 6px;
+}
+
+.sticky-actions {
+  z-index: 1;
+  border-top: 1px solid var(--border);
+}
+
+.sticky-actions.single {
+  grid-template-columns: 1fr;
+  margin-top: 8px;
+}
+
+.list-row.ticked {
+  background: var(--accent-soft);
+}
+
+.pick-check {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pick-check.ticked {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* a drop set sits indented under the set it follows, its arrow leading into it */
+.set-drop .set-index {
+  text-align: right;
+  padding-right: 0;
+}
+
+.set-drop td:nth-child(2) {
+  padding-left: 18px;
+}
+
+.set-drop .number-field {
+  border-style: dashed;
+}
+
+/* ---- planned reps and loads in a routine ------------------------------------ */
+
+.plan-fields {
+  display: grid;
+  gap: 6px;
+}
+
+.plan-fields-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plan-fields-header .segmented {
+  flex: 1 1 180px;
+  max-width: 240px;
+}
+
+.plan-fields-header .segmented button {
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+}
+
+.plan-grid.single {
+  grid-template-columns: minmax(80px, 120px);
+}
+
+.plan-cell {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+}
+
+.record-reference {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.workout-header > .muted {
+  /* level with the button row, not the whole right-hand column */
+  padding-bottom: 12px;
+}
+
+.workout-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.workout-controls .discard-link {
+  padding: 4px 0;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: none;
+}
+
+/* a set's drop sets share one tinted band, an accent stripe tying them to the set above */
+.set-drop td {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.set-drop td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.set-drop + .set-drop td {
+  border-top: 1px solid color-mix(in srgb, var(--accent) 12%, var(--surface));
 }

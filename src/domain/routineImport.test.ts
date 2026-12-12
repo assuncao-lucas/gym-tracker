@@ -185,3 +185,16 @@ describe('cleanTarget', () => {
     expect(cleanTarget({ reps: '', notes: '' })).toBeUndefined()
   })
 })
+
+describe('plannedDrops', () => {
+  it('reads drops from the prescription, its reps or its notes', async () => {
+    const { plannedDrops } = await import('./routineImport')
+    expect(plannedDrops(undefined)).toBe(0)
+    expect(plannedDrops({ reps: '12' })).toBe(0)
+    expect(plannedDrops({ reps: '10+drop' })).toBe(1)
+    expect(plannedDrops({ notes: '1x10\n1x8\n1x6 + 2 drop' })).toBe(2)
+    expect(plannedDrops({ notes: '1x6+2 drop set + 10 parciais' })).toBe(2)
+    expect(plannedDrops({ reps: '10+drop', drops: 0 })).toBe(0)
+    expect(plannedDrops({ drops: 3 })).toBe(3)
+  })
+})

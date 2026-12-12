@@ -38,6 +38,19 @@ export interface ExerciseTarget {
   reps?: string
   restSeconds?: number
   notes?: string
+  /**
+   * Drop sets after the last set. Absent: as the reps or notes say ("10+drop", "1x6 + 2 drop"),
+   * else none; 0 means none even when they mention drops.
+   */
+  drops?: number
+  /** Where the drops go: after the last set only (the default) or after every set. */
+  dropsOn?: 'last' | 'each'
+  /**
+   * Planned reps and loads (kg): one number for every set, or one per set. 0 means not planned
+   * (last time's number is used, as without a plan).
+   */
+  repsPlan?: number[]
+  weightsPlan?: number[]
 }
 
 export interface WorkoutExercise extends Syncable {

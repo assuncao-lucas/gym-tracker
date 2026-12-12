@@ -3,7 +3,7 @@
 import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import { recentProgressions, summarizeSessions, type Progression, type Session } from '../domain/progress'
-import { plannedReps } from '../domain/routineImport'
+import { planFor, plannedDrops, plannedReps } from '../domain/routineImport'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
 import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
 import { newId, withoutPending, type GymDB } from './db'
@@ -267,21 +267,24 @@ export class Repo {
   }
 
   /**
-   * Adds a planned drop set after the exercise's last set: about 20% lighter (see dropWeight), the
-   * same reps. Nothing happens when the exercise has no set yet.
+   * Adds a planned drop set right after a set and the drops already following it: about 20%
+   * lighter than the one before (see dropWeight), the same reps. The sets after it move down.
    */
-  async addDrop(workoutExerciseId: string, stepKg: number): Promise<SetEntry | undefined> {
+  async addDropAfter(setId: string, stepKg: number): Promise<SetEntry | undefined> {
     return this.db.transaction('rw', [this.db.workoutExercises, this.db.sets], async () => {
-      const we = await this.db.workoutExercises.get(workoutExerciseId)
-      if (!alive(we)) return undefined
-      const last = (await this.db.sets.where({ workoutExerciseId }).toArray()).filter(alive).sort(byOrder).at(-1)
-      if (!last) return undefined
+      const set = await this.db.sets.get(setId)
+      if (!alive(set)) return undefined
+      const mine = (await this.db.sets.where({ workoutExerciseId: set.workoutExerciseId }).toArray()).filter(alive).sort(byOrder)
+      let at = mine.findIndex((s) => s.id === setId)
+      while (mine[at + 1]?.drop) at++
+      const last = mine[at]
       const now = Date.now()
-      const set: SetEntry = {
+      for (const later of mine.slice(at + 1)) await this.db.sets.update(later.id, { order: later.order + 1, updatedAt: now })
+      const drop: SetEntry = {
         id: newId(),
-        workoutId: we.workoutId,
-        workoutExerciseId,
-        exerciseId: we.exerciseId,
+        workoutId: set.workoutId,
+        workoutExerciseId: set.workoutExerciseId,
+        exerciseId: set.exerciseId,
         order: last.order + 1,
         weightKg: dropWeight(last.weightKg, stepKg),
         reps: last.reps,
@@ -290,8 +293,8 @@ export class Repo {
         createdAt: now,
         updatedAt: now,
       }
-      await this.db.sets.add(set)
-      return set
+      await this.db.sets.add(drop)
+      return drop
     })
   }
 
@@ -459,11 +462,11 @@ export class Repo {
    * many as last time), pre-filled with last time's weight and reps, or else the prescribed reps.
    */
   /** Starts a workout from a routine (or adds the routine to the one already running). */
-  async startRoutine(routineId: string): Promise<Workout> {
+  async startRoutine(routineId: string, stepKg = 2.5): Promise<Workout> {
     const tables = [this.db.routines, this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets]
     return this.db.transaction('rw', tables, async () => {
       const workout = await this.startWorkout()
-      await this.loadRoutine(workout.id, routineId)
+      await this.loadRoutine(workout.id, routineId, stepKg)
       return workout
     })
   }
@@ -472,7 +475,7 @@ export class Repo {
    * Adds a routine's exercises to a workout, with its prescriptions, each planned with last time's
    * sets (or the prescribed ones); exercises already in the workout keep their sets.
    */
-  async loadRoutine(workoutId: string, routineId: string): Promise<void> {
+  async loadRoutine(workoutId: string, routineId: string, stepKg = 2.5): Promise<void> {
     const tables = [this.db.routines, this.db.exercises, this.db.workoutExercises, this.db.sets]
     await this.db.transaction('rw', tables, async () => {
       const routine = await this.db.routines.get(routineId)
@@ -494,14 +497,46 @@ export class Repo {
           if (p.drop && rounds.length) rounds[rounds.length - 1].drops.push(p)
           else rounds.push({ set: p, drops: [] })
         }
-        const count = target?.sets ?? Math.max(rounds.length, 1)
+        const perSet = Math.max(target?.repsPlan?.length ?? 0, target?.weightsPlan?.length ?? 0)
+        const count = target?.sets ?? Math.max(rounds.length, perSet > 1 ? perSet : 0, 1)
         const reps = plannedReps(target, count)
-        const plan = Array.from({ length: count }, (_, i) => {
+        // A prescription with drop sets (its own number, or "10+drop" in its reps) puts them after
+        // the last set, at last time's drop weights when there were any; otherwise last time's drops
+        // come back where they were.
+        const prescribedDrops = target ? plannedDrops(target) : 0
+        const byPrescription = target !== undefined && (target.drops !== undefined || prescribedDrops > 0)
+        const plan: { weightKg: number; reps: number; drop?: boolean }[] = Array.from({ length: count }, (_, i) => {
           const round = rounds[Math.min(i, rounds.length - 1)]
           if (!round) return [{ weightKg: 0, reps: reps[i] }]
-          const drops = i < rounds.length ? round.drops.map((d) => ({ weightKg: d.weightKg, reps: d.reps, drop: true })) : []
+          const drops = !byPrescription && i < rounds.length ? round.drops.map((d) => ({ weightKg: d.weightKg, reps: d.reps, drop: true })) : []
           return [{ weightKg: round.set.weightKg, reps: round.set.reps }, ...drops]
         }).flat()
+        // the routine's planned reps and loads win over last time's numbers
+        let main = 0
+        for (const set of plan) {
+          if (set.drop) continue
+          set.reps = planFor(target?.repsPlan, main) || set.reps
+          set.weightKg = planFor(target?.weightsPlan, main) || set.weightKg
+          main++
+        }
+        if (byPrescription && prescribedDrops > 0) {
+          // after every set, or after the last one; each drop at last time's weight for that place
+          const each = target.dropsOn === 'each'
+          const withDrops: typeof plan = []
+          plan.forEach((set, i) => {
+            withDrops.push(set)
+            if (!each && i < plan.length - 1) return
+            const lastDrops = (each ? rounds[Math.min(i, rounds.length - 1)] : rounds.at(-1))?.drops ?? []
+            let previous = set
+            for (let k = 0; k < prescribedDrops; k++) {
+              const before = lastDrops[k]
+              const drop = { weightKg: before?.weightKg ?? dropWeight(previous.weightKg, stepKg), reps: before?.reps ?? previous.reps, drop: true }
+              withDrops.push(drop)
+              previous = drop
+            }
+          })
+          plan.splice(0, plan.length, ...withDrops)
+        }
         await this.db.sets.bulkAdd(
           plan.map((p, i) => ({
             id: newId(),
@@ -512,7 +547,7 @@ export class Repo {
             weightKg: p.weightKg,
             reps: p.reps,
             pending: true,
-            ...('drop' in p && { drop: true }),
+            ...(p.drop && { drop: true }),
             createdAt: now + i,
             updatedAt: now,
           })),

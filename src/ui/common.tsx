@@ -34,6 +34,7 @@ export function NumberField({
   integer,
   ariaLabel,
   live,
+  placeholder = '0',
 }: {
   value: number
   format(value: number): string
@@ -42,6 +43,8 @@ export function NumberField({
   ariaLabel: string
   /** Also commit while typing (after a short pause), so a closed or crashed app loses nothing. */
   live?: boolean
+  /** Shown when the value is 0 (empty). */
+  placeholder?: string
 }) {
   const shown = value === 0 ? '' : format(value)
   const [text, setText] = useState(shown)
@@ -96,7 +99,7 @@ export function NumberField({
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
       enterKeyHint="done"
-      placeholder="0"
+      placeholder={placeholder}
       aria-label={ariaLabel}
       value={text}
       onFocus={(e) => {
