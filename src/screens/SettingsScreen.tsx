@@ -63,7 +63,7 @@ export function SettingsScreen() {
 
       <fieldset>
         <legend>{t('settings.appearance')}</legend>
-        <div className="segmented">
+        <div className="segmented fit">
           {APPEARANCES.map((a) => (
             <button key={a} className={a === appearance ? 'selected' : undefined} aria-pressed={a === appearance} onClick={() => setAppearance(a)}>
               {t(`appearance.${a}`)}

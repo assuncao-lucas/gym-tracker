@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { MessageKey } from '../i18n/en'
+import { useAccount } from '../accountContext'
 import { usePrefs } from '../prefsContext'
 import { Cat } from './Cat'
 
@@ -19,6 +20,13 @@ const STEPS: readonly Step[] = [
   { target: 'tab-exercises', text: 'tour.exercises' },
   { target: 'tab-settings', text: 'tour.settings' },
   { target: 'first-steps', text: 'tour.end' },
+]
+
+/** Without an account, the tour ends by asking for one (in Settings) so the history is kept safe. */
+const STEPS_NO_ACCOUNT: readonly Step[] = [
+  ...STEPS.slice(0, -1),
+  { target: 'first-steps', text: 'tour.startHere' },
+  { target: 'tab-settings', text: 'tour.account' },
 ]
 
 const PAD = 6
@@ -41,12 +49,15 @@ function findTarget(name: string | undefined): HTMLElement | null {
  */
 export function Tour({ onDone }: { onDone(): void }) {
   const { t, cat } = usePrefs()
+  const account = useAccount()
+  // Chosen once, so signing in from another tab mid-tour does not reshuffle the steps.
+  const [steps] = useState(() => (account.available && account.user === null ? STEPS_NO_ACCOUNT : STEPS))
   const [index, setIndex] = useState(0)
   const [hole, setHole] = useState<Box | null>(null)
   const [bubbleHeight, setBubbleHeight] = useState(0)
   const bubble = useRef<HTMLDivElement>(null)
-  const step = STEPS[index]
-  const last = index === STEPS.length - 1
+  const step = steps[index]
+  const last = index === steps.length - 1
 
   // Measure the target (after scrolling it into view) whenever the step or the layout changes.
   useLayoutEffect(() => {
@@ -115,7 +126,7 @@ export function Tour({ onDone }: { onDone(): void }) {
         </div>
         <div className="tour-actions">
           <span className="muted small">
-            {index + 1}/{STEPS.length}
+            {index + 1}/{steps.length}
           </span>
           {!last && (
             <button className="button small" onClick={onDone}>

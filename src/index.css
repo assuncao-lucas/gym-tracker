@@ -71,7 +71,7 @@
 
 /* Dark mode: the system's choice unless Settings forces one (keep both blocks identical). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-appearance='light']):not([data-appearance='blue']) {
+  :root:not([data-appearance='light']):not([data-appearance='blue']):not([data-appearance='gray']) {
     --bg: #000000;
     --surface: #1c1c1f;
     --text: #f2f2f5;
@@ -126,16 +126,16 @@
    under Auto the system's dark block wins (its selector is more specific). */
 :root[data-appearance='blue'],
 :root[data-appearance='auto'] {
-  --bg: #cfe6ff;
-  --surface: #f5f9ff;
+  --bg: #eef6ff;
+  --surface: #ffffff;
   --text: #16161a;
   --muted: #4f5868;
-  --border: #b9d3ee;
+  --border: #d2e3f4;
   --accent: var(--accent-l);
   --accent-text: var(--on-accent-l);
   --danger: #c01f2a;
   --series-1: var(--series-l);
-  --grid: #d7e6f5;
+  --grid: #e6eff8;
   --iron: #3a3a42;
   --iron-bar: #6b6b76;
   color-scheme: light;
@@ -640,6 +640,14 @@ legend {
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
+}
+
+/* short labels sized by their words, so a 5-option row never breaks one ("Azulado") in the middle */
+.segmented.fit button {
+  flex: 1 1 auto;
+  overflow-wrap: normal;
+  hyphens: manual;
+  padding: 4px;
 }
 
 /* ---- toast -------------------------------------------------------------- */
@@ -1878,7 +1886,7 @@ textarea {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-appearance='light']):not([data-appearance='blue']) .hero-notes {
+  :root:not([data-appearance='light']):not([data-appearance='blue']):not([data-appearance='gray']) .hero-notes {
     --paper: #ebe6d8;
     --rule: #b9c6d6;
   }

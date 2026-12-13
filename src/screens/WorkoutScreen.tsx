@@ -113,7 +113,7 @@ function StartScreen() {
       <InstallNotice />
       <div className={intro ? 'hero' : 'hero no-intro'}>
         <div className="hero-art">
-          <Cat cat={prefs.cat} pose="lift" className="hero-cat" />
+          <Cat cat={prefs.cat} pose="lift" className="hero-cat" plates={1} />
           <HeroNotes />
         </div>
         <HeroLine text={t('workout.heroLine')} />

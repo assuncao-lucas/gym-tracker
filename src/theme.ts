@@ -8,7 +8,7 @@ export const THEME_KEY = 'gym-tracker.theme'
 export const APPEARANCE_KEY = 'gym-tracker.appearance'
 
 /** The page background in each mode, for the browser's status bar colour. */
-const BACKGROUND = { light: '#f4f4f6', blue: '#cfe6ff', gray: '#2a2a2f', dark: '#000000' }
+const BACKGROUND = { light: '#f4f4f6', blue: '#eef6ff', gray: '#2a2a2f', dark: '#000000' }
 
 export function loadTheme(): Theme {
   const saved = localStorage.getItem(THEME_KEY)

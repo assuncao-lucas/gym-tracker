@@ -198,7 +198,7 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
     return (
       <div className="rest-bar panel">
         <div className="rest-content">
-          <Cat cat={cat} pose="lift" className="panel-cat" />
+          <Cat cat={cat} pose="lift" plates={1} className="panel-cat" />
           <div className="panel-info">
             <span className="rest-label">{t('workout.elapsed', { min: minutes })}</span>
           </div>
@@ -223,7 +223,7 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
               drawing, keyed, so its animations start from 0 instead of the sleeping one's clock) */}
           {/* a record is celebrated first: the cat stays up with its extra plates and a treat */}
           {recordCat}
-          {withCat && !recordCat && <Cat key={finished ? 'awake' : 'asleep'} cat={cat} pose={finished ? 'lift' : 'sleep'} pickUp={finished ? PICK_UP_SECONDS : undefined} className="panel-cat" />}
+          {withCat && !recordCat && <Cat key={finished ? 'awake' : 'asleep'} cat={cat} pose={finished ? 'lift' : 'sleep'} pickUp={finished ? PICK_UP_SECONDS : undefined} plates={finished ? 1 : 0} className="panel-cat" />}
           <div className="panel-info">
             {recordInfo || <span className="rest-label">{finished ? t('rest.done') : t('rest.label')}</span>}
             <span className="rest-clock">{formatClock(remaining)}</span>
