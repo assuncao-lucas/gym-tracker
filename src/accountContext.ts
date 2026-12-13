@@ -92,3 +92,17 @@ export function useAccount(): Account {
   if (!account) throw new Error('useAccount must be used inside <AccountProvider>')
   return account
 }
+
+let signUpRequested = false
+
+/** The start screen's "Create an account" card: Settings then opens on the sign-up form. */
+export function requestSignUp(): void {
+  signUpRequested = true
+}
+
+/** Reads the request once (Settings → Account), so a later visit opens as usual. */
+export function takeSignUpRequest(): boolean {
+  const requested = signUpRequested
+  signUpRequested = false
+  return requested
+}

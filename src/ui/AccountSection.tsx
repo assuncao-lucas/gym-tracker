@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { useAccount, type AccountError } from '../accountContext'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { takeSignUpRequest, useAccount, type AccountError } from '../accountContext'
 import { usePrefs } from '../prefsContext'
 import { useSync } from '../syncContext'
 import { missingPasswordRules, PASSWORD_MIN_LENGTH, PASSWORD_RULES } from '../domain/password'
@@ -11,7 +11,14 @@ export function AccountSection() {
   const { t } = usePrefs()
   const account = useAccount()
   const sync = useSync()
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn')
+  // Coming from the start screen's "Create an account" card: open on the sign-up form, scrolled into view.
+  const [requested] = useState(takeSignUpRequest)
+  const [mode, setMode] = useState<'signIn' | 'signUp'>(requested ? 'signUp' : 'signIn')
+  const form = useRef<HTMLElement>(null)
+  const signedOut = account.available && account.user === null && !account.termsNeeded
+  useEffect(() => {
+    if (requested && signedOut) form.current?.scrollIntoView({ block: 'start' })
+  }, [requested, signedOut])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -108,7 +115,7 @@ export function AccountSection() {
   }
 
   return (
-    <section className="account">
+    <section className="account" ref={form}>
       {reading && <TermsSheet onClose={() => setReading(false)} />}
       <h3>{t('account.title')}</h3>
       <p className="muted small">{t('account.why')}</p>
@@ -214,7 +221,8 @@ function PasswordField({
           aria-label={t(shown ? 'account.hidePassword' : 'account.showPassword')}
           aria-pressed={shown}
         >
-          <EyeIcon crossed={shown} />
+          {/* the eye shows the state: crossed while the password is hidden, open while it shows */}
+          <EyeIcon crossed={!shown} />
         </button>
       </span>
     </label>

@@ -7,6 +7,7 @@ import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
 import { markPersonalRecords, personalRecords, recordTargets, summarizeSession, summarizeSessions, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
+import { requestSignUp, useAccount } from '../accountContext'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
@@ -105,6 +106,9 @@ function StartScreen() {
   const intro = useIntro()
   // Nothing recorded yet: show where to start instead of the routines' explanation.
   const newcomer = useLiveQuery(async () => (await repo.finishedWorkouts()).length === 0, [], false) && routines.length === 0
+  const account = useAccount()
+  const nav = useNav()
+  const signedOut = account.available && account.user === null && !account.termsNeeded
 
   return (
     <div className="start-screen">
@@ -148,6 +152,21 @@ function StartScreen() {
         {newcomer ? (
           <div className="first-steps" data-tour="first-steps">
             <p className="first-steps-title">{t('firstSteps.title')}</p>
+            {signedOut && (
+              <button
+                className="card first-step"
+                onClick={() => {
+                  requestSignUp()
+                  nav.openTab('settings')
+                }}
+              >
+                <span className="first-step-icon" aria-hidden="true">👤</span>
+                <span>
+                  <strong>{t('firstSteps.account')}</strong>
+                  <span className="muted small">{t('firstSteps.accountHint')}</span>
+                </span>
+              </button>
+            )}
             <button className="card first-step" onClick={() => pdfInput.current?.click()}>
               <span className="first-step-icon" aria-hidden="true">📄</span>
               <span>

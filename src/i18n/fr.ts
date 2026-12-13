@@ -395,6 +395,8 @@ export const fr: Messages = {
   'tour.next': 'Suivant',
   'tour.done': 'Allez',
   'firstSteps.title': 'Par où commencer ?',
+  'firstSteps.account': 'Créer un compte',
+  'firstSteps.accountHint': 'Ton historique reste toujours sauvegardé, même si tu changes de téléphone.',
   'firstSteps.pdf': 'Importer le PDF du coach',
   'firstSteps.pdfHint': 'Tes fiches deviennent des programmes prêts.',
   'firstSteps.routine': 'Créer un programme',

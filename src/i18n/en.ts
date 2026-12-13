@@ -396,6 +396,8 @@ export const en = {
   'tour.next': 'Next',
   'tour.done': "Let's go",
   'firstSteps.title': 'Where to start?',
+  'firstSteps.account': 'Create an account',
+  'firstSteps.accountHint': 'Your history is always saved, even if you change phones.',
   'firstSteps.pdf': "Import your trainer's PDF",
   'firstSteps.pdfHint': 'Your workout sheets become ready-made routines.',
   'firstSteps.routine': 'Build a routine',

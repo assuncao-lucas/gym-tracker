@@ -1598,6 +1598,11 @@ textarea {
   accent-color: var(--accent);
 }
 
+/* opened from the start screen's "Create an account" card: clear the sticky header */
+.account {
+  scroll-margin-top: calc(env(safe-area-inset-top) + 72px);
+}
+
 .account .terms-accept .link-button {
   margin-top: 0;
   margin-left: 30px;

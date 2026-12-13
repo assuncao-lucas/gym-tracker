@@ -395,6 +395,8 @@ export const ptBR: Messages = {
   'tour.next': 'Próximo',
   'tour.done': 'Bora',
   'firstSteps.title': 'Por onde começar?',
+  'firstSteps.account': 'Criar uma conta',
+  'firstSteps.accountHint': 'Seu histórico fica sempre salvo, mesmo se você trocar de celular.',
   'firstSteps.pdf': 'Importar o PDF do personal',
   'firstSteps.pdfHint': 'Suas fichas viram rotinas prontas.',
   'firstSteps.routine': 'Montar uma rotina',

@@ -395,6 +395,8 @@ export const es: Messages = {
   'tour.next': 'Siguiente',
   'tour.done': 'Vamos',
   'firstSteps.title': '¿Por dónde empezar?',
+  'firstSteps.account': 'Crear una cuenta',
+  'firstSteps.accountHint': 'Tu historial queda siempre guardado, aunque cambies de móvil.',
   'firstSteps.pdf': 'Importar el PDF del entrenador',
   'firstSteps.pdfHint': 'Tus fichas se vuelven rutinas listas.',
   'firstSteps.routine': 'Crear una rutina',
