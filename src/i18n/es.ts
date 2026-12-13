@@ -174,6 +174,7 @@ export const es: Messages = {
   'update.latest': 'Ya tienes la versión más reciente.',
   'update.offline': 'Sin conexión. Inténtalo más tarde.',
   'settings.version': 'Versión {version}',
+  'settings.podium': 'Cuatro gatas de la app y un podio PumP: la naranja primera, levantando sus mancuernas de récord, la carey segunda, alternando los brazos, la blanca tercera y la calicó dormida en el suelo, al lado del podio.',
 
   'common.back': 'Volver',
   'common.edit': 'Editar',
@@ -356,6 +357,7 @@ export const es: Messages = {
   'settings.appearance': 'Apariencia',
   'appearance.auto': 'Auto',
   'appearance.light': 'Clara',
+  'appearance.blue': 'Azul',
   'appearance.gray': 'Gris',
   'appearance.dark': 'Oscura',
   'settings.restAuto': 'Iniciar el descanso al marcar una serie',

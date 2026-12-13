@@ -174,6 +174,7 @@ export const fr: Messages = {
   'update.latest': 'Vous avez déjà la dernière version.',
   'update.offline': 'Pas de connexion. Réessayez plus tard.',
   'settings.version': 'Version {version}',
+  'settings.podium': 'Quatre chattes de l’app et un podium PumP : la rousse en tête, avec ses haltères de record, l’écaille de tortue deuxième, un bras après l’autre, la blanche troisième et la calico endormie par terre, à côté.',
 
   'common.back': 'Retour',
   'common.edit': 'Modifier',
@@ -356,6 +357,7 @@ export const fr: Messages = {
   'settings.appearance': 'Apparence',
   'appearance.auto': 'Auto',
   'appearance.light': 'Claire',
+  'appearance.blue': 'Bleu',
   'appearance.gray': 'Grise',
   'appearance.dark': 'Sombre',
   'settings.restAuto': 'Lancer le repos quand une série est cochée',

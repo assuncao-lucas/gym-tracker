@@ -12,6 +12,7 @@ import { useStartTour } from '../tourContext'
 import { UpdateNotice } from '../ui/UpdateNotice'
 import { applyUpdate, checkForUpdate, type CheckResult } from '../update'
 import { InstallSection } from '../ui/InstallGuide'
+import { PodiumArt } from '../ui/PodiumArt'
 
 export function SettingsScreen() {
   const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance, cat, setCat, catStage, setCatStage } =
@@ -152,6 +153,7 @@ export function SettingsScreen() {
         </button>
       </section>
 
+      <PodiumArt />
       <UpdateCheck />
     </div>
   )

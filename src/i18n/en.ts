@@ -174,6 +174,7 @@ export const en = {
   'update.latest': 'You already have the latest version.',
   'update.offline': 'No connection. Try again later.',
   'settings.version': 'Version {version}',
+  'settings.podium': 'Four of the app’s cats and a PumP podium: the orange one first, pressing its record dumbbells, the tortoiseshell second, pressing one arm at a time, the white one third, and the calico asleep on the floor beside it.',
 
   'common.back': 'Back',
   'common.edit': 'Edit',
@@ -357,6 +358,7 @@ export const en = {
   'settings.appearance': 'Appearance',
   'appearance.auto': 'Auto',
   'appearance.light': 'Light',
+  'appearance.blue': 'Blue',
   'appearance.gray': 'Gray',
   'appearance.dark': 'Dark',
   'settings.restAuto': 'Start the rest when a set is ticked off',

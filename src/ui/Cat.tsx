@@ -281,6 +281,10 @@ interface Props {
   pickUp?: number
   /** Lifting: press once and hold the dumbbells up, instead of pressing over and over. */
   once?: boolean
+  /** Lifting: press one arm at a time (alternating dumbbell press), half a press apart. */
+  alternate?: boolean
+  /** Lifting: start pressing this many seconds later, so cats side by side are not in step. */
+  delay?: number
 }
 
 function prefersReducedMotion(): boolean {
@@ -344,7 +348,7 @@ function UprightHead({ coat, clip, happyAt }: { coat: Coat; clip: string; happyA
   )
 }
 
-export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, once }: Props) {
+export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, once, alternate, delay = 0 }: Props) {
   const id = useId()
   const coat = COATS[cat]
   const still = prefersReducedMotion()
@@ -423,11 +427,14 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
   // Picking up: arms reaching down to the dumbbells on the floor, lifting them to the chest, then
   // the presses start. The lift animations begin after it (and take over from the freeze).
   const intro = pickUp && !still ? pickUp : undefined
-  const begin = intro ? `${intro}s` : LIFT.begin
+  const start = (intro ?? Number.parseFloat(LIFT.begin)) + delay
+  const begin = `${start}s`
   // once: only the way up (the first 45% of a press), then held there
   const lift = once
     ? { begin, dur: '0.72s', fill: 'freeze' as const, calcMode: 'spline' as const, keyTimes: '0;1', keySplines: '.4 0 .2 1' }
     : { ...LIFT, begin }
+  // alternating: the second arm (and its dumbbell) half a press behind the first
+  const sides = alternate && !once ? [lift, { ...lift, begin: `${start + Number.parseFloat(LIFT.dur) / 2}s` }] : [lift, lift]
   /** An attribute's values over a press: rest, up, rest; or just rest, up when pressing once. */
   const press = (rest: string | number, up: string | number) => (once ? `${rest};${up}` : `${rest};${up};${rest}`)
   const reach = ['M45 64 Q36 78 35 90', 'M75 64 Q84 78 85 90']
@@ -435,7 +442,9 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
   return (
     <svg className={className} viewBox="10 -2 100 100" {...a11y}>
       <defs>
-        <g id={`${id}db`}>
+        {/* one dumbbell per arm timing (the same one twice unless alternating) */}
+        {(alternate ? sides : [lift]).map((timing, side) => (
+        <g key={side} id={`${id}db${side}`}>
           <rect x="-10" y="-1.3" width="20" height="2.6" rx="1.2" className="cat-bar" />
           {/* the plates grow (more weight) as the dumbbell goes up and shrink back as it comes down,
               each keeping its inner edge: [x at rest, x lifted] */}
@@ -446,10 +455,10 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
             <rect key={x} x={x} y="-6.5" width="5" height="13" rx="1.6" className="cat-iron">
               {!still && (
                 <>
-                  <animate attributeName="x" values={press(x, xUp)} {...lift} />
-                  <animate attributeName="width" values={press(5, 9)} {...lift} />
-                  <animate attributeName="y" values={press(-6.5, -9)} {...lift} />
-                  <animate attributeName="height" values={press(13, 18)} {...lift} />
+                  <animate attributeName="x" values={press(x, xUp)} {...timing} />
+                  <animate attributeName="width" values={press(5, 9)} {...timing} />
+                  <animate attributeName="y" values={press(-6.5, -9)} {...timing} />
+                  <animate attributeName="height" values={press(13, 18)} {...timing} />
                 </>
               )}
             </rect>
@@ -461,11 +470,12 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
               [9.5 + 4 * k, 13.5 + 4 * k],
             ].map(([x, xUp]) => (
               <rect key={`${k}${x}`} x={x} y="-5.25" width="3.5" height="10.5" rx="1.2" className="cat-iron">
-                {!still && <animate attributeName="x" values={press(x, xUp)} {...lift} />}
+                {!still && <animate attributeName="x" values={press(x, xUp)} {...timing} />}
               </rect>
             )),
           )}
         </g>
+        ))}
         <clipPath id={`${id}body`}>
           <ellipse cx="60" cy="74" rx="21" ry="20" />
         </clipPath>
@@ -502,19 +512,24 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
             stroke && (
               <path key={`${i}${j}`} d={still ? up : intro ? reach[i] : down} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinecap="round">
                 {intro && <animate attributeName="d" values={`${reach[i]};${reach[i]};${down}`} keyTimes="0;0.3;1" keySplines=".4 0 .2 1;.4 0 .2 1" {...introTiming} />}
-                {!still && <animate attributeName="d" values={press(down, up)} {...lift} />}
+                {!still && <animate attributeName="d" values={press(down, up)} {...sides[i]} />}
               </path>
             ),
         ),
       )}
-      <g transform={still ? undefined : intro ? 'translate(0 78)' : 'translate(0 18)'}>
-        {intro && <animateTransform attributeName="transform" type="translate" values="0 78;0 78;0 18" keyTimes="0;0.3;1" keySplines=".4 0 .2 1;.4 0 .2 1" {...introTiming} />}
-        {!still && <animateTransform attributeName="transform" type="translate" values={press('0 18', '0 0')} {...lift} />}
-        <use href={`#${id}db`} x="35" y="12" />
-        <use href={`#${id}db`} x="85" y="12" />
-        <circle cx="35" cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
-        <circle cx="85" cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
-      </g>
+      {/* the dumbbells in the paws: one group for both, or one per arm when alternating */}
+      {(alternate ? [[35], [85]] : [[35, 85]]).map((xs, side) => (
+        <g key={side} transform={still ? undefined : intro ? 'translate(0 78)' : 'translate(0 18)'}>
+          {intro && <animateTransform attributeName="transform" type="translate" values="0 78;0 78;0 18" keyTimes="0;0.3;1" keySplines=".4 0 .2 1;.4 0 .2 1" {...introTiming} />}
+          {!still && <animateTransform attributeName="transform" type="translate" values={press('0 18', '0 0')} {...sides[side]} />}
+          {xs.map((x) => (
+            <use key={x} href={`#${id}db${side}`} x={x} y="12" />
+          ))}
+          {xs.map((x) => (
+            <circle key={x} cx={x} cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
+          ))}
+        </g>
+      ))}
       <UprightHead coat={coat} clip={`${id}head`} happyAt={snackAt === undefined || still ? undefined : snackAt + SNACK.happy} />
       {snackAt !== undefined && !still && <Snack coat={coat} at={snackAt} />}
           </g>

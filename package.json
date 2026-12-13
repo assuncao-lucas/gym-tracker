@@ -1,7 +1,7 @@
 {
   "name": "gym-tracker",
   "private": true,
-  "version": "0.24.0",
+  "version": "0.25.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -9,7 +9,7 @@
     "preview": "vite preview --host",
     "lint": "oxlint",
     "test": "vitest run",
-    "icons": "pwa-assets-generator --override"
+    "icons": "pwa-assets-generator --override && node scripts/maskable-icon.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

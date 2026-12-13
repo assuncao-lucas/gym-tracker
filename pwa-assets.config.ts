@@ -2,7 +2,8 @@ import { defineConfig, minimal2023Preset } from '@vite-pwa/assets-generator/conf
 
 // Generates the PNG icons iOS and the manifest need from public/logo.svg:
 //   npm run icons
-// The logo is already a full square with its own margins, so no extra padding.
+// The logo is already a full square with its own margins, so no extra padding. The maskable
+// (Android) PNG is then replaced from the compact pwa-maskable.svg by scripts/maskable-icon.mjs.
 export default defineConfig({
   preset: {
     ...minimal2023Preset,

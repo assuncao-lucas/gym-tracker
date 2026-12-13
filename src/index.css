@@ -71,7 +71,7 @@
 
 /* Dark mode: the system's choice unless Settings forces one (keep both blocks identical). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-appearance='light']) {
+  :root:not([data-appearance='light']):not([data-appearance='blue']) {
     --bg: #000000;
     --surface: #1c1c1f;
     --text: #f2f2f5;
@@ -119,6 +119,26 @@
   --iron: #9a9aa5;
   --iron-bar: #c4c4cc;
   color-scheme: dark;
+}
+
+/* Blue: the app icon's light blue behind near-white cards. It is also Auto's light mode: chosen by
+   name it beats the system's dark mode (it comes after the dark block, with the same weight), while
+   under Auto the system's dark block wins (its selector is more specific). */
+:root[data-appearance='blue'],
+:root[data-appearance='auto'] {
+  --bg: #cfe6ff;
+  --surface: #f5f9ff;
+  --text: #16161a;
+  --muted: #4f5868;
+  --border: #b9d3ee;
+  --accent: var(--accent-l);
+  --accent-text: var(--on-accent-l);
+  --danger: #c01f2a;
+  --series-1: var(--series-l);
+  --grid: #d7e6f5;
+  --iron: #3a3a42;
+  --iron-bar: #6b6b76;
+  color-scheme: light;
 }
 
 * {
@@ -1858,7 +1878,7 @@ textarea {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-appearance='light']) .hero-notes {
+  :root:not([data-appearance='light']):not([data-appearance='blue']) .hero-notes {
     --paper: #ebe6d8;
     --rule: #b9c6d6;
   }
@@ -2945,4 +2965,56 @@ textarea {
   grid-column: 1;
   grid-row: 2;
   justify-self: start;
+}
+
+/* ---- Settings: the podium illustration ---------------------------------- */
+
+/* the podium is one svg filling the box; each cat is its own (animated) drawing placed over it */
+.podium-art {
+  position: relative;
+  /* everything inside is positioned, so the box gets its size from here (and its aspect-ratio) */
+  width: 100%;
+  max-width: 360px;
+  margin: 24px auto 4px;
+}
+
+.podium-art .podium-steps {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.podium-cat {
+  position: absolute;
+}
+
+.podium-cat svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.podium-art .podium-front {
+  fill: var(--accent);
+}
+
+.podium-art .podium-top {
+  fill: color-mix(in srgb, var(--accent) 78%, #fff);
+}
+
+.podium-art .podium-seam {
+  stroke: color-mix(in srgb, var(--accent) 75%, #000);
+  stroke-width: 3;
+}
+
+/* the rim around the cut-out letters: the page's colour, fading towards the baseline */
+.podium-art .podium-rim-top {
+  stop-color: var(--bg);
+  stop-opacity: 0.9;
+}
+
+.podium-art .podium-rim-bottom {
+  stop-color: var(--bg);
+  stop-opacity: 0.12;
 }

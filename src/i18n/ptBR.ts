@@ -174,6 +174,7 @@ export const ptBR: Messages = {
   'update.latest': 'Você já está na versão mais recente.',
   'update.offline': 'Sem conexão. Tente de novo mais tarde.',
   'settings.version': 'Versão {version}',
+  'settings.podium': 'Quatro gatas do app e um pódio PumP: a laranja em primeiro, erguendo os halteres de recorde, a escaminha em segundo, alternando os braços, a branca em terceiro e a calico dormindo no chão, ao lado do pódio.',
 
   'common.back': 'Voltar',
   'common.edit': 'Editar',
@@ -355,6 +356,7 @@ export const ptBR: Messages = {
   'settings.appearance': 'Aparência',
   'appearance.auto': 'Auto',
   'appearance.light': 'Clara',
+  'appearance.blue': 'Azul',
   'appearance.gray': 'Cinza',
   'appearance.dark': 'Escura',
   'settings.rest': 'Descanso entre séries',
