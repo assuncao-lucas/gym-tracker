@@ -4,6 +4,7 @@ import type { Routine } from '../domain/types'
 import { startOfDay, WEEK_FROM_SUNDAY, WEEK_ORDER, weekdayName } from '../domain/weekdays'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
+import { askConfirm } from '../dialog'
 
 /** Where this phone keeps whether the planned week starts on Sunday (the default) or Monday. */
 const SUNDAY_KEY = 'gym-tracker.weekFromSunday'
@@ -73,15 +74,15 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
     setJustSaved(true)
   }
   const clear = async () => {
-    if (!confirm(t('week.confirmClear'))) return
+    if (!(await askConfirm(t('week.confirmClear'), { confirmLabel: t('common.clear') }))) return
     const empty = Object.fromEntries(routines.map((r) => [r.id, [] as number[]]))
     await repo.savePlan(empty, undefined)
     setSaved({ days: empty, until: undefined })
     setDays(empty)
     setUntil(undefined)
   }
-  const close = () => {
-    if (!changed || confirm(t('week.discardEdits'))) onClose()
+  const close = async () => {
+    if (!changed || (await askConfirm(t('week.discardEdits'), { confirmLabel: t('common.discard') }))) onClose()
   }
 
   return (

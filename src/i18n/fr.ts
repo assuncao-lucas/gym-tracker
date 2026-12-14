@@ -7,6 +7,12 @@ export const fr: Messages = {
   'tab.settings': 'Réglages',
 
   'common.cancel': 'Annuler',
+  'common.ok': 'OK',
+  'common.discard': 'Abandonner',
+  'common.remove': 'Retirer',
+  'common.clear': 'Effacer',
+  'common.finish': 'Terminer',
+  'common.import': 'Importer',
   'common.save': 'Enregistrer',
   'common.close': 'Fermer',
   'common.delete': 'Supprimer',

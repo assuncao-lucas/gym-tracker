@@ -7,6 +7,12 @@ export const ptBR: Messages = {
   'tab.settings': 'Ajustes',
 
   'common.cancel': 'Cancelar',
+  'common.ok': 'OK',
+  'common.discard': 'Descartar',
+  'common.remove': 'Remover',
+  'common.clear': 'Limpar',
+  'common.finish': 'Concluir',
+  'common.import': 'Importar',
   'common.save': 'Salvar',
   'common.close': 'Fechar',
   'common.delete': 'Excluir',

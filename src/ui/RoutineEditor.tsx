@@ -9,6 +9,7 @@ import { prescriptionSummary } from './prescriptionSummary'
 import { cleanTarget } from '../domain/routineImport'
 import { TargetFields } from './TargetFields'
 import { groupsFromLinks, linksFromGroups, supersetPlaces } from '../domain/superset'
+import { askConfirm } from '../dialog'
 
 /** Create or edit a routine: its name, its exercises in order, and each one's prescription. */
 export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose(): void }) {
@@ -26,9 +27,9 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
   const [groups, setGroups] = useState<string[][]>(routine?.supersets ?? [])
   // what it held when opened, to ask before closing with changes not saved
   const [initial] = useState(() => JSON.stringify([routine?.name ?? '', routine?.exerciseIds ?? [], routine?.targets ?? {}, routine?.supersets ?? []]))
-  const close = () => {
+  const close = async () => {
     const changed = JSON.stringify([name, ids, targets, groups]) !== initial
-    if (!changed || confirm(t('routines.discardEdits'))) onClose()
+    if (!changed || (await askConfirm(t('routines.discardEdits'), { confirmLabel: t('common.discard') }))) onClose()
   }
 
   const visible = ids.filter((id) => exerciseById.has(id))

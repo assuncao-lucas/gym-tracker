@@ -111,7 +111,7 @@ describe('recentProgressions', () => {
   const sessions = (tops: number[], start = 0) =>
     summarizeSessions(tops.map((kg, i) => ({ workoutId: `w${start + i}`, date: start + i, sets: [{ weightKg: kg, reps: 8 }] })))
 
-  it('keeps the weights at which the top weight rose, the last three, newest raise first', () => {
+  it('keeps the loads of the latest load records, the last three, newest record first', () => {
     const picked = recentProgressions(
       new Map([
         ['curl', sessions([20, 20, 22, 21, 24, 26], 0)], // last raise at day 5
@@ -121,9 +121,35 @@ describe('recentProgressions', () => {
       ]),
     )
     expect(picked).toEqual([
-      { exerciseId: 'bench', loadsKg: [60, 65], lastRaiseAt: 11 },
-      { exerciseId: 'curl', loadsKg: [22, 24, 26], lastRaiseAt: 5 },
+      { exerciseId: 'bench', values: [{ weightKg: 60 }, { weightKg: 65 }], lastRaiseAt: 11 },
+      { exerciseId: 'curl', values: [{ weightKg: 22 }, { weightKg: 24 }, { weightKg: 26 }], lastRaiseAt: 5 },
     ])
+  })
+
+  it('shows a reps record as load×reps, like the workout summary', () => {
+    const lifts = (list: [number, number][]) =>
+      summarizeSessions(list.map(([weightKg, reps], i) => ({ workoutId: `r${i}`, date: 100 + i, sets: [{ weightKg, reps }] })))
+    // 40×8 → 40×10 → 40×12: reps records only
+    expect(recentProgressions(new Map([['bench', lifts([[40, 8], [40, 10], [40, 12]])]]))).toEqual([
+      { exerciseId: 'bench', values: [{ weightKg: 40, reps: 8 }, { weightKg: 40, reps: 10 }, { weightKg: 40, reps: 12 }], lastRaiseAt: 102 },
+    ])
+    // after load records, a reps record starts its own run
+    expect(recentProgressions(new Map([['bench', lifts([[40, 8], [45, 8], [45, 10]])]]))[0].values).toEqual([
+      { weightKg: 45, reps: 8 },
+      { weightKg: 45, reps: 10 },
+    ])
+    // and a later load record takes over again
+    expect(recentProgressions(new Map([['bench', lifts([[40, 8], [40, 10], [42.5, 8]])]]))[0].values).toEqual([{ weightKg: 40 }, { weightKg: 42.5 }])
+  })
+
+  it('ranks by the latest record of any kind', () => {
+    const picked = recentProgressions(
+      new Map([
+        ['load', sessions([60, 65], 0)], // load record at 1
+        ['reps', summarizeSessions([0, 1].map((i) => ({ workoutId: `x${i}`, date: 5 + i, sets: [{ weightKg: 20, reps: 8 + i * 4 }] })))], // reps record at 6
+      ]),
+    )
+    expect(picked.map((p) => p.exerciseId)).toEqual(['reps', 'load'])
   })
 
   it('returns at most three exercises', () => {

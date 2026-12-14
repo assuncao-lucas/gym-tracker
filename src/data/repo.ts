@@ -312,7 +312,7 @@ export class Repo {
     )
   }
 
-  /** The exercises whose load went up most recently (see recentProgressions). */
+  /** The exercises with the most recent records, for the start screen (see recentProgressions). */
   async recentProgressions(): Promise<Progression[]> {
     const workouts = new Map(
       (await this.db.workouts.toArray()).filter((w) => alive(w) && w.finishedAt !== undefined).map((w) => [w.id, w]),

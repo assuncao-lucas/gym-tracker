@@ -7,6 +7,12 @@ export const en = {
   'tab.settings': 'Settings',
 
   'common.cancel': 'Cancel',
+  'common.ok': 'OK',
+  'common.discard': 'Discard',
+  'common.remove': 'Remove',
+  'common.clear': 'Clear',
+  'common.finish': 'Finish',
+  'common.import': 'Import',
   'common.save': 'Save',
   'common.close': 'Close',
   'common.delete': 'Delete',

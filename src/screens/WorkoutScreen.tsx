@@ -29,6 +29,7 @@ import { RoutineDetails, RoutinePlan } from '../ui/RoutineDetails'
 import { TodayCard, WeekPlanner } from '../ui/WeekPlan'
 import { unlockAudio } from '../bell'
 import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, supersetPlaces, type SupersetPlace } from '../domain/superset'
+import { askConfirm } from '../dialog'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -144,6 +145,11 @@ function StartScreen() {
       </button>
 
       <section>
+        {routines.length > 0 && (
+          <button className="button week-plan-button" onClick={() => setPlanning(true)}>
+            📅 {t('week.title')}
+          </button>
+        )}
         <div className="section-header">
           <h3 className="group-title">{t('routines.title')}</h3>
           <div className="header-actions" data-tour="routines">
@@ -197,11 +203,6 @@ function StartScreen() {
           </div>
         ) : (
           routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>
-        )}
-        {routines.length > 0 && (
-          <button className="button week-plan-button" onClick={() => setPlanning(true)}>
-            📅 {t('week.title')}
-          </button>
         )}
         <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
         <ul className="routine-list">
@@ -413,8 +414,8 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     const done = sets.filter(isDone).length
     const planned = sets.filter((s) => s.pending && s.reps > 0).length
     if (done === 0) {
-      if (!confirm(t('workout.confirmFinishEmpty'))) return
-    } else if (!confirm(planned > 0 ? t('workout.confirmFinishPending', { count: planned }) : t('workout.confirmFinish'))) {
+      if (!(await askConfirm(t('workout.confirmFinishEmpty'), { confirmLabel: t('common.discard') }))) return
+    } else if (!(await askConfirm(planned > 0 ? t('workout.confirmFinishPending', { count: planned }) : t('workout.confirmFinish'), { confirmLabel: t('common.finish') }))) {
       return
     }
     const result = await repo.finishWorkout(workout.id)
@@ -422,7 +423,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     if (result === 'finished') onFinished(workout.id)
   }
   const discard = async () => {
-    if (confirm(t('workout.confirmDiscard'))) {
+    if (await askConfirm(t('workout.confirmDiscard'), { confirmLabel: t('common.discard') })) {
       await repo.deleteWorkout(workout.id)
       timer.stop()
     }
@@ -640,7 +641,7 @@ function ExerciseCard({
   const lift = (l: { weightKg: number; reps: number }) => `${prefs.weight(l.weightKg)} × ${l.reps}`
 
   const remove = async () => {
-    if (sets.length === 0 || confirm(t('workout.confirmRemoveExercise', { name }))) {
+    if (sets.length === 0 || (await askConfirm(t('workout.confirmRemoveExercise', { name }), { confirmLabel: t('common.remove') }))) {
       await repo.removeWorkoutExercise(workoutExercise.id)
     }
   }

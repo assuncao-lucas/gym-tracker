@@ -14,6 +14,7 @@ import { TermsGate } from './ui/Terms'
 import { Tour } from './ui/Tour'
 import { TOUR_DONE_KEY, TourContext } from './tourContext'
 import { takeUpdateResult } from './update'
+import { DialogHost } from './ui/DialogHost'
 
 const TABS = [
   { id: 'workout', label: 'tab.workout', Screen: WorkoutScreen },
@@ -118,6 +119,7 @@ export default function App() {
       </div>
       {touring && <Tour onDone={endTour} />}
       <TermsGate />
+      <DialogHost />
       </TourContext.Provider>
     </NavContext.Provider>
   )

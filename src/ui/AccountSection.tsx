@@ -5,6 +5,7 @@ import { useSync } from '../syncContext'
 import { missingPasswordRules, PASSWORD_MIN_LENGTH, PASSWORD_RULES } from '../domain/password'
 import { AdminAccounts } from './AdminAccounts'
 import { TermsPrompt, TermsSheet } from './Terms'
+import { askConfirm, showAlert } from '../dialog'
 
 /** Settings → Account: sign in or create an account (e-mail and password), or sign out. */
 export function AccountSection() {
@@ -30,9 +31,9 @@ export function AccountSection() {
   if (!account.available) return null
 
   const deleteAccount = async () => {
-    if (!confirm(t('account.confirmDelete'))) return
-    if (!confirm(t('account.confirmDeleteAgain'))) return
-    if (!(await account.deleteAccount())) alert(t('account.deleteFailed'))
+    if (!(await askConfirm(t('account.confirmDelete'), { confirmLabel: t('common.delete') }))) return
+    if (!(await askConfirm(t('account.confirmDeleteAgain'), { confirmLabel: t('common.delete') }))) return
+    if (!(await account.deleteAccount())) await showAlert(t('account.deleteFailed'))
   }
   const deleteButton = (
     <button className="link-button small danger-text delete-account" onClick={() => void deleteAccount()}>
@@ -80,9 +81,9 @@ export function AccountSection() {
           </button>
           <button
             className="button"
-            onClick={() => {
+            onClick={async () => {
               const warning = sync.pending > 0 ? `${t('sync.signOutPending', { count: sync.pending })}\n\n` : ''
-              if (confirm(warning + t('account.confirmSignOut'))) void account.signOut()
+              if (await askConfirm(warning + t('account.confirmSignOut'), { confirmLabel: t('account.signOut') })) void account.signOut()
             }}
           >
             {t('account.signOut')}

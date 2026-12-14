@@ -12,6 +12,7 @@ import { EditWorkoutSheet } from '../ui/EditWorkoutSheet'
 import { DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { Sheet } from '../ui/common'
 import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
+import { askConfirm } from '../dialog'
 
 /** For each exercise, the workouts in which it set a personal record. */
 function recordsByExercise(workouts: readonly Workout[], sets: readonly SetEntry[]): Map<string, Set<string>> {
@@ -194,7 +195,7 @@ function HistoryCard({
         </button>
         <button
           className="icon-button danger-text"
-          onClick={() => confirm(t('history.confirmDelete')) && void repo.deleteWorkout(w.id)}
+          onClick={async () => (await askConfirm(t('history.confirmDelete'), { confirmLabel: t('common.delete') })) && void repo.deleteWorkout(w.id)}
           aria-label={t('history.delete')}
         >
           <TrashIcon />

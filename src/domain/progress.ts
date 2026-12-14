@@ -142,18 +142,27 @@ export function recordTargets(
   return targets
 }
 
-/** How an exercise's load went up: the top weights at which it rose, oldest first. */
+/** A value on the start screen's log sheet: a load, or a set (load × reps) for a reps record. */
+export interface NoteValue {
+  weightKg: number
+  /** Set for a reps record (a better estimated 1RM without a heavier load). */
+  reps?: number
+}
+
+/** An exercise's latest records, as the start screen's log sheet writes them. */
 export interface Progression {
   exerciseId: string
-  loadsKg: number[]
-  /** When the last of those raises happened (workout start, epoch ms). */
+  /** The value before the records, then each record, oldest first. */
+  values: NoteValue[]
+  /** When the last record was set (workout start, epoch ms). */
   lastRaiseAt: number
 }
 
 /**
- * The exercises whose top weight went up most recently, for the start screen's log sheet: each with
- * the last `steps` weights at which its top weight rose (20, 20, 22, 21, 24 → 20, 22, 24). Only
- * exercises that rose at least once, newest raise first.
+ * The exercises with the most recent records, for the start screen's log sheet, by the same rules as
+ * the workout summary: a heavier load than ever (60 → 65 → 70), or else a better estimated 1RM, a
+ * reps record (40×8 → 40×10). Each gets its latest run of records of the same kind: the value
+ * before it, then up to `steps` values in all. Newest record first; never the first session.
  */
 export function recentProgressions(
   summariesByExercise: ReadonlyMap<string, readonly SessionSummary[]>,
@@ -161,15 +170,27 @@ export function recentProgressions(
   steps = 3,
 ): Progression[] {
   const result: Progression[] = []
-  for (const [exerciseId, summaries] of summariesByExercise) {
-    const raises: { kg: number; at: number }[] = []
-    for (const s of summaries) {
-      if (s.topWeightKg <= 0) continue
-      const best = raises.at(-1)
-      if (!best || s.topWeightKg > best.kg) raises.push({ kg: s.topWeightKg, at: s.date })
+  for (const [exerciseId, unsorted] of summariesByExercise) {
+    const summaries = [...unsorted].sort((a, b) => a.date - b.date)
+    const events: { kind: 'weight' | 'e1rm'; before: NoteValue; now: NoteValue; at: number }[] = []
+    for (let i = 1; i < summaries.length; i++) {
+      const s = summaries[i]
+      const records = personalRecords(summaries.slice(0, i))
+      const marks = markPersonalRecords(s.sets, records)
+      if (marks.some((k) => k.includes('weight')) && records.heaviest) {
+        events.push({ kind: 'weight', before: { weightKg: records.heaviest.weightKg }, now: { weightKg: s.topWeightKg }, at: s.date })
+      } else if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
+        const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
+        const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
+        events.push({ kind: 'e1rm', before: lift(records.bestE1rm.set), now: lift(best), at: s.date })
+      }
     }
-    if (raises.length < 2) continue
-    result.push({ exerciseId, loadsKg: raises.slice(-steps).map((r) => r.kg), lastRaiseAt: raises.at(-1)!.at })
+    const last = events.at(-1)
+    if (!last) continue
+    let first = events.length - 1
+    while (first > 0 && events[first - 1].kind === last.kind) first--
+    const run = events.slice(first)
+    result.push({ exerciseId, values: [run[0].before, ...run.map((e) => e.now)].slice(-steps), lastRaiseAt: last.at })
   }
   return result.sort((a, b) => b.lastRaiseAt - a.lastRaiseAt).slice(0, max)
 }

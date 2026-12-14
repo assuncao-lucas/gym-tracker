@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import { markPersonalRecords, personalRecords, summarizeSessions } from '../domain/progress'
 import { isDone } from '../domain/types'
@@ -568,7 +568,33 @@ describe('Records after deleting or correcting history', () => {
     // a later 70 kg set is a record again (it was not, against the 600)
     expect(markPersonalRecords([{ weightKg: 70, reps: 8 }], records)).toEqual([['weight', 'e1rm']])
     // nor does it linger in the start screen's log sheet or the workout summaries
-    expect((await repo.recentProgressions()).flatMap((p) => p.loadsKg)).not.toContain(600)
+    expect((await repo.recentProgressions()).flatMap((p) => p.values.map((v) => v.weightKg))).not.toContain(600)
+  })
+
+  it('a load record finished today is on the log sheet at once, even after another workout the same day', async () => {
+    const bench = await exerciseId('benchPress')
+    const squat = await exerciseId('squat')
+    // one workout an hour, all on the same day (a real clock never starts two in the same ms)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    let hour = 6
+    const at = () => vi.setSystemTime(new Date(2026, 11, 14, hour++))
+    at()
+    await logWorkout(bench, 60, 8)
+    at()
+    await logWorkout(squat, 100, 5)
+    at()
+    await logWorkout(squat, 110, 5) // squat record
+    at()
+    const record = await logWorkout(bench, 65, 8) // bench record, the same day, last
+    vi.useRealTimers()
+    const sheet = await repo.recentProgressions()
+    expect(sheet[0]).toMatchObject({ exerciseId: bench, values: [{ weightKg: 60 }, { weightKg: 65 }] })
+    expect(sheet[1]).toMatchObject({ exerciseId: squat, values: [{ weightKg: 100 }, { weightKg: 110 }] })
+    // the workout summary calls the same set a record
+    expect((await repo.workoutSummary(record.workoutId))?.exercises[0].change).toBe('record')
+    // and once that workout is deleted, the sheet goes back
+    await repo.deleteWorkout(record.workoutId)
+    expect((await repo.recentProgressions()).map((p) => p.exerciseId)).toEqual([squat])
   })
 
   it('a record set removed or corrected when editing history is gone too', async () => {

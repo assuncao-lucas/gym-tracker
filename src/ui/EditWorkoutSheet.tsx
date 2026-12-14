@@ -4,6 +4,7 @@ import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight } from '../domain/calc'
 import { usePrefs } from '../prefsContext'
 import { NumberField, Sheet } from './common'
+import { askConfirm } from '../dialog'
 
 /** A set row as edited: an existing set (by id) or one added in this sheet (by key). */
 interface Row {
@@ -55,8 +56,8 @@ export function EditWorkoutSheet({ workoutId, onClose }: { workoutId: string; on
     else setAdded((a) => a.filter((x) => x.key !== row.key))
   }
 
-  const close = () => {
-    if (!dirty || confirm(t('history.discardEdits'))) onClose()
+  const close = async () => {
+    if (!dirty || (await askConfirm(t('history.discardEdits'), { confirmLabel: t('common.discard') }))) onClose()
   }
   const save = async () => {
     const byId = new Map(data.sets.map((s) => [s.id, s]))

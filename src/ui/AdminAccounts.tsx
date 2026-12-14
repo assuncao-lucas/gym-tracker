@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAccount, type AdminAccount } from '../accountContext'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
+import { askConfirm, showAlert } from '../dialog'
 
 type List = 'approved' | 'pending' | 'rejected'
 
@@ -28,11 +29,11 @@ export function AdminAccounts() {
   }, [load])
 
   const review = async (a: AdminAccount, approve: boolean) => {
-    if (!approve && !confirm(t('admin.confirmReject', { email: a.email }))) return
+    if (!approve && !(await askConfirm(t('admin.confirmReject', { email: a.email }), { confirmLabel: t('admin.reject') }))) return
     setBusy(a.userId)
     const ok = await account.review(a.userId, approve)
     setBusy(null)
-    if (!ok) alert(t('admin.failed'))
+    if (!ok) await showAlert(t('admin.failed'))
     void load()
   }
 

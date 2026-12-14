@@ -29,7 +29,8 @@ let lastData: SheetData | undefined
 /**
  * A training log sheet beside the cat, in the same handwriting as the start line: each load is
  * struck through and a heavier one written after it, one row after the other. It shows the user's
- * own recent raises (recentProgressions), or an example before there are any. Decoration only.
+ * own latest records (recentProgressions: heavier loads, or reps records as load×reps), or an
+ * example before there are any. Decoration only.
  */
 export function HeroNotes() {
   const prefs = usePrefs()
@@ -50,7 +51,7 @@ export function HeroNotes() {
     ? progressions.map((p) => ({
         key: p.exerciseId,
         label: names.get(p.exerciseId) ?? '',
-        loads: p.loadsKg.map((kg) => prefs.num(toDisplayWeight(kg, unit), 1)),
+        loads: p.values.map((v) => prefs.num(toDisplayWeight(v.weightKg, unit), 1) + (v.reps ? `×${v.reps}` : '')),
       }))
     : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: (unit === 'lb' ? row.lb : row.kg).map(String) }))
 

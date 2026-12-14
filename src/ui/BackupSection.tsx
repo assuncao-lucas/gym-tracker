@@ -10,6 +10,7 @@ import type { MessageKey } from '../i18n/en'
 import type { Prefs } from '../prefsContext'
 import { usePrefs } from '../prefsContext'
 import { fileDate, saveFile } from './files'
+import { askConfirm } from '../dialog'
 
 const round = (v: number) => Math.round(v * 100) / 100
 
@@ -120,7 +121,7 @@ export function BackupSection() {
       const backup = parseBackup(await file.text())
       const workouts = backup.workouts.filter((w) => !w.deletedAt && w.finishedAt !== undefined).length
       const date = backup.exportedAt ? prefs.date(backup.exportedAt) : file.name
-      if (!confirm(t('backup.confirmImport', { date, workouts }))) return
+      if (!(await askConfirm(t('backup.confirmImport', { date, workouts }), { confirmLabel: t('common.import') }))) return
       const counts = await repo.importData(backup)
       const changed = Object.values(counts).some((c) => c.added + c.updated > 0)
       setMessage({
