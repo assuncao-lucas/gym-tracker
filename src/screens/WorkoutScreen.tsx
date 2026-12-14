@@ -725,6 +725,23 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     e.preventDefault()
     void repo.reorderWorkoutExercises(workout.id, moveBlock(blocks, k, to))
   }
+  // Join with the next exercise, or separate them. Joining a finished exercise (or one with a finished
+  // one) makes no sense, nor separating a superset both finished: only one still being done can be.
+  const linkButton = (i: number) => {
+    if (i >= workoutExercises.length - 1) return null
+    const here = doneIds.has(workoutExercises[i].id)
+    const next = doneIds.has(workoutExercises[i + 1].id)
+    if (links[i] ? here && next : here || next) return null
+    return (
+      <button
+        className={links[i] ? 'superset-link linked' : 'superset-link'}
+        aria-pressed={links[i]}
+        onClick={() => void repo.linkWithNext(workoutExercises[i].id, !links[i])}
+      >
+        {links[i] ? t('superset.unlink') : t('superset.link')}
+      </button>
+    )
+  }
   const shiftOf = (k: number): number => {
     if (!drag) return 0
     if (k === drag.from) return drag.dy
@@ -812,6 +829,8 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           style={drag ? { transform: `translateY(${shiftOf(k)}px)` } : undefined}
           onTouchStart={(e) => holdToDrag(k, e)}
         >
+          {/* the exercises of a superset sit together, with one stripe along all of them */}
+          <div className={block.length > 1 ? 'block-cards superset-block' : 'block-cards'}>
           {block.map((we, m) => {
             const i = indexOf.get(we.id)!
             const exercise = exerciseById.get(we.exerciseId)
@@ -836,21 +855,12 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
                       : undefined
                   }
                 />
-                {/* joining a finished exercise (or one with a finished one) makes no sense, nor separating a
-                    superset both finished: only a superset still being done can be separated */}
-                {i < workoutExercises.length - 1 &&
-                  (links[i] ? !(done && doneIds.has(workoutExercises[i + 1].id)) : !(done || doneIds.has(workoutExercises[i + 1].id))) && (
-                  <button
-                    className={links[i] ? 'superset-link linked' : 'superset-link'}
-                    aria-pressed={links[i]}
-                    onClick={() => void repo.linkWithNext(we.id, !links[i])}
-                  >
-                    {links[i] ? t('superset.unlink') : t('superset.link')}
-                  </button>
-                )}
+                {m < block.length - 1 && linkButton(i)}
               </div>
             )
           })}
+          </div>
+          {linkButton(indexOf.get(block[block.length - 1].id)!)}
         </div>
         </Fragment>
       ))}

@@ -3138,7 +3138,7 @@ textarea {
   background: var(--accent-soft);
 }
 
-.exercise-block.last > .exercise-slot:last-child > .card {
+.exercise-block.last {
   margin-bottom: 12px;
 }
 
@@ -3806,4 +3806,33 @@ textarea {
 
 .rest-custom .error {
   flex-basis: 100%;
+}
+
+/* the exercises of a block; a superset gets one stripe along all its cards (done or not) */
+.block-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.superset-block {
+  position: relative;
+}
+
+.superset-block::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.superset-block > .exercise-slot > .card.superset {
+  border-left: none;
+  padding-left: 18px;
 }
