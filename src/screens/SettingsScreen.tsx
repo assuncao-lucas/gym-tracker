@@ -15,7 +15,7 @@ import { InstallSection } from '../ui/InstallGuide'
 import { PodiumArt } from '../ui/PodiumArt'
 
 export function SettingsScreen() {
-  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, theme, setTheme, appearance, setAppearance, cat, setCat, catStage, setCatStage } =
+  const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, doneToTop, setDoneToTop, theme, setTheme, appearance, setAppearance, cat, setCat, catStage, setCatStage } =
     usePrefs()
   const startTour = useStartTour()
   const [persistent, setPersistent] = useState<boolean>()
@@ -119,6 +119,15 @@ export function SettingsScreen() {
         >
           {t('settings.restTest')}
         </button>
+      </fieldset>
+
+      <fieldset>
+        <legend>{t('settings.workout')}</legend>
+        <label className="checkbox setting-check">
+          <input type="checkbox" checked={doneToTop} onChange={(e) => setDoneToTop(e.target.checked)} />
+          {t('settings.doneToTop')}
+        </label>
+        <p className="muted small">{t('settings.doneToTopHint')}</p>
       </fieldset>
 
       <AccountSection />

@@ -5,10 +5,13 @@ import { playCelebration, playSnack, ringBell, unlockAudio, watchAudio } from '.
 import { Burst } from './ui/Burst'
 import { SNACK } from './ui/snack'
 import { Cat } from './ui/Cat'
+import { ChevronIcon } from './ui/icons'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
 
 const STORAGE_KEY = 'gym-tracker.rest'
+/** The cat panel folded to the workout line (cat "always"), until the next rest. */
+const MINIMIZED_KEY = 'gym-tracker.catMinimized'
 /** When the rest is over, the cat gets up and picks its dumbbells up from the floor in this time. */
 const PICK_UP_SECONDS = 1.2
 /** A record's celebration: the cat eats its treat (falling this soon) and is happy, then sleeps on. */
@@ -114,10 +117,11 @@ function formatClock(ms: number): string {
 }
 
 /**
- * The panel above the tab bar: the rest countdown with the cat asleep, which gets up in the same
- * spot when the rest is over, picks its dumbbells up and lifts. With the cat "always" on, it also
- * stays on the workout screen between rests, the cat lifting (it draws the eye of people nearby);
- * with the cat off it is a compact countdown. A record set is celebrated in it too.
+ * The panel above the tab bar. During a workout, on its screen, it is always there: the workout's
+ * time and Rest. With the cat on, the cat lifts in it between rests and sleeps while resting, then
+ * gets up in the same spot when the rest is over, picks its dumbbells up and lifts; minimized (for
+ * the rest of the workout, until brought back) or with the cat off, it is a compact line. A record
+ * set is celebrated in it too.
  */
 export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
   const { t, cat, catStage } = usePrefs()
@@ -126,7 +130,18 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
   const { endAt, stop, record } = timer
   const workout = useLiveQuery(() => repo.activeWorkout(), [])
   const [bursts, setBursts] = useState<{ key: string; list: { at: number; x: number; y: number; count?: number }[] }>()
-  const docked = catStage === 'always' && onWorkoutTab && workout !== undefined
+  // during a workout, on its screen, the bar is always there: the workout's time and Rest
+  const docked = onWorkoutTab && workout !== undefined
+  // With the cat on, it can be minimized: for the rest of that workout (rests included), until it
+  // is brought back. Each workout starts with the cat shown.
+  const catOn = catStage === 'on'
+  const [minimizedIn, setMinimizedIn] = useState(() => localStorage.getItem(MINIMIZED_KEY))
+  const minimized = catOn && !!workout && minimizedIn === workout.id
+  const minimize = (on: boolean) => {
+    if (on && workout) localStorage.setItem(MINIMIZED_KEY, workout.id)
+    else localStorage.removeItem(MINIMIZED_KEY)
+    setMinimizedIn(on && workout ? workout.id : null)
+  }
 
   useEffect(() => {
     if (endAt === null && !docked) return
@@ -147,7 +162,20 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
     return () => clearTimeout(hide)
   }, [finished, stop, endAt])
 
-  const withCat = catStage !== 'off'
+  const withCat = catOn && !minimized
+  // the cat panel folds down to the line (⌄ 🐱), and opens up again (⌃ 🐱)
+  const toggle = catOn && workout && (
+    <button
+      className="button small panel-toggle"
+      onClick={() => minimize(withCat)}
+      aria-expanded={withCat}
+      aria-label={t(withCat ? 'rest.minimize' : 'rest.maximize')}
+      title={t(withCat ? 'rest.minimize' : 'rest.maximize')}
+    >
+      <ChevronIcon open={!withCat} />
+      <span aria-hidden="true">🐱</span>
+    </button>
+  )
 
   // A record: a boom and confetti out of the cat (or the panel, without it), then the treat's crunches.
   useEffect(() => {
@@ -195,16 +223,28 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
   if (endAt === null) {
     if (!docked || !workout) return null
     const minutes = Math.max(0, Math.floor((now - workout.startedAt) / 60000))
+    const withPanel = withCat
+    const rest = (
+      <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
+        ⏱ {t('rest.label')}
+      </button>
+    )
     return (
-      <div className="rest-bar panel">
+      <div className={withPanel ? 'rest-bar panel idle' : 'rest-bar compact workout-bar'}>
         <div className="rest-content">
-          <Cat cat={cat} pose="lift" plates={1} className="panel-cat" />
+          {withPanel && <Cat cat={cat} pose="lift" plates={1} className="panel-cat" />}
           <div className="panel-info">
+            {/* with the cat: the buttons in a row above the line, so it keeps its width */}
+            {withPanel && (
+              <div className="panel-steps panel-actions">
+                {rest}
+                {toggle}
+              </div>
+            )}
             <span className="rest-label">{t('workout.elapsed', { min: minutes })}</span>
           </div>
-          <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
-            ⏱ {t('rest.label')}
-          </button>
+          {!withPanel && rest}
+          {!withPanel && toggle}
         </div>
       </div>
     )
@@ -218,6 +258,8 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
     <div className={classes} role="timer" aria-live={finished ? 'assertive' : 'off'}>
         {confetti}
         <div className="rest-progress" style={{ transform: `scaleX(${fraction})` }} />
+        {/* without the cat the countdown fills the line: the record gets a line of its own above it */}
+        {!withCat && recordInfo && <div className="record-line">{recordInfo}</div>}
         <div className="rest-content">
           {/* asleep while resting; when it is over it gets up and lifts in the same spot (a new
               drawing, keyed, so its animations start from 0 instead of the sleeping one's clock) */}
@@ -225,7 +267,7 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
           {recordCat}
           {withCat && !recordCat && <Cat key={finished ? 'awake' : 'asleep'} cat={cat} pose={finished ? 'lift' : 'sleep'} pickUp={finished ? PICK_UP_SECONDS : undefined} plates={finished ? 1 : 0} className="panel-cat" />}
           <div className="panel-info">
-            {recordInfo || <span className="rest-label">{finished ? t('rest.done') : t('rest.label')}</span>}
+            {(withCat && recordInfo) || <span className="rest-label">{finished ? t('rest.done') : t('rest.label')}</span>}
             <span className="rest-clock">{formatClock(remaining)}</span>
             {!finished && (
               <div className="panel-steps">
@@ -238,9 +280,13 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
               </div>
             )}
           </div>
-          <button className="icon-button panel-close" onClick={stop} aria-label={t('rest.skip')}>
-            ✕
-          </button>
+          {/* minimize or bring the cat back, beside the ✕ that skips the rest */}
+          <div className="panel-corner">
+            {toggle}
+            <button className="icon-button panel-close" onClick={stop} aria-label={t('rest.skip')}>
+              ✕
+            </button>
+          </div>
         </div>
       </div>
   )

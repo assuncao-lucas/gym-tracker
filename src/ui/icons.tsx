@@ -64,3 +64,12 @@ export function PencilIcon() {
     </svg>
   )
 }
+
+/** A chevron for anything that folds: pointing down when closed (opens it), up when open (folds it). */
+export function ChevronIcon({ open, className = 'chevron' }: { open: boolean; className?: string }) {
+  return (
+    <svg className={open ? `${className} open` : className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9.5l6 6 6-6" />
+    </svg>
+  )
+}

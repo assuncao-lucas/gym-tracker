@@ -1,3 +1,4 @@
+import { ChevronIcon } from './icons'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { repo } from '../data/instance'
@@ -133,6 +134,13 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
   const isConflict = (row: Row, i: number) => similarByRow[i].length > 0 && row.choice === NEW && !row.keepNew
   const conflicts = state.rows.filter(isConflict).length
   const keepAllNew = () => setState({ ...state, rows: state.rows.map((row, i) => (isConflict(row, i) ? { ...row, keepNew: true } : row)) })
+  // from the warning at the bottom: bring a conflict into view and put the focus on its first choice
+  const goToRow = (i: number) => {
+    const el = document.getElementById(`import-row-${i}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.querySelector<HTMLInputElement>('input[type="radio"]')?.focus({ preventScroll: true })
+  }
   const canSave = state.name.trim() !== '' && state.rows.length > 0 && conflicts === 0 && !saving
   const last = state.index + 1 >= state.total
   // the next routine (its exercises are matched again, so ones just created are reused), or done
@@ -179,7 +187,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
             const choosing = similar.length > 0
             const listed = !choosing || browsing.has(i) || (row.choice !== NEW && !similar.some((e) => e.id === row.choice))
             return (
-              <li key={i} className={conflict ? 'import-row conflict' : 'import-row'}>
+              <li key={i} id={`import-row-${i}`} className={conflict ? 'import-row conflict' : 'import-row'}>
                 {inSuperset.has(i) && <span className="muted small import-superset">{t('routineImport.superset')}</span>}
                 <span className="import-source">{row.name}</span>
                 {choosing && (
@@ -261,7 +269,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
                   onClick={() => setOpen(open === i ? null : i)}
                 >
                   {prescriptionSummary(t, cleanTarget(row.target) ?? {}, prefs) || t('target.add')}{' '}
-                  <span aria-hidden="true">{open === i ? '▴' : '▾'}</span>
+                  <ChevronIcon open={open === i} />
                 </button>
                 {open === i ? (
                   <TargetFields label={row.name} exerciseId={row.choice === NEW ? undefined : row.choice} target={row.target} onChange={(target) => update(i, { target })} />
@@ -280,6 +288,17 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
         {conflicts > 0 && (
           <div className="import-warning" role="status">
             <p>{conflicts === 1 ? t('routineImport.conflictsOne') : t('routineImport.conflicts', { count: conflicts })}</p>
+            <ul className="import-conflict-list">
+              {state.rows.map((row, i) =>
+                isConflict(row, i) ? (
+                  <li key={i}>
+                    <button type="button" className="link-button" onClick={() => goToRow(i)}>
+                      {row.name} <span aria-hidden="true">↑</span>
+                    </button>
+                  </li>
+                ) : null,
+              )}
+            </ul>
             <button type="button" className="button small" onClick={keepAllNew}>
               {conflicts === 1 ? t('routineImport.keepOneNew') : t('routineImport.keepAllNew')}
             </button>

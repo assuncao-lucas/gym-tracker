@@ -6,6 +6,7 @@ import './index.css'
 import { PrefsProvider } from './prefs.tsx'
 import { RestTimerProvider } from './restTimer.tsx'
 import { SyncProvider } from './sync.tsx'
+import { PrefsSync } from './prefsSync.tsx'
 import { registerSW } from 'virtual:pwa-register'
 import { connectUpdates, markUpdateReady } from './update'
 import './install' // catches Chrome's install prompt, which fires early
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
         <SyncProvider>
           <RestTimerProvider>
             <App />
+            <PrefsSync />
           </RestTimerProvider>
         </SyncProvider>
       </AccountProvider>

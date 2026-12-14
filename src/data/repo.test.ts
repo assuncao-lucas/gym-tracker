@@ -351,6 +351,30 @@ describe('Repo supersets and drop sets', () => {
     expect(wes.find((x) => x.id === wb.id)!.supersetId).toBeDefined()
   })
 
+  it('reorders the exercises of a workout, keeping supersets', async () => {
+    const [a, b, c] = await Promise.all(['benchPress', 'barbellRow', 'squat'].map(exerciseId))
+    const w = await repo.startWorkout()
+    const [wa, wb, wc] = [await repo.addExerciseToWorkout(w.id, a), await repo.addExerciseToWorkout(w.id, b), await repo.addExerciseToWorkout(w.id, c)]
+    await repo.linkWithNext(wb.id, true)
+    await repo.reorderWorkoutExercises(w.id, [wb.id, wc.id, wa.id])
+    const wes = await repo.workoutExercises(w.id)
+    expect(wes.map((x) => x.id)).toEqual([wb.id, wc.id, wa.id])
+    expect(wes[0].supersetId).toBeDefined()
+    expect(wes[0].supersetId).toBe(wes[1].supersetId)
+  })
+
+  it('a new order in the workout leaves its routine alone and asks no plan change', async () => {
+    const [a, b] = await Promise.all(['benchPress', 'squat'].map(exerciseId))
+    const plan = { sets: 1, repsPlan: [10], weightsPlan: [40] }
+    const routine = await repo.saveRoutine({ name: 'O', exerciseIds: [a, b], targets: { [a]: plan, [b]: plan } })
+    const w = await repo.startRoutine(routine.id)
+    const wes = await repo.workoutExercises(w.id)
+    await repo.reorderWorkoutExercises(w.id, [wes[1].id, wes[0].id])
+    for (const s of await repo.workoutSets(w.id)) await repo.setDone(s.id, true)
+    expect(await repo.planChanges(w.id)).toEqual([])
+    expect((await repo.listRoutines()).find((r) => r.id === routine.id)!.exerciseIds).toEqual([a, b])
+  })
+
   it('adds drop sets lighter, keeps them out of weight carry-over, and plans them again next time', async () => {
     const bench = await exerciseId('benchPress')
     const row = await exerciseId('barbellRow')

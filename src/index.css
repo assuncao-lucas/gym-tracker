@@ -3138,7 +3138,7 @@ textarea {
   background: var(--accent-soft);
 }
 
-.exercise-slot:last-of-type > .card {
+.exercise-block.last > .exercise-slot:last-child > .card {
   margin-bottom: 12px;
 }
 
@@ -3452,6 +3452,22 @@ textarea {
   font-size: 14px;
 }
 
+.import-conflict-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+.import-conflict-list .link-button {
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--accent);
+  text-decoration-color: currentColor;
+  text-underline-offset: 3px;
+}
+
 /* ---- Install guide ---------------------------------------------------- */
 
 .install-intro {
@@ -3574,4 +3590,197 @@ textarea {
 .podium-art .podium-rim-bottom {
   stop-color: var(--bg);
   stop-opacity: 0.12;
+}
+
+/* ---- workout: folding, done exercises, moving them ------------------------ */
+
+.exercise-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.exercise-block.making-room {
+  transition: transform 0.15s ease;
+}
+
+.exercise-block.dragging {
+  position: relative;
+  z-index: 4;
+  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.18));
+}
+
+.exercise-header {
+  gap: 4px;
+}
+
+.exercise-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.drag-handle {
+  min-width: 32px;
+  margin-left: -8px;
+  font-size: 20px;
+  cursor: grab;
+  /* the finger drags the exercise, not the page */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.exercise-block.dragging .drag-handle {
+  cursor: grabbing;
+}
+
+/* open / fold: a round button in the accent colour, easy to see and to hit */
+.collapse-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  margin-right: -4px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.chevron {
+  width: 22px;
+  height: 22px;
+  transition: transform 0.2s ease;
+}
+
+.chevron.open {
+  transform: rotate(180deg);
+}
+
+.routine-target-toggle .chevron {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+}
+
+.exercise-done {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.card.collapsed {
+  gap: 2px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.exercise-slot.done > .card.collapsed {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+/* above the workout bar and the rest panel */
+.toast.workout-toast {
+  top: calc(env(safe-area-inset-top) + 12px);
+  bottom: auto;
+}
+
+.panel-toggle {
+  align-self: center;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 6px;
+}
+
+.panel-toggle .chevron {
+  width: 18px;
+  height: 18px;
+}
+
+/* a finger held on a card drags it: no text selection or iOS callout there (fields still select) */
+.exercise-slot > .card {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.exercise-slot > .card input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.exercise-block.dragging > .exercise-slot > .card {
+  transform: scale(1.015);
+  transition: transform 0.15s ease;
+}
+
+.workout-bar .rest-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* with the cat: Rest and the fold button in a row, above the workout's time */
+.panel-actions {
+  margin: 0 0 4px;
+  /* right-aligned, with the gap of the folded bar: the buttons stay in the same column */
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* the cat panel between rests: the buttons at the very top, the time under them */
+.rest-bar.panel.idle .rest-content {
+  padding-top: 6px;
+}
+
+.rest-bar.panel.idle .panel-info {
+  align-self: stretch;
+  justify-content: space-between;
+  padding-bottom: 18px;
+}
+
+/* the cat toggle beside the rest ✕ */
+.panel-corner {
+  flex: none;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rest-bar.compact .panel-corner {
+  align-self: center;
+}
+
+/* a record during a rest without the cat: its own line above the countdown */
+.record-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 6px 12px 0;
+}
+
+.rest-bar.compact .record-line .record-label {
+  font-size: 20px;
+}
+
+.done-legend {
+  margin: 0 4px -2px;
 }

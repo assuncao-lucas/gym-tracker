@@ -224,6 +224,19 @@ export class Repo {
     return this.addExerciseToWorkout(workout.id, exerciseId)
   }
 
+  /** Puts a workout's exercises in this order (ids not given keep their place after them). */
+  async reorderWorkoutExercises(workoutId: string, ids: readonly string[]) {
+    await this.db.transaction('rw', this.db.workoutExercises, async () => {
+      const all = await this.workoutExercises(workoutId)
+      const rank = new Map(ids.map((id, i) => [id, i]))
+      const ordered = [...all].sort((a, b) => (rank.get(a.id) ?? ids.length + a.order) - (rank.get(b.id) ?? ids.length + b.order))
+      const now = Date.now()
+      for (const [order, we] of ordered.entries()) {
+        if (we.order !== order) await this.db.workoutExercises.update(we.id, { order, updatedAt: now })
+      }
+    })
+  }
+
   /** Joins an exercise with the next one in a superset, or separates them. */
   async linkWithNext(workoutExerciseId: string, linked: boolean) {
     await this.db.transaction('rw', this.db.workoutExercises, async () => {

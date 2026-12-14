@@ -1,3 +1,4 @@
+import { ChevronIcon } from './icons'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { repo } from '../data/instance'
@@ -133,7 +134,7 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
               >
                 {(targets[id] && prescriptionSummary(t, cleanTarget(targets[id]) ?? {}, prefs)) || t('target.add')}
                 {' '}
-                <span aria-hidden="true">{open === id ? '▴' : '▾'}</span>
+                <ChevronIcon open={open === id} />
               </button>
               {open === id && (
                 <TargetFields

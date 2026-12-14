@@ -10,15 +10,15 @@ export function loadCat(): CatId {
 }
 
 /**
- * Where the cat shows during a workout: a panel always on the workout screen (lifting, asleep while
- * resting), only while resting (the default), or not at all.
+ * Whether the cat shows during a workout: on (a panel on the workout screen, lifting, asleep while
+ * resting; it can be minimized for the rest of the workout) or off.
  */
-export const CAT_STAGES = ['always', 'rest', 'off'] as const
+export const CAT_STAGES = ['on', 'off'] as const
 export type CatStage = (typeof CAT_STAGES)[number]
 
 export const CAT_STAGE_KEY = 'gym-tracker.catStage'
 
+/** On unless turned off (always and rest of v0.27 and before are now on). */
 export function loadCatStage(): CatStage {
-  const saved = localStorage.getItem(CAT_STAGE_KEY)
-  return (CAT_STAGES as readonly string[]).includes(saved ?? '') ? (saved as CatStage) : 'rest'
+  return localStorage.getItem(CAT_STAGE_KEY) === 'off' ? 'off' : 'on'
 }

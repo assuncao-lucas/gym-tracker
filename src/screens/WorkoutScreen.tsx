@@ -1,7 +1,7 @@
 import { UpdateNotice } from '../ui/UpdateNotice'
 import { InstallNotice } from '../ui/InstallGuide'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
@@ -13,7 +13,7 @@ import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
-import { DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
+import { ChevronIcon, DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { HeroNotes } from '../ui/HeroNotes'
 import { correctedText, parseCorrection } from '../ui/correction'
@@ -30,6 +30,8 @@ import { TodayCard, WeekPlanner } from '../ui/WeekPlan'
 import { unlockAudio } from '../bell'
 import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, supersetPlaces, type SupersetPlace } from '../domain/superset'
 import { askConfirm } from '../dialog'
+import { blocksOf, doneToTop, exerciseDone, moveBlock } from '../domain/workoutOrder'
+import { useToast } from '../ui/useToast'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -407,18 +409,329 @@ function BackupReminder() {
   )
 }
 
+const COLLAPSED_KEY = 'gym-tracker.collapsed'
+const SCROLL_KEY = 'gym-tracker.workoutScroll'
+const NO_EXERCISES: WorkoutExercise[] = []
+const NO_SETS: SetEntry[] = []
+/** How long a finger rests on an exercise card before it can be dragged. */
+const HOLD_MS = 400
+
+/** The folded exercises of the workout in progress (kept when leaving the tab or closing the app). */
+function loadCollapsed(workoutId: string): Set<string> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? 'null') as { workoutId: string; ids: string[] } | null
+    return new Set(saved?.workoutId === workoutId ? saved.ids : [])
+  } catch {
+    return new Set()
+  }
+}
+
+/** Where the workout screen was: the exercise at the top of the screen, and how far down it sat. */
+interface ScrollAnchor {
+  workoutId: string
+  id: string
+  offset: number
+}
+
+function readAnchor(workoutId: string): ScrollAnchor | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SCROLL_KEY) ?? 'null') as ScrollAnchor | null
+    return saved?.workoutId === workoutId ? saved : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Coming back to the Workout tab (or reopening the app) returns to where the user was: the same
+ * exercise at the same height. Cards grow a little as their history loads, so the place is held
+ * for a moment, until the user touches the screen.
+ */
+function useScrollMemory(workoutId: string, ready: boolean) {
+  useEffect(() => {
+    let frame = 0
+    const save = () => {
+      for (const el of document.querySelectorAll<HTMLElement>('.exercise-slot')) {
+        const top = el.getBoundingClientRect().top
+        if (el.getBoundingClientRect().bottom > 80) {
+          localStorage.setItem(SCROLL_KEY, JSON.stringify({ workoutId, id: el.dataset.id, offset: top } satisfies Partial<ScrollAnchor>))
+          return
+        }
+      }
+    }
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(save)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [workoutId])
+
+  const restored = useRef(false)
+  useLayoutEffect(() => {
+    if (restored.current || !ready) return
+    restored.current = true
+    const anchor = readAnchor(workoutId)
+    if (!anchor) return
+    const align = () => {
+      const el = document.querySelector(`.exercise-slot[data-id="${anchor.id}"]`)
+      if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - anchor.offset)
+    }
+    align()
+    let stopped = false
+    const stop = () => (stopped = true)
+    window.addEventListener('touchstart', stop, { once: true, passive: true })
+    window.addEventListener('wheel', stop, { once: true, passive: true })
+    const until = performance.now() + 800
+    const hold = () => {
+      if (stopped || performance.now() > until) return
+      align()
+      requestAnimationFrame(hold)
+    }
+    requestAnimationFrame(hold)
+  }, [workoutId, ready])
+}
+
+/** The last set ticked: its exercise and where that card was on the screen at the tap. */
+let lastTick: { id: string; spot: number; at: number } | null = null
+
+/** Where an exercise's card sits on the screen now (its top, kept within the upper part of the screen). */
+function screenSpot(id: string): number {
+  const top = document.querySelector(`.exercise-slot[data-id="${id}"]`)?.getBoundingClientRect().top ?? 80
+  return Math.min(Math.max(top, 80), window.innerHeight * 0.4)
+}
+
+/**
+ * The screen follows an exercise just finished: folded and moved up, its card comes back to the
+ * spot it had, so the person does not lose it (and the next exercise sits right below it).
+ */
+function follow(id: string, spot: number) {
+  const el = document.querySelector(`.exercise-slot[data-id="${id}"]`)
+  if (!el) return
+  window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - spot), behavior: 'smooth' })
+}
+
+/** A block (an exercise, or a superset) being dragged to another place. */
+interface Drag {
+  from: number
+  to: number
+  /** How far the block has moved, in px. */
+  dy: number
+  /** The room it takes, to shift the others by. */
+  height: number
+}
+
 function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(workoutId: string): void }) {
-  const { t, time, unit } = usePrefs()
+  const { t, time, unit, exName, doneToTop: moveDoneUp } = usePrefs()
   const timer = useRestTimer()
   const [picking, setPicking] = useState(false)
   const [savingRoutine, setSavingRoutine] = useState(false)
-  const workoutExercises = useLiveQuery(() => repo.workoutExercises(workout.id), [workout.id], [])
-  const sets = useLiveQuery(() => repo.workoutSets(workout.id), [workout.id], [])
+  const loadedExercises = useLiveQuery(() => repo.workoutExercises(workout.id), [workout.id])
+  const loadedSets = useLiveQuery(() => repo.workoutSets(workout.id), [workout.id])
+  const workoutExercises = loadedExercises ?? NO_EXERCISES
+  const sets = loadedSets ?? NO_SETS
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   const links = linksFromSupersetIds(workoutExercises)
   const places = supersetPlaces(links)
+  const blocks = blocksOf(workoutExercises)
+  const indexOf = new Map(workoutExercises.map((we, i) => [we.id, i]))
+  const ready = loadedExercises !== undefined && loadedSets !== undefined && exercises.length > 0
+  useScrollMemory(workout.id, ready)
+
+  // done exercises: every planned set ticked off (it follows the sets, never ticked by hand)
+  const doneKey = workoutExercises
+    .filter((we) => exerciseDone(sets.filter((s) => s.workoutExerciseId === we.id)))
+    .map((we) => we.id)
+    .join(',')
+  const doneIds = useMemo(() => new Set(doneKey ? doneKey.split(',') : []), [doneKey])
+
+  // the done exercises grouped at the top (the blocks done before the first one left)
+  const firstOpen = blocks.findIndex((block) => !block.every((we) => doneIds.has(we.id)))
+  const doneOnTop = moveDoneUp ? blocks.slice(0, firstOpen < 0 ? blocks.length : firstOpen).flat().length : 0
+  const toDo = moveDoneUp && firstOpen >= 0 ? workoutExercises.filter((we) => !doneIds.has(we.id)).length : 0
+
+  const [collapsed, setCollapsedState] = useState(() => loadCollapsed(workout.id))
+  const setCollapsed = (next: Set<string>) => {
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify({ workoutId: workout.id, ids: [...next] }))
+    setCollapsedState(next)
+  }
+  const toggle = (id: string) => {
+    const next = new Set(collapsed)
+    if (!next.delete(id)) next.add(id)
+    setCollapsed(next)
+  }
+  const [toast, showToast] = useToast()
+
+  // An exercise just finished folds up with a notice; with the setting on, its block (when the
+  // whole superset is done) moves up after the ones already done. The screen follows it there.
+  const before = useRef<Set<string> | null>(null)
+  // the exercise the screen follows, for a moment, as it folds and moves up (each new layout of the list)
+  const following = useRef<{ id: string; spot: number; until: number } | null>(null)
+  const order = workoutExercises.map((we) => we.id).join(',')
+  useEffect(() => {
+    const f = following.current
+    if (!f) return
+    if (Date.now() > f.until) {
+      following.current = null
+      return
+    }
+    const frame = requestAnimationFrame(() => follow(f.id, f.spot))
+    return () => cancelAnimationFrame(frame)
+  }, [order, collapsed, doneKey])
+  useEffect(() => {
+    if (!ready) return
+    const previous = before.current
+    before.current = doneIds
+    if (!previous) return
+    const isBlockDone = (block: readonly { id: string }[]) => block.every((we) => doneIds.has(we.id))
+    const wasBlockDone = (block: readonly { id: string }[]) => block.every((we) => previous.has(we.id))
+    const tickedSpot = (id: string) => {
+      const tapped = lastTick?.id === id && Date.now() - lastTick.at < 3000 ? lastTick.spot : undefined
+      return tapped ?? screenSpot(id)
+    }
+    const fresh = [...doneIds].filter((id) => !previous.has(id))
+    if (fresh.length > 0) {
+      const next = new Set(collapsed)
+      for (const id of fresh) next.add(id)
+      setCollapsed(next)
+      const finished = workoutExercises.find((we) => we.id === fresh[0])
+      const exercise = finished && exerciseById.get(finished.exerciseId)
+      if (exercise) showToast(t('workout.exerciseDone', { name: exName(exercise) }))
+      const k = blocks.findIndex((block) => block.some((we) => fresh.includes(we.id)) && isBlockDone(block))
+      following.current = { id: fresh[0], spot: tickedSpot(fresh[0]), until: Date.now() + 1500 }
+      if (moveDoneUp && k >= 0) void repo.reorderWorkoutExercises(workout.id, doneToTop(blocks, isBlockDone, k))
+      return
+    }
+    // A set of a finished exercise unticked: it is open again, so it leaves the finished ones on top
+    // and goes right below them, first of the ones left (the screen follows it there).
+    const reopened = [...previous].filter((id) => !doneIds.has(id) && workoutExercises.some((we) => we.id === id))
+    if (reopened.length === 0 || !moveDoneUp) return
+    const k = blocks.findIndex((block) => block.some((we) => reopened.includes(we.id)) && wasBlockDone(block))
+    if (k < 0) return
+    following.current = { id: reopened[0], spot: tickedSpot(reopened[0]), until: Date.now() + 1500 }
+    void repo.reorderWorkoutExercises(workout.id, doneToTop(blocks, isBlockDone, k))
+    // only when the done exercises change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneIds, ready])
+
+  // Dragging a block (by its handle, or holding a finger on the card): the others make room as it
+  // passes them. Returns what the finger or mouse drives, or null when the blocks are not laid out.
+  const blockEls = useRef<(HTMLDivElement | null)[]>([])
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const beginDrag = (from: number, clientY: number): { move(clientY: number): void; end(): void } | null => {
+    const rects = blockEls.current.slice(0, blocks.length).map((el) => el?.getBoundingClientRect())
+    if (rects.some((r) => !r)) return null
+    const mids = rects.map((r) => r!.top + window.scrollY + r!.height / 2)
+    const top = rects[from]!.top + window.scrollY
+    const height = rects[from]!.height + 8
+    const start = clientY + window.scrollY
+    let pointerY = clientY
+    let current: Drag = { from, to: from, dy: 0, height }
+    let frame = 0
+    const update = () => {
+      const dy = pointerY + window.scrollY - start
+      // a block above goes below once the dragged top passes its middle; one below goes above
+      // once the dragged bottom does (an open exercise is tall: its middle is far from the finger)
+      const to = mids.filter((m, j) => (j < from ? m < top + dy : j > from && m < top + dy + height - 8)).length
+      current = { from, to, dy, height }
+      setDrag(current)
+    }
+    // near the top or bottom of the screen, the page scrolls along
+    const scroll = () => {
+      const step = pointerY < 90 ? -12 : pointerY > window.innerHeight - 200 ? 12 : 0
+      if (step) {
+        window.scrollBy(0, step)
+        update()
+      }
+      frame = requestAnimationFrame(scroll)
+    }
+    frame = requestAnimationFrame(scroll)
+    setDrag(current)
+    return {
+      move(y) {
+        pointerY = y
+        update()
+      },
+      end() {
+        cancelAnimationFrame(frame)
+        if (current.to !== current.from) void repo.reorderWorkoutExercises(workout.id, moveBlock(blocks, current.from, current.to)).then(() => setDrag(null))
+        else setDrag(null)
+      },
+    }
+  }
+  // the handle: drags at once (mouse or finger)
+  const startDrag = (from: number, e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const handle = e.currentTarget
+    handle.setPointerCapture(e.pointerId)
+    const session = beginDrag(from, e.clientY)
+    if (!session) return
+    const move = (ev: PointerEvent) => session.move(ev.clientY)
+    const end = () => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', end)
+      handle.removeEventListener('pointercancel', end)
+      session.end()
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', end)
+    handle.addEventListener('pointercancel', end)
+  }
+  // anywhere else on the card: hold the finger still for a moment, then drag (a swipe still
+  // scrolls the page; fields and buttons keep their own taps)
+  const holdToDrag = (from: number, e: React.TouchEvent<HTMLElement>) => {
+    if (drag || e.touches.length !== 1 || blocks.length < 2) return
+    if ((e.target as Element).closest('input, select, textarea, button, a, label, .drag-handle')) return
+    const startX = e.touches[0].clientX
+    const startY = e.touches[0].clientY
+    let session: ReturnType<typeof beginDrag> = null
+    const hold = setTimeout(() => {
+      session = beginDrag(from, startY)
+      if (session) navigator.vibrate?.(15)
+    }, HOLD_MS)
+    const move = (ev: TouchEvent) => {
+      const touch = ev.touches[0]
+      if (session) {
+        ev.preventDefault() // the page does not scroll while dragging
+        session.move(touch.clientY)
+      } else if (Math.hypot(touch.clientX - startX, touch.clientY - startY) > 8) {
+        stop() // a swipe: scrolling, not dragging
+      }
+    }
+    const stop = () => {
+      clearTimeout(hold)
+      window.removeEventListener('touchmove', move)
+      window.removeEventListener('touchend', end)
+      window.removeEventListener('touchcancel', end)
+    }
+    const end = () => {
+      stop()
+      session?.end()
+    }
+    window.addEventListener('touchmove', move, { passive: false })
+    window.addEventListener('touchend', end)
+    window.addEventListener('touchcancel', end)
+  }
+  // the handle also moves with the arrow keys
+  const moveByKey = (k: number, e: React.KeyboardEvent) => {
+    const to = e.key === 'ArrowUp' ? k - 1 : e.key === 'ArrowDown' ? k + 1 : -1
+    if (to < 0 || to >= blocks.length) return
+    e.preventDefault()
+    void repo.reorderWorkoutExercises(workout.id, moveBlock(blocks, k, to))
+  }
+  const shiftOf = (k: number): number => {
+    if (!drag) return 0
+    if (k === drag.from) return drag.dy
+    if (drag.from < drag.to && k > drag.from && k <= drag.to) return -drag.height
+    if (drag.to < drag.from && k >= drag.to && k < drag.from) return drag.height
+    return 0
+  }
 
   const finish = async () => {
     unlockAudio() // inside the tap, so that a record's celebration may sound
@@ -451,9 +764,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           </button>
         </div>
         <div className="header-actions">
-          <button className="button small" onClick={() => timer.start()} aria-label={t('rest.startManual')}>
-            ⏱ {t('rest.label')}
-          </button>
+          {/* Rest is in the bar at the bottom, always there during the workout */}
           {/* "Finish workout", not just "Finish": it ends the whole workout, and asks first */}
           <button className="button primary finish-button" onClick={() => void finish()}>
             {t('workout.finish')}
@@ -481,31 +792,73 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         </label>
       )}
 
-      {workoutExercises.map((we, i) => {
-        const exercise = exerciseById.get(we.exerciseId)
-        if (!exercise) return null
-        return (
-          <div key={we.id} className="exercise-slot">
-            <ExerciseCard
-              workoutExercise={we}
-              exercise={exercise}
-              sets={sets.filter((s) => s.workoutExerciseId === we.id)}
-              place={places[i]}
-              workoutSets={sets}
-              workoutExercises={workoutExercises}
-            />
-            {i < workoutExercises.length - 1 && (
-              <button
-                className={links[i] ? 'superset-link linked' : 'superset-link'}
-                aria-pressed={links[i]}
-                onClick={() => void repo.linkWithNext(we.id, !links[i])}
-              >
-                {links[i] ? t('superset.unlink') : t('superset.link')}
-              </button>
-            )}
-          </div>
-        )
-      })}
+      {/* the finished exercises on top get a small title (only when they are grouped there) */}
+      {doneOnTop > 0 && (
+        <p className="group-title done-legend">
+          <span aria-hidden="true">✓ </span>
+          {t('workout.doneSection', { count: doneOnTop })}
+        </p>
+      )}
+      {blocks.map((block, k) => (
+        <Fragment key={block[0].id}>
+        {k === firstOpen && toDo > 0 && (
+          <p className="group-title done-legend">{t('workout.toDoSection', { count: toDo })}</p>
+        )}
+        <div
+          ref={(el) => {
+            blockEls.current[k] = el
+          }}
+          className={['exercise-block', k === blocks.length - 1 && 'last', drag && (drag.from === k ? 'dragging' : 'making-room')].filter(Boolean).join(' ')}
+          style={drag ? { transform: `translateY(${shiftOf(k)}px)` } : undefined}
+          onTouchStart={(e) => holdToDrag(k, e)}
+        >
+          {block.map((we, m) => {
+            const i = indexOf.get(we.id)!
+            const exercise = exerciseById.get(we.exerciseId)
+            if (!exercise) return null
+            const done = doneIds.has(we.id)
+            return (
+              <div key={we.id} className={done ? 'exercise-slot done' : 'exercise-slot'} data-id={we.id}>
+                <ExerciseCard
+                  workoutExercise={we}
+                  exercise={exercise}
+                  sets={sets.filter((s) => s.workoutExerciseId === we.id)}
+                  place={places[i]}
+                  workoutSets={sets}
+                  workoutExercises={workoutExercises}
+                  done={done}
+                  collapsed={collapsed.has(we.id)}
+                  onToggle={() => toggle(we.id)}
+                  // a superset moves as one: its handle is on its first exercise
+                  dragHandle={
+                    m === 0 && blocks.length > 1
+                      ? { onPointerDown: (e) => startDrag(k, e), onKeyDown: (e) => moveByKey(k, e) }
+                      : undefined
+                  }
+                />
+                {/* joining a finished exercise (or one with a finished one) makes no sense, nor separating a
+                    superset both finished: only a superset still being done can be separated */}
+                {i < workoutExercises.length - 1 &&
+                  (links[i] ? !(done && doneIds.has(workoutExercises[i + 1].id)) : !(done || doneIds.has(workoutExercises[i + 1].id))) && (
+                  <button
+                    className={links[i] ? 'superset-link linked' : 'superset-link'}
+                    aria-pressed={links[i]}
+                    onClick={() => void repo.linkWithNext(we.id, !links[i])}
+                  >
+                    {links[i] ? t('superset.unlink') : t('superset.link')}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        </Fragment>
+      ))}
+      {toast && (
+        <div className="toast wrap workout-toast" role="status">
+          {toast}
+        </div>
+      )}
 
       <button className="button large" onClick={() => setPicking(true)}>
         + {t('workout.addExercise')}
@@ -592,6 +945,10 @@ function ExerciseCard({
   place,
   workoutSets,
   workoutExercises,
+  done,
+  collapsed,
+  onToggle,
+  dragHandle,
 }: {
   workoutExercise: WorkoutExercise
   exercise: Exercise
@@ -601,6 +958,13 @@ function ExerciseCard({
   /** Every set and exercise of the workout, to know when rest starts. */
   workoutSets: SetEntry[]
   workoutExercises: WorkoutExercise[]
+  /** Every planned set ticked off (shown with a check; it follows the sets). */
+  done: boolean
+  /** Folded to its name and how many sets are done. */
+  collapsed: boolean
+  onToggle(): void
+  /** The handle that moves the exercise (or its superset) up or down. */
+  dragHandle?: { onPointerDown(e: React.PointerEvent<HTMLElement>): void; onKeyDown(e: React.KeyboardEvent): void }
 }) {
   const prefs = usePrefs()
   const { t, unit } = prefs
@@ -657,9 +1021,11 @@ function ExerciseCard({
     }
   }
 
-  const cardClass = ['card', place && 'superset', place?.first && 'superset-first', place?.last && 'superset-last']
+  const cardClass = ['card', place && 'superset', place?.first && 'superset-first', place?.last && 'superset-last', collapsed && 'collapsed']
     .filter(Boolean)
     .join(' ')
+  const setsDone = sets.filter(isDone).length
+  const setsPlanned = sets.filter((s) => !s.pending || s.reps > 0).length
   const stepKg = fromDisplayWeight(WEIGHT_STEP[unit], unit)
   // a drop set shows the number of the set it follows
   const numbers: number[] = []
@@ -668,16 +1034,48 @@ function ExerciseCard({
   return (
     <section className={cardClass}>
       {place?.first && <span className="superset-tag">{t('superset.label')}</span>}
-      <div className="card-header">
+      <div className="card-header exercise-header">
+        {dragHandle && (
+          <button
+            type="button"
+            className="icon-button drag-handle"
+            aria-label={t('workout.dragHandle', { name })}
+            title={t('workout.dragHandle', { name })}
+            onPointerDown={dragHandle.onPointerDown}
+            onKeyDown={dragHandle.onKeyDown}
+          >
+            <span aria-hidden="true">⠿</span>
+          </button>
+        )}
         <h2>
+          {done && (
+            <span className="exercise-done" role="img" aria-label={t('workout.doneMark')} title={t('workout.doneMark')}>
+              ✓
+            </span>
+          )}
           <button className="link-button" onClick={() => openExercise(exercise.id)}>
             {name}
           </button>
         </h2>
-        <button className="button small danger-text" onClick={() => void remove()}>
-          {t('workout.removeExercise')}
+        {!collapsed && (
+          <button className="button small danger-text" onClick={() => void remove()}>
+            {t('workout.removeExercise')}
+          </button>
+        )}
+        <button
+          type="button"
+          className="icon-button collapse-toggle"
+          aria-expanded={!collapsed}
+          aria-label={t(collapsed ? 'workout.expand' : 'workout.collapse', { name })}
+          onClick={onToggle}
+        >
+          <ChevronIcon open={!collapsed} />
         </button>
       </div>
+      {collapsed ? (
+        setsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.setsDone', { done: setsDone, total: setsPlanned })}</p>
+      ) : (
+        <>
       {workoutExercise.target && <Prescription t={t} target={workoutExercise.target} weights={prefs} />}
       {previous && previous.length === 0 && <p className="muted small">{t('workout.firstTime')}</p>}
       {lastBest && (
@@ -754,6 +1152,8 @@ function ExerciseCard({
       <button className="button" onClick={() => void repo.addSet(workoutExercise.id)}>
         + {t('workout.addSet')}
       </button>
+        </>
+      )}
     </section>
   )
 }
@@ -788,6 +1188,8 @@ function SetRow({
   const toggle = () => {
     // Ticking off a set with no reps makes no sense; leave it planned. And it goes in order (locked).
     if (locked || (!done && set.reps <= 0)) return
+    // where the card is at the tap, before anything moves: the screen keeps it there if it finishes
+    lastTick = { id: set.workoutExerciseId, spot: screenSpot(set.workoutExerciseId), at: Date.now() }
     void repo.setDone(set.id, !done)
     if (!done && restAuto && rests()) timer.start(restSeconds) // the routine's rest, else the default
   }

@@ -26,6 +26,9 @@ export interface Prefs {
   setRestSeconds(seconds: number): void
   restAuto: boolean
   setRestAuto(on: boolean): void
+  /** Whether a finished exercise moves up, after the others already done. */
+  doneToTop: boolean
+  setDoneToTop(on: boolean): void
   theme: Theme
   setTheme(theme: Theme): void
   appearance: Appearance
