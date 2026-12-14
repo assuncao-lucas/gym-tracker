@@ -6,6 +6,9 @@ import {
   linksFromSupersetIds,
   restSecondsAfter,
   restsAfter,
+  roundDone,
+  roundReady,
+  supersetRounds,
   supersetIdsFor,
   supersetPlaces,
 } from './superset'
@@ -100,5 +103,33 @@ describe('rest after a set', () => {
     expect(dropWeight(60, 2.5)).toBe(47.5)
     expect(dropWeight(10, 2.5)).toBe(7.5)
     expect(dropWeight(2.5, 2.5)).toBe(0)
+  })
+})
+
+describe('superset rounds', () => {
+  it('puts each exercise’s n-th set (with its drops) in round n, extra rounds with fewer exercises', () => {
+    const a = [set('a1', 'a', 0), set('a1d', 'a', 1, { drop: true, pending: true }), set('a2', 'a', 2, { pending: true })]
+    const b = [set('b2', 'b', 1, { pending: true }), set('b1', 'b', 0), set('b3', 'b', 2, { pending: true, reps: 0 })]
+    const rounds = supersetRounds([
+      { id: 'a', sets: a },
+      { id: 'b', sets: b },
+    ])
+    expect(rounds.map((r) => r.parts.map((p) => [p.workoutExerciseId, p.sets.map((s) => s.id)]))).toEqual([
+      [
+        ['a', ['a1', 'a1d']],
+        ['b', ['b1']],
+      ],
+      [
+        ['a', ['a2']],
+        ['b', ['b2']],
+      ],
+      [['b', ['b3']]],
+    ])
+    expect(rounds.map((r) => r.n)).toEqual([1, 2, 3])
+    // round 1 waits for its drop; round 3 has no reps yet
+    expect(rounds.map(roundDone)).toEqual([false, false, false])
+    expect(rounds.map(roundReady)).toEqual([true, true, false])
+    expect(roundDone(supersetRounds([{ id: 'b', sets: [set('x', 'b', 0)] }])[0])).toBe(true)
+    expect(supersetRounds([{ id: 'a', sets: [] }])).toEqual([])
   })
 })

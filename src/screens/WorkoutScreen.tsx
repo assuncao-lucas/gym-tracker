@@ -5,7 +5,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import { markPersonalRecords, personalRecords, recordTargets, summarizeSession, summarizeSessions, type PrKind } from '../domain/progress'
+import { markPersonalRecords, personalRecords, recordTargets, summarizeSession, summarizeSessions, type PersonalRecords, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { requestSignUp, useAccount } from '../accountContext'
 import { useNav } from '../nav'
@@ -28,7 +28,7 @@ import { RoutineChips } from '../ui/RoutineChips'
 import { RoutineDetails, RoutinePlan } from '../ui/RoutineDetails'
 import { TodayCard, WeekPlanner } from '../ui/WeekPlan'
 import { unlockAudio } from '../bell'
-import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, supersetPlaces, type SupersetPlace } from '../domain/superset'
+import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, roundDone, roundReady, supersetRounds } from '../domain/superset'
 import { askConfirm } from '../dialog'
 import { blocksOf, doneToTop, exerciseDone, moveBlock } from '../domain/workoutOrder'
 import { useToast } from '../ui/useToast'
@@ -537,7 +537,6 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   const links = linksFromSupersetIds(workoutExercises)
-  const places = supersetPlaces(links)
   const blocks = blocksOf(workoutExercises)
   const indexOf = new Map(workoutExercises.map((we, i) => [we.id, i]))
   const ready = loadedExercises !== undefined && loadedSets !== undefined && exercises.length > 0
@@ -572,7 +571,8 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   const before = useRef<Set<string> | null>(null)
   // the exercise the screen follows, for a moment, as it folds and moves up (each new layout of the list)
   const following = useRef<{ id: string; spot: number; until: number } | null>(null)
-  const order = workoutExercises.map((we) => we.id).join(',')
+  // the list's layout: its order and its supersets
+  const order = workoutExercises.map((we) => we.id + (we.supersetId ? '+' + we.supersetId : '')).join(',')
   useEffect(() => {
     const f = following.current
     if (!f) return
@@ -583,6 +583,18 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     const frame = requestAnimationFrame(() => follow(f.id, f.spot))
     return () => cancelAnimationFrame(frame)
   }, [order, collapsed, doneKey])
+  // a card that grows meanwhile (its past loads a moment later) would move what the screen follows
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = listRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      const f = following.current
+      if (f && Date.now() <= f.until) follow(f.id, f.spot)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   useEffect(() => {
     if (!ready) return
     const previous = before.current
@@ -590,31 +602,32 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     if (!previous) return
     const isBlockDone = (block: readonly { id: string }[]) => block.every((we) => doneIds.has(we.id))
     const wasBlockDone = (block: readonly { id: string }[]) => block.every((we) => previous.has(we.id))
+    // a block's card is the slot of its first exercise (a superset is one card)
     const tickedSpot = (id: string) => {
       const tapped = lastTick?.id === id && Date.now() - lastTick.at < 3000 ? lastTick.spot : undefined
       return tapped ?? screenSpot(id)
     }
-    const fresh = [...doneIds].filter((id) => !previous.has(id))
-    if (fresh.length > 0) {
+    // a block (an exercise, or a whole superset) just finished: it folds, with a notice
+    const k = blocks.findIndex((block) => isBlockDone(block) && !wasBlockDone(block))
+    if (k >= 0) {
+      const block = blocks[k]
       const next = new Set(collapsed)
-      for (const id of fresh) next.add(id)
+      for (const b of blocks) if (isBlockDone(b) && !wasBlockDone(b)) next.add(b[0].id)
       setCollapsed(next)
-      const finished = workoutExercises.find((we) => we.id === fresh[0])
-      const exercise = finished && exerciseById.get(finished.exerciseId)
-      if (exercise) showToast(t('workout.exerciseDone', { name: exName(exercise) }))
-      const k = blocks.findIndex((block) => block.some((we) => fresh.includes(we.id)) && isBlockDone(block))
-      following.current = { id: fresh[0], spot: tickedSpot(fresh[0]), until: Date.now() + 1500 }
-      if (moveDoneUp && k >= 0) void repo.reorderWorkoutExercises(workout.id, doneToTop(blocks, isBlockDone, k))
+      const exercise = exerciseById.get(block[0].exerciseId)
+      if (block.length > 1) showToast(t('workout.supersetDone'))
+      else if (exercise) showToast(t('workout.exerciseDone', { name: exName(exercise) }))
+      following.current = { id: block[0].id, spot: tickedSpot(block[0].id), until: Date.now() + 1500 }
+      if (moveDoneUp) void repo.reorderWorkoutExercises(workout.id, doneToTop(blocks, isBlockDone, k))
       return
     }
-    // A set of a finished exercise unticked: it is open again, so it leaves the finished ones on top
+    // A set of a finished block unticked: it is open again, so it leaves the finished ones on top
     // and goes right below them, first of the ones left (the screen follows it there).
-    const reopened = [...previous].filter((id) => !doneIds.has(id) && workoutExercises.some((we) => we.id === id))
-    if (reopened.length === 0 || !moveDoneUp) return
-    const k = blocks.findIndex((block) => block.some((we) => reopened.includes(we.id)) && wasBlockDone(block))
-    if (k < 0) return
-    following.current = { id: reopened[0], spot: tickedSpot(reopened[0]), until: Date.now() + 1500 }
-    void repo.reorderWorkoutExercises(workout.id, doneToTop(blocks, isBlockDone, k))
+    if (!moveDoneUp) return
+    const r = blocks.findIndex((block) => wasBlockDone(block) && !isBlockDone(block))
+    if (r < 0) return
+    following.current = { id: blocks[r][0].id, spot: tickedSpot(blocks[r][0].id), until: Date.now() + 1500 }
+    void repo.reorderWorkoutExercises(workout.id, doneToTop(blocks, isBlockDone, r))
     // only when the done exercises change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doneIds, ready])
@@ -725,20 +738,42 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     e.preventDefault()
     void repo.reorderWorkoutExercises(workout.id, moveBlock(blocks, k, to))
   }
-  // Join with the next exercise, or separate them. Joining a finished exercise (or one with a finished
-  // one) makes no sense, nor separating a superset both finished: only one still being done can be.
-  const linkButton = (i: number) => {
+  // Joined in a superset: the screen goes to the top of its card (just below the header)
+  const join = (firstId: string, lastId: string) => {
+    following.current = { id: firstId, spot: 70, until: Date.now() + 1500 }
+    void repo.linkWithNext(lastId, true)
+  }
+  // Where a card is on the screen now (kept below the header): an exercise taken out of a superset
+  // goes to where the superset was, so the person sees it there
+  const spotOf = (slotId: string) =>
+    Math.max(70, document.querySelector(`.exercise-slot[data-id="${slotId}"]`)?.getBoundingClientRect().top ?? 70)
+  const leave = (id: string, slotId: string) => {
+    following.current = { id, spot: spotOf(slotId), until: Date.now() + 1500 }
+    void repo.leaveSuperset(id)
+  }
+  // Join a block with the next exercise. Joining a finished exercise (or one with a finished one)
+  // makes no sense.
+  const joinButton = (block: readonly WorkoutExercise[]) => {
+    const i = indexOf.get(block[block.length - 1].id)!
     if (i >= workoutExercises.length - 1) return null
-    const here = doneIds.has(workoutExercises[i].id)
-    const next = doneIds.has(workoutExercises[i + 1].id)
-    if (links[i] ? here && next : here || next) return null
+    if (doneIds.has(workoutExercises[i].id) || doneIds.has(workoutExercises[i + 1].id)) return null
     return (
-      <button
-        className={links[i] ? 'superset-link linked' : 'superset-link'}
-        aria-pressed={links[i]}
-        onClick={() => void repo.linkWithNext(workoutExercises[i].id, !links[i])}
-      >
-        {links[i] ? t('superset.unlink') : t('superset.link')}
+      <button className="superset-link" aria-pressed={false} onClick={() => join(block[0].id, workoutExercises[i].id)}>
+        {t('superset.link')}
+      </button>
+    )
+  }
+  // Separate a superset into its exercises (not once it is all done).
+  const splitButton = (block: readonly WorkoutExercise[]) => {
+    if (block.length < 2 || block.every((we) => doneIds.has(we.id))) return null
+    // the first exercise, now on its own, stays where the superset was on the screen
+    const split = async () => {
+      following.current = { id: block[0].id, spot: spotOf(block[0].id), until: Date.now() + 1500 }
+      for (const we of block.slice(0, -1)) await repo.linkWithNext(we.id, false)
+    }
+    return (
+      <button className="superset-link linked" aria-pressed onClick={() => void split()}>
+        {t('superset.unlink')}
       </button>
     )
   }
@@ -771,7 +806,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   }
 
   return (
-    <div className="workout">
+    <div className="workout" ref={listRef}>
       <div className="workout-header">
         <div className="workout-header-top">
           <span className="muted">{t('workout.startedAt', { time: time(workout.startedAt) })}</span>
@@ -829,38 +864,48 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           style={drag ? { transform: `translateY(${shiftOf(k)}px)` } : undefined}
           onTouchStart={(e) => holdToDrag(k, e)}
         >
-          {/* the exercises of a superset sit together, with one stripe along all of them */}
-          <div className={block.length > 1 ? 'block-cards superset-block' : 'block-cards'}>
-          {block.map((we, m) => {
-            const i = indexOf.get(we.id)!
-            const exercise = exerciseById.get(we.exerciseId)
-            if (!exercise) return null
-            const done = doneIds.has(we.id)
+          {(() => {
+            const members = block.flatMap((we) => {
+              const exercise = exerciseById.get(we.exerciseId)
+              return exercise ? [{ workoutExercise: we, exercise, sets: sets.filter((s) => s.workoutExerciseId === we.id) }] : []
+            })
+            if (members.length === 0) return null
+            const done = block.every((we) => doneIds.has(we.id))
+            const id = block[0].id
+            const dragHandle =
+              blocks.length > 1 ? { onPointerDown: (e: React.PointerEvent<HTMLElement>) => startDrag(k, e), onKeyDown: (e: React.KeyboardEvent) => moveByKey(k, e) } : undefined
             return (
-              <div key={we.id} className={done ? 'exercise-slot done' : 'exercise-slot'} data-id={we.id}>
-                <ExerciseCard
-                  workoutExercise={we}
-                  exercise={exercise}
-                  sets={sets.filter((s) => s.workoutExerciseId === we.id)}
-                  place={places[i]}
-                  workoutSets={sets}
-                  workoutExercises={workoutExercises}
-                  done={done}
-                  collapsed={collapsed.has(we.id)}
-                  onToggle={() => toggle(we.id)}
-                  // a superset moves as one: its handle is on its first exercise
-                  dragHandle={
-                    m === 0 && blocks.length > 1
-                      ? { onPointerDown: (e) => startDrag(k, e), onKeyDown: (e) => moveByKey(k, e) }
-                      : undefined
-                  }
-                />
-                {m < block.length - 1 && linkButton(i)}
+              // a superset is one card, with a stripe along it
+              <div className={block.length > 1 ? 'block-cards superset-block' : 'block-cards'}>
+                <div className={done ? 'exercise-slot done' : 'exercise-slot'} data-id={id}>
+                  {block.length > 1 ? (
+                    <SupersetCard
+                      members={members}
+                      workoutExercises={workoutExercises}
+                      slotId={id}
+                      onLeave={leave}
+                      done={done}
+                      collapsed={collapsed.has(id)}
+                      onToggle={() => toggle(id)}
+                      dragHandle={dragHandle}
+                    />
+                  ) : (
+                    <ExerciseCard
+                      member={members[0]}
+                      workoutSets={sets}
+                      workoutExercises={workoutExercises}
+                      done={done}
+                      collapsed={collapsed.has(id)}
+                      onToggle={() => toggle(id)}
+                      dragHandle={dragHandle}
+                    />
+                  )}
+                </div>
               </div>
             )
-          })}
-          </div>
-          {linkButton(indexOf.get(block[block.length - 1].id)!)}
+          })()}
+          {splitButton(block)}
+          {joinButton(block)}
         </div>
         </Fragment>
       ))}
@@ -948,145 +993,111 @@ function SaveRoutineSheet({ exerciseIds, supersets, onClose }: { exerciseIds: st
   )
 }
 
-function ExerciseCard({
-  workoutExercise,
-  exercise,
-  sets,
-  place,
-  workoutSets,
-  workoutExercises,
-  done,
-  collapsed,
-  onToggle,
-  dragHandle,
-}: {
+/** An exercise of the workout and its sets, as a card shows it. */
+interface Member {
   workoutExercise: WorkoutExercise
   exercise: Exercise
   sets: SetEntry[]
-  /** Where the exercise sits in its superset, if it is in one. */
-  place?: SupersetPlace
-  /** Every set and exercise of the workout, to know when rest starts. */
-  workoutSets: SetEntry[]
-  workoutExercises: WorkoutExercise[]
-  /** Every planned set ticked off (shown with a check; it follows the sets). */
-  done: boolean
-  /** Folded to its name and how many sets are done. */
-  collapsed: boolean
-  onToggle(): void
-  /** The handle that moves the exercise (or its superset) up or down. */
-  dragHandle?: { onPointerDown(e: React.PointerEvent<HTMLElement>): void; onKeyDown(e: React.KeyboardEvent): void }
-}) {
+}
+
+type Lift = { weightKg: number; reps: number }
+
+/** What a card shows about an exercise's past, and the records its sets beat. */
+interface PastInfo {
+  /** Last time's sets (undefined while loading). */
+  previous?: SetEntry[]
+  records: PersonalRecords
+  /** Last time's best set (weight and reps together: the best estimated 1RM). */
+  lastBest?: Lift
+  /** Ways to beat the record. */
+  hint: Lift[]
+  /** For each set of the exercise, the records it beats (only done sets do). */
+  prMarks: PrKind[][]
+}
+
+const NO_RECORDS = personalRecords([])
+
+/**
+ * The past of each exercise of a card (one, or a superset's), and the records its sets beat. A set
+ * that newly beats a record (just ticked off, or its load raised) is celebrated in the rest panel.
+ * Records already shown when an exercise appears are not; each set is celebrated once.
+ */
+function useExercisePast(members: Member[]): PastInfo[] {
   const prefs = usePrefs()
-  const { t, unit } = prefs
-  const previous = useLiveQuery(
-    () => repo.previousSets(exercise.id, workoutExercise.workoutId),
-    [exercise.id, workoutExercise.workoutId],
+  const { unit } = prefs
+  const workoutId = members[0]?.workoutExercise.workoutId
+  const key = members.map((m) => m.exercise.id).join(',')
+  const loaded = useLiveQuery(
+    () =>
+      Promise.all(
+        key
+          .split(',')
+          .filter(Boolean)
+          .map((id) => Promise.all([repo.previousSets(id, workoutId), repo.exerciseSessions(id)])),
+      ),
+    [key, workoutId],
   )
-  // Records from finished workouts; the done sets of this workout that beat them get a PR badge.
-  const sessions = useLiveQuery(() => repo.exerciseSessions(exercise.id), [exercise.id])
-  const records = useMemo(() => personalRecords(summarizeSessions(sessions ?? [])), [sessions])
-  const prMarks = useMemo(
-    () => markPersonalRecords(sets.map((s) => (isDone(s) ? s : { ...s, reps: 0 })), records),
-    [sets, records],
-  )
-  const { openExercise } = useNav()
-  const name = prefs.exName(exercise)
-
-  // A set that newly beats a record (just ticked off, or its load raised) is celebrated in the rest
-  // panel. Records already shown when the card appears are not; each set is celebrated once.
-  const timer = useRestTimer()
-  const celebrated = useRef<Set<string> | null>(null)
-  useEffect(() => {
-    if (sessions === undefined) return // records not loaded yet: every mark would look new
-    const marked = sets.filter((_, i) => prMarks[i].length > 0)
-    if (celebrated.current === null) {
-      celebrated.current = new Set(marked.map((s) => s.id))
-      return
-    }
-    const fresh = marked.filter((s) => !celebrated.current?.has(s.id))
-    for (const s of fresh) celebrated.current.add(s.id)
-    const last = fresh.at(-1)
-    if (last) timer.celebrate({ id: last.id, exercise: name, lift: `${prefs.weight(last.weightKg)} × ${last.reps}` })
-  }, [sessions, sets, prMarks, timer, name, prefs])
-
-  // Last time's best set (weight and reps together: the best estimated 1RM).
-  const lastBest = useMemo(
-    () => (previous?.length ? summarizeSession({ workoutId: '', date: 0, sets: previous })?.bestE1rmSet : undefined),
-    [previous],
-  )
-  // Ways to beat the record (the best estimated 1RM): more reps at the record's weight, or a plate
-  // step or two heavier with fewer reps.
-  const hint = useMemo(() => {
-    const best = records.bestE1rm
-    if (!best || !previous?.length) return []
+  const ready = loaded !== undefined && loaded.length === members.length
+  const past = useMemo(() => {
     const step = fromDisplayWeight(WEIGHT_STEP[unit], unit)
-    const base = best.set.weightKg
-    return recordTargets(best.valueKg, [base, base + step, base + 2 * step], 15)
-  }, [records, previous, unit])
-  const lift = (l: { weightKg: number; reps: number }) => `${prefs.weight(l.weightKg)} × ${l.reps}`
-
-  const remove = async () => {
-    if (sets.length === 0 || (await askConfirm(t('workout.confirmRemoveExercise', { name }), { confirmLabel: t('common.remove') }))) {
-      await repo.removeWorkoutExercise(workoutExercise.id)
+    return (loaded ?? []).map(([previous, sessions]) => {
+      const records = personalRecords(summarizeSessions(sessions))
+      const lastBest = previous.length ? summarizeSession({ workoutId: '', date: 0, sets: previous })?.bestE1rmSet : undefined
+      // more reps at the record's weight, or a plate step or two heavier with fewer reps
+      const best = records.bestE1rm
+      const base = best?.set.weightKg ?? 0
+      const hint = best && previous.length ? recordTargets(best.valueKg, [base, base + step, base + 2 * step], 15) : []
+      return { previous, records, lastBest, hint }
+    })
+  }, [loaded, unit])
+  const info: PastInfo[] = members.map((m, j) => {
+    const p = ready ? past[j] : undefined
+    const records = p?.records ?? NO_RECORDS
+    return {
+      previous: p?.previous,
+      records,
+      lastBest: p?.lastBest,
+      hint: p?.hint ?? [],
+      prMarks: markPersonalRecords(
+        m.sets.map((s) => (isDone(s) ? s : { ...s, reps: 0 })),
+        records,
+      ),
     }
-  }
+  })
 
-  const cardClass = ['card', place && 'superset', place?.first && 'superset-first', place?.last && 'superset-last', collapsed && 'collapsed']
-    .filter(Boolean)
-    .join(' ')
-  const setsDone = sets.filter(isDone).length
-  const setsPlanned = sets.filter((s) => !s.pending || s.reps > 0).length
-  const stepKg = fromDisplayWeight(WEIGHT_STEP[unit], unit)
-  // a drop set shows the number of the set it follows
-  const numbers: number[] = []
-  for (const s of sets) numbers.push((numbers.at(-1) ?? 0) + (s.drop ? 0 : 1))
+  const timer = useRestTimer()
+  // per exercise: the sets already celebrated (or shown when it appeared)
+  const celebrated = useRef(new Map<string, Set<string>>())
+  useEffect(() => {
+    if (!ready) return // records not loaded yet: every mark would look new
+    let last: { set: SetEntry; name: string } | undefined
+    members.forEach((m, j) => {
+      const marked = m.sets.filter((_, i) => info[j].prMarks[i]?.length > 0)
+      const seen = celebrated.current.get(m.workoutExercise.id)
+      if (!seen) {
+        celebrated.current.set(m.workoutExercise.id, new Set(marked.map((s) => s.id)))
+        return
+      }
+      for (const s of marked) {
+        if (seen.has(s.id)) continue
+        seen.add(s.id)
+        last = { set: s, name: prefs.exName(m.exercise) }
+      }
+    })
+    if (last) timer.celebrate({ id: last.set.id, exercise: last.name, lift: `${prefs.weight(last.set.weightKg)} × ${last.set.reps}` })
+  })
+  return info
+}
 
+/** An exercise's prescription and past: last time, the records, and a way to beat them. */
+function PastLines({ target, past }: { target: WorkoutExercise['target']; past: PastInfo }) {
+  const prefs = usePrefs()
+  const { t } = prefs
+  const lift = (l: Lift) => `${prefs.weight(l.weightKg)} × ${l.reps}`
+  const { previous, records, lastBest, hint } = past
   return (
-    <section className={cardClass}>
-      {place?.first && <span className="superset-tag">{t('superset.label')}</span>}
-      <div className="card-header exercise-header">
-        {dragHandle && (
-          <button
-            type="button"
-            className="icon-button drag-handle"
-            aria-label={t('workout.dragHandle', { name })}
-            title={t('workout.dragHandle', { name })}
-            onPointerDown={dragHandle.onPointerDown}
-            onKeyDown={dragHandle.onKeyDown}
-          >
-            <span aria-hidden="true">⠿</span>
-          </button>
-        )}
-        <h2>
-          {done && (
-            <span className="exercise-done" role="img" aria-label={t('workout.doneMark')} title={t('workout.doneMark')}>
-              ✓
-            </span>
-          )}
-          <button className="link-button" onClick={() => openExercise(exercise.id)}>
-            {name}
-          </button>
-        </h2>
-        {!collapsed && (
-          <button className="button small danger-text" onClick={() => void remove()}>
-            {t('workout.removeExercise')}
-          </button>
-        )}
-        <button
-          type="button"
-          className="icon-button collapse-toggle"
-          aria-expanded={!collapsed}
-          aria-label={t(collapsed ? 'workout.expand' : 'workout.collapse', { name })}
-          onClick={onToggle}
-        >
-          <ChevronIcon open={!collapsed} />
-        </button>
-      </div>
-      {collapsed ? (
-        setsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.setsDone', { done: setsDone, total: setsPlanned })}</p>
-      ) : (
-        <>
-      {workoutExercise.target && <Prescription t={t} target={workoutExercise.target} weights={prefs} />}
+    <>
+      {target && <Prescription t={t} target={target} weights={prefs} />}
       {previous && previous.length === 0 && <p className="muted small">{t('workout.firstTime')}</p>}
       {lastBest && (
         <p className="muted small">
@@ -1116,55 +1127,400 @@ function ExerciseCard({
           </span>
         </p>
       )}
-      {sets.length > 0 && (
-        <table className="sets">
-          <thead>
-            <tr>
-              <th>{t('workout.set')}</th>
-              <th>{prefs.unit}</th>
-              <th>{t('workout.reps')}</th>
-              <th>
-                <span className="visually-hidden">{t('workout.done')}</span>
-              </th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {sets.map((s, i) => (
-              <Fragment key={s.id}>
-                <SetRow
-                  set={s}
-                  index={numbers[i]}
-                  pr={prMarks[i]}
-                  locked={s.pending ? sets.slice(0, i).some((above) => above.pending) : sets.slice(i + 1).some((below) => !below.pending)}
-                  rests={() => restsAfter(s, workoutSets, workoutExercises)}
-                  restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
-                />
-                {/* after a set and its drops: where another drop would go */}
-                {!sets[i + 1]?.drop && numbers[i] > 0 && (
-                  <tr className="add-drop-row">
-                    <td colSpan={5}>
-                      <button
-                        className="add-drop"
-                        onClick={() => void repo.addDropAfter(s.id, stepKg)}
-                        aria-label={t('workout.addDropAfter', { n: numbers[i] })}
-                      >
-                        ↳ {t('workout.addDropPrompt')}
-                      </button>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <button className="button" onClick={() => void repo.addSet(workoutExercise.id)}>
-        + {t('workout.addSet')}
-      </button>
+    </>
+  )
+}
+
+type DragHandle = { onPointerDown(e: React.PointerEvent<HTMLElement>): void; onKeyDown(e: React.KeyboardEvent): void }
+
+function DragHandleButton({ handle, name }: { handle: DragHandle; name: string }) {
+  const { t } = usePrefs()
+  return (
+    <button
+      type="button"
+      className="icon-button drag-handle"
+      aria-label={t('workout.dragHandle', { name })}
+      title={t('workout.dragHandle', { name })}
+      onPointerDown={handle.onPointerDown}
+      onKeyDown={handle.onKeyDown}
+    >
+      <span aria-hidden="true">⠿</span>
+    </button>
+  )
+}
+
+function DoneMark() {
+  const { t } = usePrefs()
+  return (
+    <span className="exercise-done" role="img" aria-label={t('workout.doneMark')} title={t('workout.doneMark')}>
+      ✓
+    </span>
+  )
+}
+
+function CollapseToggle({ collapsed, name, onToggle }: { collapsed: boolean; name: string; onToggle(): void }) {
+  const { t } = usePrefs()
+  return (
+    <button
+      type="button"
+      className="icon-button collapse-toggle"
+      aria-expanded={!collapsed}
+      aria-label={t(collapsed ? 'workout.expand' : 'workout.collapse', { name })}
+      onClick={onToggle}
+    >
+      <ChevronIcon open={!collapsed} />
+    </button>
+  )
+}
+
+/** Removes an exercise from the workout (asking first when it has sets). */
+async function removeFromWorkout(member: Member, name: string, t: ReturnType<typeof usePrefs>['t']) {
+  if (member.sets.length === 0 || (await askConfirm(t('workout.confirmRemoveExercise', { name }), { confirmLabel: t('common.remove') }))) {
+    await repo.removeWorkoutExercise(member.workoutExercise.id)
+  }
+}
+
+function ExerciseCard({
+  member,
+  workoutSets,
+  workoutExercises,
+  done,
+  collapsed,
+  onToggle,
+  dragHandle,
+}: {
+  member: Member
+  /** Every set and exercise of the workout, to know when rest starts. */
+  workoutSets: SetEntry[]
+  workoutExercises: WorkoutExercise[]
+  /** Every planned set ticked off (shown with a check; it follows the sets). */
+  done: boolean
+  /** Folded to its name and how many sets are done. */
+  collapsed: boolean
+  onToggle(): void
+  /** The handle that moves the exercise up or down. */
+  dragHandle?: DragHandle
+}) {
+  const prefs = usePrefs()
+  const { t, unit } = prefs
+  const { workoutExercise, exercise, sets } = member
+  const [past] = useExercisePast([member])
+  const { openExercise } = useNav()
+  const name = prefs.exName(exercise)
+
+  const setsDone = sets.filter(isDone).length
+  const setsPlanned = sets.filter((s) => !s.pending || s.reps > 0).length
+  const stepKg = fromDisplayWeight(WEIGHT_STEP[unit], unit)
+  // a drop set shows the number of the set it follows
+  const numbers: number[] = []
+  for (const s of sets) numbers.push((numbers.at(-1) ?? 0) + (s.drop ? 0 : 1))
+
+  return (
+    <section className={collapsed ? 'card collapsed' : 'card'}>
+      <div className="card-header exercise-header">
+        {dragHandle && <DragHandleButton handle={dragHandle} name={name} />}
+        <h2>
+          {done && <DoneMark />}
+          <button className="link-button" onClick={() => openExercise(exercise.id)}>
+            {name}
+          </button>
+        </h2>
+        {!collapsed && (
+          <button className="button small danger-text" onClick={() => void removeFromWorkout(member, name, t)}>
+            {t('workout.removeExercise')}
+          </button>
+        )}
+        <CollapseToggle collapsed={collapsed} name={name} onToggle={onToggle} />
+      </div>
+      {collapsed ? (
+        setsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.setsDone', { done: setsDone, total: setsPlanned })}</p>
+      ) : (
+        <>
+          <PastLines target={workoutExercise.target} past={past} />
+          {sets.length > 0 && (
+            <table className="sets">
+              <thead>
+                <tr>
+                  <th>{t('workout.set')}</th>
+                  <th>{prefs.unit}</th>
+                  <th>{t('workout.reps')}</th>
+                  <th>
+                    <span className="visually-hidden">{t('workout.done')}</span>
+                  </th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {sets.map((s, i) => (
+                  <Fragment key={s.id}>
+                    <SetRow
+                      set={s}
+                      index={numbers[i]}
+                      pr={past.prMarks[i]}
+                      locked={s.pending ? sets.slice(0, i).some((above) => above.pending) : sets.slice(i + 1).some((below) => !below.pending)}
+                      rests={() => restsAfter(s, workoutSets, workoutExercises)}
+                      restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
+                    />
+                    {/* after a set and its drops: where another drop would go */}
+                    {!sets[i + 1]?.drop && numbers[i] > 0 && (
+                      <tr className="add-drop-row">
+                        <td colSpan={5}>
+                          <button
+                            className="add-drop"
+                            onClick={() => void repo.addDropAfter(s.id, stepKg)}
+                            aria-label={t('workout.addDropAfter', { n: numbers[i] })}
+                          >
+                            ↳ {t('workout.addDropPrompt')}
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <button className="button" onClick={() => void repo.addSet(workoutExercise.id)}>
+            + {t('workout.addSet')}
+          </button>
         </>
       )}
     </section>
+  )
+}
+
+const LETTERS = 'ABCDEFGHIJ'
+
+/**
+ * A superset as one card: its exercises on top (A, B…), then its rounds, done in turn. Each round
+ * has a row per exercise (and its drops) and one check that ticks them all off and starts the rest.
+ */
+function SupersetCard({
+  members,
+  workoutExercises,
+  slotId,
+  done,
+  collapsed,
+  onToggle,
+  dragHandle,
+  onLeave,
+}: {
+  members: Member[]
+  workoutExercises: WorkoutExercise[]
+  /** Where the card is on the screen (its slot's id), for the screen to follow it. */
+  slotId: string
+  /** Every exercise done. */
+  done: boolean
+  collapsed: boolean
+  onToggle(): void
+  dragHandle?: DragHandle
+  /** Takes an exercise out of the superset. */
+  onLeave(workoutExerciseId: string, slotId: string): void
+}) {
+  const prefs = usePrefs()
+  const { t, unit, restAuto } = prefs
+  const timer = useRestTimer()
+  const { openExercise } = useNav()
+  const past = useExercisePast(members)
+  const names = members.map((m) => prefs.exName(m.exercise))
+  const title = names.join(' + ')
+  const rounds = supersetRounds(members.map((m) => ({ id: m.workoutExercise.id, sets: m.sets })))
+  const at = new Map(members.map((m, j) => [m.workoutExercise.id, j]))
+  const stepKg = fromDisplayWeight(WEIGHT_STEP[unit], unit)
+  const roundsDone = rounds.filter(roundDone).length
+  const roundsPlanned = rounds.filter((r) => r.parts.some((p) => p.sets.some((s) => !s.pending || s.reps > 0))).length
+
+  // rounds go in order: one waits for those above it, and a done one stays while one below is started
+  const locked = (k: number) =>
+    roundDone(rounds[k]) ? rounds.slice(k + 1).some((r) => r.parts.some((p) => p.sets.some((s) => !s.pending))) : rounds.slice(0, k).some((r) => !roundDone(r))
+  const toggleRound = (k: number) => {
+    const round = rounds[k]
+    const wasDone = roundDone(round)
+    if (locked(k) || (!wasDone && !roundReady(round))) return
+    // where the card is at the tap, before anything moves: the screen keeps it there if it finishes
+    lastTick = { id: slotId, spot: screenSpot(slotId), at: Date.now() }
+    const sets = round.parts.flatMap((p) => p.sets).filter((s) => (wasDone ? !s.pending : s.pending))
+    void repo.setManyDone(
+      sets.map((s) => s.id),
+      !wasDone,
+    )
+    // the rest after a round: its last exercise's prescription, else the default
+    if (!wasDone && restAuto) timer.start(restSecondsAfter(members[members.length - 1].workoutExercise.id, workoutExercises))
+  }
+  // a new round for every exercise (one that had fewer sets catches up)
+  const addRound = async () => {
+    for (const [j, m] of members.entries()) {
+      const own = supersetRounds([{ id: m.workoutExercise.id, sets: m.sets }]).length
+      for (let n = own; n <= rounds.length; n++) await repo.addSet(members[j].workoutExercise.id)
+    }
+  }
+
+  return (
+    <section className={['card superset superset-card', collapsed && 'collapsed'].filter(Boolean).join(' ')}>
+      <div className="card-header exercise-header">
+        {dragHandle && <DragHandleButton handle={dragHandle} name={title} />}
+        <h2 className="superset-title">
+          {done && <DoneMark />}
+          <span className="superset-tag">{t('superset.label')}</span>
+        </h2>
+        <CollapseToggle collapsed={collapsed} name={title} onToggle={onToggle} />
+      </div>
+      {members.map((m, j) => (
+        <div key={m.workoutExercise.id} className="superset-member">
+          <div className="superset-member-head">
+            <span className="member-letter" aria-hidden="true">
+              {LETTERS[j]}
+            </span>
+            <h3>
+              <button className="link-button" onClick={() => openExercise(m.exercise.id)}>
+                {names[j]}
+              </button>
+            </h3>
+            {/* in a superset, an exercise only leaves it; out of it, it can be removed from the workout */}
+            {!collapsed && !done && (
+              <button className="button small leave-superset" onClick={() => onLeave(m.workoutExercise.id, slotId)}>
+                {t('superset.leave')}
+              </button>
+            )}
+          </div>
+          {!collapsed && <PastLines target={m.workoutExercise.target} past={past[j]} />}
+        </div>
+      ))}
+      {collapsed ? (
+        roundsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.roundsDone', { done: roundsDone, total: roundsPlanned })}</p>
+      ) : (
+        <>
+          {rounds.length > 0 && (
+            <table className="sets rounds">
+              <thead>
+                <tr>
+                  <th />
+                  <th>{prefs.unit}</th>
+                  <th>{t('workout.reps')}</th>
+                  <th>
+                    <span className="visually-hidden">{t('workout.done')}</span>
+                  </th>
+                  <th />
+                </tr>
+              </thead>
+              {rounds.map((round, k) => {
+                const isDoneRound = roundDone(round)
+                const roundLabel = t('workout.round', { n: round.n })
+                // the round's check spans its rows (each set, and a "+ drop?" line after each exercise)
+                const rowCount = round.parts.reduce((n, p) => n + p.sets.length + 1, 0)
+                const isLocked = locked(k)
+                return (
+                  <tbody key={round.n} className={isDoneRound ? 'round round-done' : 'round'}>
+                    <tr className="round-head">
+                      <th colSpan={5} scope="rowgroup">
+                        {roundLabel}
+                      </th>
+                    </tr>
+                    {round.parts.map((part, p) => {
+                      const j = at.get(part.workoutExerciseId)!
+                      const all = members[j].sets
+                      const main = part.sets.find((s) => !s.drop) ?? part.sets[0]
+                      return (
+                        <Fragment key={part.workoutExerciseId}>
+                          {part.sets.map((s, i) => (
+                            <tr key={s.id} className={[!s.pending && 'set-done', s.drop && 'set-drop'].filter(Boolean).join(' ') || undefined}>
+                              <td className="set-index">
+                                {s.drop ? (
+                                  <span className="drop-mark" title={t('workout.drop')}>
+                                    ↘<span className="drop-label">{t('workout.drop')}</span>
+                                  </span>
+                                ) : (
+                                  <span className="member-letter small">{LETTERS[j]}</span>
+                                )}
+                                <PrTag pr={past[j].prMarks[all.indexOf(s)] ?? []} />
+                              </td>
+                              <SetFields set={s} label={`${roundLabel} · ${names[j]}${s.drop ? ` · ${t('workout.drop')}` : ''}`} />
+                              {p === 0 && i === 0 && (
+                                <td rowSpan={rowCount} className="round-check">
+                                  <button
+                                    className={isDoneRound ? 'check-button checked' : 'check-button'}
+                                    aria-pressed={isDoneRound}
+                                    aria-label={`${roundLabel}: ${t('workout.done')}`}
+                                    title={isLocked ? t(isDoneRound ? 'workout.undoRoundInOrder' : 'workout.roundInOrder') : undefined}
+                                    disabled={isLocked || (!isDoneRound && !roundReady(round))}
+                                    onClick={() => toggleRound(k)}
+                                  >
+                                    ✓
+                                  </button>
+                                </td>
+                              )}
+                              <td>
+                                <button className="icon-button small-icon" aria-label={t('workout.deleteSet')} onClick={() => void repo.deleteSet(s.id)}>
+                                  ✕
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                          <tr className="add-drop-row">
+                            <td colSpan={3}>
+                              <button
+                                className="add-drop"
+                                onClick={() => void repo.addDropAfter(main.id, stepKg)}
+                                aria-label={t('workout.addDropAfterRound', { n: round.n, name: names[j] })}
+                              >
+                                ↳ {t('workout.addDropPrompt')}
+                              </button>
+                            </td>
+                            <td />
+                          </tr>
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                )
+              })}
+            </table>
+          )}
+          <button className="button" onClick={() => void addRound()}>
+            + {t('workout.addRound')}
+          </button>
+        </>
+      )}
+    </section>
+  )
+}
+
+function PrTag({ pr }: { pr: PrKind[] }) {
+  const { t } = usePrefs()
+  if (pr.length === 0) return null
+  return (
+    <span className="tag pr" title={pr.map((k) => t(k === 'weight' ? 'pr.weight' : 'pr.e1rm')).join(' · ')}>
+      {t('pr.badge')}
+    </span>
+  )
+}
+
+/** A set's weight and reps, filled in as it is done. */
+function SetFields({ set, label }: { set: SetEntry; label: string }) {
+  const prefs = usePrefs()
+  const { t, unit } = prefs
+  return (
+    <>
+      <td>
+        <NumberField
+          ariaLabel={`${label}: ${unit}`}
+          value={toDisplayWeight(set.weightKg, unit)}
+          format={(v) => prefs.num(v)}
+          onCommit={(v) => void repo.updateSet(set.id, { weightKg: fromDisplayWeight(v, unit) })}
+          live
+        />
+      </td>
+      <td>
+        <NumberField
+          integer
+          ariaLabel={`${label}: ${t('workout.reps')}`}
+          value={set.reps}
+          format={(v) => String(v)}
+          onCommit={(v) => void repo.updateSet(set.id, { reps: v })}
+          live
+        />
+      </td>
+    </>
   )
 }
 
@@ -1185,12 +1541,12 @@ function SetRow({
    * done set cannot be unticked while one below it is done.
    */
   locked: boolean
-  /** Whether ticking this set off starts the rest (not before a drop or mid-superset). */
+  /** Whether ticking this set off starts the rest (not before a drop). */
   rests(): boolean
   restSeconds?: number
 }) {
   const prefs = usePrefs()
-  const { t, unit, restAuto } = prefs
+  const { t, restAuto } = prefs
   const timer = useRestTimer()
   const done = !set.pending
   const label = `${t('workout.set')} ${index}${set.drop ? ` · ${t('workout.drop')}` : ''}`
@@ -1214,31 +1570,9 @@ function SetRow({
         ) : (
           index
         )}
-        {pr.length > 0 && (
-          <span className="tag pr" title={pr.map((k) => t(k === 'weight' ? 'pr.weight' : 'pr.e1rm')).join(' · ')}>
-            {t('pr.badge')}
-          </span>
-        )}
+        <PrTag pr={pr} />
       </td>
-      <td>
-        <NumberField
-          ariaLabel={`${label}: ${unit}`}
-          value={toDisplayWeight(set.weightKg, unit)}
-          format={(v) => prefs.num(v)}
-          onCommit={(v) => void repo.updateSet(set.id, { weightKg: fromDisplayWeight(v, unit) })}
-          live
-        />
-      </td>
-      <td>
-        <NumberField
-          integer
-          ariaLabel={`${label}: ${t('workout.reps')}`}
-          value={set.reps}
-          format={(v) => String(v)}
-          onCommit={(v) => void repo.updateSet(set.id, { reps: v })}
-          live
-        />
-      </td>
+      <SetFields set={set} label={label} />
       <td>
         <button
           className={done ? 'check-button checked' : 'check-button'}

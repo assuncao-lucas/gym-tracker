@@ -119,3 +119,46 @@ export function dropWeight(weightKg: number, stepKg: number): number {
   const rounded = Math.floor(target / stepKg + 1e-9) * stepKg
   return Math.max(0, rounded >= weightKg ? weightKg - stepKg : rounded)
 }
+
+/** One exercise's part of a superset round: its set for the round and the drops right after it. */
+export interface RoundPart {
+  workoutExerciseId: string
+  sets: SetEntry[]
+}
+
+/** A round of a superset: each exercise's set for it, in the superset's order. */
+export interface Round {
+  n: number
+  parts: RoundPart[]
+}
+
+/**
+ * The rounds of a superset, done in turn: round n holds each exercise's n-th set (with its drops).
+ * When the exercises have different numbers of sets, the extra rounds hold only those still with one.
+ */
+export function supersetRounds(members: readonly { id: string; sets: readonly SetEntry[] }[]): Round[] {
+  const per = members.map((m) => {
+    const groups: SetEntry[][] = []
+    for (const s of [...m.sets].sort(byOrder)) {
+      const last = groups.at(-1)
+      if (s.drop && last) last.push(s)
+      else groups.push([s])
+    }
+    return groups
+  })
+  const count = Math.max(0, ...per.map((g) => g.length))
+  return Array.from({ length: count }, (_, r) => ({
+    n: r + 1,
+    parts: members.flatMap((m, j) => (per[j][r] ? [{ workoutExerciseId: m.id, sets: per[j][r] }] : [])),
+  }))
+}
+
+/** Every set of the round ticked off. */
+export function roundDone(round: Round): boolean {
+  return round.parts.every((p) => p.sets.every((s) => !s.pending))
+}
+
+/** Every set of the round has reps filled in: it can be ticked off. */
+export function roundReady(round: Round): boolean {
+  return round.parts.every((p) => p.sets.every((s) => s.reps > 0))
+}

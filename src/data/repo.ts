@@ -237,6 +237,36 @@ export class Repo {
     })
   }
 
+  /**
+   * Takes an exercise out of its superset; the others stay together. It goes right after them (or
+   * stays put when first or last), on its own.
+   */
+  async leaveSuperset(workoutExerciseId: string) {
+    await this.db.transaction('rw', this.db.workoutExercises, async () => {
+      const we = await this.db.workoutExercises.get(workoutExerciseId)
+      if (!alive(we)) return
+      const all = await this.workoutExercises(we.workoutId)
+      const i = all.findIndex((x) => x.id === workoutExerciseId)
+      const links = linksFromSupersetIds(all)
+      if (i < 0 || !(links[i - 1] || links[i])) return
+      let last = i
+      while (links[last]) last++
+      const ordered = all.filter((x) => x.id !== workoutExerciseId)
+      // first in its superset: it stays first, before the others; otherwise right after them
+      const at = links[i - 1] ? last : i
+      ordered.splice(at, 0, all[i])
+      const newLinks = linksFromSupersetIds(ordered)
+      if (at > 0) newLinks[at - 1] = false
+      if (at < newLinks.length) newLinks[at] = false
+      const ids = supersetIdsFor(ordered, newLinks, newId)
+      const now = Date.now()
+      for (const [order, x] of ordered.entries()) {
+        const supersetId = ids.get(x.id)
+        if (x.order !== order || x.supersetId !== supersetId) await this.db.workoutExercises.update(x.id, { order, supersetId, updatedAt: now })
+      }
+    })
+  }
+
   /** Joins an exercise with the next one in a superset, or separates them. */
   async linkWithNext(workoutExerciseId: string, linked: boolean) {
     await this.db.transaction('rw', this.db.workoutExercises, async () => {
@@ -482,6 +512,14 @@ export class Repo {
   /** Ticks a set off as done (or back to planned). */
   async setDone(id: string, done: boolean) {
     await this.db.sets.update(id, { pending: done ? undefined : true, updatedAt: Date.now() })
+  }
+
+  /** Ticks off (or unticks) several sets at once, such as a superset's round. */
+  async setManyDone(ids: readonly string[], done: boolean) {
+    await this.db.transaction('rw', this.db.sets, async () => {
+      const now = Date.now()
+      for (const id of ids) await this.db.sets.update(id, { pending: done ? undefined : true, updatedAt: now })
+    })
   }
 
   async deleteSet(id: string) {

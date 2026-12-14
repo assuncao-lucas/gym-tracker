@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import { markPersonalRecords, personalRecords, summarizeSessions } from '../domain/progress'
 import { isDone } from '../domain/types'
+import { linksFromSupersetIds } from '../domain/superset'
 import { newId, openDatabase } from './db'
 import { Repo } from './repo'
 
@@ -34,6 +35,18 @@ describe('Repo', () => {
 
     // Adding it again returns the same entry instead of a duplicate.
     expect((await repo.addExerciseToActiveWorkout(created.id)).id).toBe(we.id)
+  })
+
+  it('ticks off and unticks several sets at once', async () => {
+    const bench = await exerciseId('benchPress')
+    const w = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(w.id, bench)
+    const a = await repo.addSet(we.id)
+    const b = await repo.addSet(we.id)
+    await repo.setManyDone([a.id, b.id], true)
+    expect((await repo.workoutSets(w.id)).map((s) => s.pending)).toEqual([undefined, undefined])
+    await repo.setManyDone([b.id], false)
+    expect((await repo.workoutSets(w.id)).map((s) => s.pending)).toEqual([undefined, true])
   })
 
   it('pre-fills new sets from the previous set, then from last time', async () => {
@@ -349,6 +362,39 @@ describe('Repo supersets and drop sets', () => {
     expect(wes.find((x) => x.id === wa.id)!.supersetId).toBeUndefined()
     expect(wes.find((x) => x.id === wb.id)!.supersetId).toBe(wes.find((x) => x.id === wc.id)!.supersetId)
     expect(wes.find((x) => x.id === wb.id)!.supersetId).toBeDefined()
+  })
+
+  it('takes an exercise out of its superset, the others staying together', async () => {
+    const [a, b, c, d] = await Promise.all(['benchPress', 'barbellRow', 'squat', 'dumbbellFly'].map(exerciseId))
+    const w = await repo.startWorkout()
+    const [wa, wb, wc, wd] = [
+      await repo.addExerciseToWorkout(w.id, a),
+      await repo.addExerciseToWorkout(w.id, b),
+      await repo.addExerciseToWorkout(w.id, c),
+      await repo.addExerciseToWorkout(w.id, d),
+    ]
+    await repo.linkWithNext(wa.id, true)
+    await repo.linkWithNext(wb.id, true)
+    const shape = async () => {
+      const wes = await repo.workoutExercises(w.id)
+      return [wes.map((x) => x.id), linksFromSupersetIds(wes)]
+    }
+    // from the middle: it goes right after the others
+    await repo.leaveSuperset(wb.id)
+    expect(await shape()).toEqual([
+      [wa.id, wc.id, wb.id, wd.id],
+      [true, false, false],
+    ])
+    // the first of two: it stays put, and the superset is gone
+    await repo.leaveSuperset(wa.id)
+    expect(await shape()).toEqual([
+      [wa.id, wc.id, wb.id, wd.id],
+      [false, false, false],
+    ])
+    expect((await repo.workoutExercises(w.id)).every((x) => x.supersetId === undefined)).toBe(true)
+    // on its own already: nothing changes
+    await repo.leaveSuperset(wd.id)
+    expect((await shape())[0]).toEqual([wa.id, wc.id, wb.id, wd.id])
   })
 
   it('reorders the exercises of a workout, keeping supersets', async () => {
