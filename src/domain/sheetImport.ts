@@ -199,7 +199,14 @@ export function parseRoutineSheet(rows: readonly (readonly string[])[]): SheetRe
     for (let i = 0; i < labels.length; ) {
       let j = i + 1
       while (labels[i] && j < labels.length && labels[j] === labels[i]) j++
-      if (j - i > 1) routine.supersets.push(Array.from({ length: j - i }, (_, k) => i + k))
+      if (j - i > 1) {
+        routine.supersets.push(Array.from({ length: j - i }, (_, k) => i + k))
+        // a near-zero rest before the next exercise of the superset is not a rest (it comes after the round)
+        for (let k = i; k < j - 1; k++) {
+          const { restSeconds, ...target } = routine.items[k].target
+          if (restSeconds !== undefined && restSeconds <= 5) routine.items[k] = { ...routine.items[k], target }
+        }
+      }
       i = j
     }
     return routine

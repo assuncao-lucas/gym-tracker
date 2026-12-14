@@ -16,6 +16,9 @@ const readFromSunday = () => {
   }
 }
 
+/** At most this many routines on one day of the plan. */
+const MAX_PER_DAY = 3
+
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
 
 /** "2026-12-31" for a date input, from the start of a day. */
@@ -132,7 +135,8 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
                       </button>
                     </span>
                   ))}
-                  {others.length > 0 && (
+                  {onDay.length >= MAX_PER_DAY && <span className="muted small">{t('week.max', { count: MAX_PER_DAY })}</span>}
+                  {others.length > 0 && onDay.length < MAX_PER_DAY && (
                     <select
                       className="week-add"
                       aria-label={t('week.addTo', { day: name })}
@@ -202,16 +206,51 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
   )
 }
 
-/** Today's planned routines on the start screen, each with Start. */
-export function TodayCard({ routines, onOpen, onStart }: { routines: Routine[]; onOpen(routine: Routine): void; onStart(id: string): void }) {
-  const { t, lang } = usePrefs()
+/** A workout finished today, for the start screen. */
+export interface DoneToday {
+  id: string
+  /** Its routines' names, or "free workout". */
+  label: string
+  startedAt: number
+}
+
+/**
+ * Today on the start screen: the workouts already finished today (each opens its summary), then
+ * the routines planned for today and not done yet, each with Start.
+ */
+export function TodayCard({
+  routines,
+  done,
+  onOpen,
+  onStart,
+  onOpenWorkout,
+}: {
+  routines: Routine[]
+  done: DoneToday[]
+  onOpen(routine: Routine): void
+  onStart(id: string): void
+  onOpenWorkout(id: string): void
+}) {
+  const prefs = usePrefs()
+  const { t, lang } = prefs
   const [day] = useState(() => new Date().getDay())
-  if (routines.length === 0) return null
+  if (routines.length === 0 && done.length === 0) return null
+  const dayName = weekdayName(lang, day)
   return (
-    <section className="card today-card" aria-label={t('week.today')}>
+    <section className="card today-card" aria-label={done.length ? t('week.todayTitle') : t('week.today')}>
       <p className="today-title">
-        {t('week.today')}, {weekdayName(lang, day)}
+        {done.length ? t('week.todayTitle') : t('week.today')}, {dayName}
       </p>
+      {done.map((w) => (
+        <button key={w.id} className="today-done" onClick={() => onOpenWorkout(w.id)} aria-label={t('week.openSummary', { name: w.label })}>
+          <span className="today-check" aria-hidden="true">
+            ✓
+          </span>
+          <span className="today-done-name">{w.label}</span>
+          <span className="muted small">{prefs.time(w.startedAt)}</span>
+        </button>
+      ))}
+      {done.length > 0 && routines.length > 0 && <p className="today-subtitle">{t('week.plannedLabel')}</p>}
       {routines.map((r) => (
         <div key={r.id} className="today-routine">
           <button className="link-button today-routine-name" onClick={() => onOpen(r)}>

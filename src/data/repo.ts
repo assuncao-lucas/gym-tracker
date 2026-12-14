@@ -122,6 +122,26 @@ export class Repo {
     return all.filter((w) => alive(w) && w.finishedAt !== undefined)
   }
 
+  /**
+   * The workouts finished since `since` (epoch ms), oldest first, each with the routines it was
+   * loaded from and its exercises in order.
+   */
+  async finishedSince(since: number): Promise<{ workout: Workout; routineIds: string[]; exerciseIds: string[] }[]> {
+    const workouts = (await this.db.workouts.where('startedAt').aboveOrEqual(since).toArray())
+      .filter((w) => alive(w) && w.finishedAt !== undefined)
+      .sort((a, b) => a.startedAt - b.startedAt)
+    return Promise.all(
+      workouts.map(async (workout) => {
+        const wes = (await this.db.workoutExercises.where({ workoutId: workout.id }).toArray()).filter(alive).sort(byOrder)
+        return {
+          workout,
+          routineIds: [...new Set(wes.map((we) => we.routineId).filter((id): id is string => !!id))],
+          exerciseIds: wes.map((we) => we.exerciseId),
+        }
+      }),
+    )
+  }
+
   /** Returns the workout in progress, starting one if there is none. */
   async startWorkout(): Promise<Workout> {
     return this.db.transaction('rw', this.db.workouts, async () => {

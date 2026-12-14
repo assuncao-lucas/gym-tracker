@@ -23,7 +23,7 @@ import { RoutineImport, type ImportSource } from '../ui/RoutineImport'
 import { SheetImport } from '../ui/SheetImport'
 import { Prescription } from '../ui/Prescription'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
-import { filterByGroup, routinesForDay, weekdayName } from '../domain/weekdays'
+import { filterByGroup, routinesForDay, startOfDay, weekdayName } from '../domain/weekdays'
 import { RoutineChips } from '../ui/RoutineChips'
 import { RoutineDetails, RoutinePlan } from '../ui/RoutineDetails'
 import { TodayCard, WeekPlanner } from '../ui/WeekPlan'
@@ -118,7 +118,17 @@ function StartScreen() {
   // the muscle group the routine list shows (a routine is under each group it works)
   const [group, setGroup] = useState<MuscleGroup>()
   const filtered = filterByGroup(routines, exerciseById, group)
-  const today = routinesForDay(routines)
+  // today: the workouts already finished (to open their summary), and the planned routines not done yet
+  const [dayStart] = useState(() => startOfDay(Date.now()))
+  const finishedToday = useLiveQuery(() => repo.finishedSince(dayStart), [dayStart], [])
+  const doneRoutineIds = new Set(finishedToday.flatMap((f) => f.routineIds))
+  const today = routinesForDay(routines).filter((r) => !doneRoutineIds.has(r.id))
+  const doneToday = finishedToday.map((f) => ({
+    id: f.workout.id,
+    label: f.routineIds.map((id) => routines.find((r) => r.id === id)?.name).filter(Boolean).join(' + ') || t('firstSteps.free'),
+    startedAt: f.workout.startedAt,
+  }))
+  const [summaryOf, setSummaryOf] = useState<string>()
   const startRoutine = (id: string) => void repo.startRoutine(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
   const intro = useIntro()
   // Nothing recorded yet: show where to start instead of the routines' explanation.
@@ -139,7 +149,7 @@ function StartScreen() {
         </div>
         <HeroLine text={t('workout.heroLine')} />
       </div>
-      <TodayCard routines={today} onOpen={(r) => setViewingId(r.id)} onStart={startRoutine} />
+      <TodayCard routines={today} done={doneToday} onOpen={(r) => setViewingId(r.id)} onStart={startRoutine} onOpenWorkout={setSummaryOf} />
       <button className="button primary large" data-tour="start" onClick={() => setChoosingStart(true)}>
         {t('workout.startNew')}
       </button>
@@ -261,6 +271,7 @@ function StartScreen() {
         />
       )}
       {importing && <RoutineImport source={importing} onClose={() => setImporting(null)} />}
+      {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
       {planning && <WeekPlanner routines={routines} onOpen={(r) => setViewingId(r.id)} onClose={() => setPlanning(false)} />}
       {viewing && (
         <RoutineDetails

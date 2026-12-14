@@ -80,6 +80,16 @@ describe('rest after a set', () => {
     expect(restSecondsAfter('c', wes)).toBeUndefined()
   })
 
+  it('rests when the round is complete, whatever order its exercises were done in', () => {
+    // b's first set done before a's: ticking a's first set closes the round
+    const sets = [set('a1', 'a', 0, { pending: true }), set('a2', 'a', 1, { pending: true }), set('b1', 'b', 0), set('b2', 'b', 1, { pending: true })]
+    expect(restsAfter(sets[2], sets.map((s) => (s.id === 'b1' ? { ...s, pending: true } : s)), wes)).toBe(false) // b first: a still owes round 1
+    expect(restsAfter(sets[0], sets, wes)).toBe(true) // then a: round 1 complete
+    // uneven: a has a third set, b only two; a's third rests at once
+    const uneven = [set('a1', 'a', 0), set('a2', 'a', 1), set('a3', 'a', 2, { pending: true }), set('b1', 'b', 0), set('b2', 'b', 1)]
+    expect(restsAfter(uneven[2], uneven, wes)).toBe(true)
+  })
+
   it('does not rest before a planned drop set', () => {
     const sets = [set('c1', 'c', 0), set('c2', 'c', 1, { drop: true, pending: true })]
     expect(restsAfter(sets[0], sets, wes)).toBe(false)

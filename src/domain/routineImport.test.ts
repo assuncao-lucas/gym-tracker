@@ -65,6 +65,44 @@ Obs: 1x20
 1x10+ 2 rest pause (10 segundos entre)
 Baixe o aplicativo O Personal Digital para ter acesso à esse treino de modo interativo.`.split('\n')
 
+describe('supersets in a trainer sheet ("Conjugado com")', () => {
+  const block = (name: string, rest: string, ...extra: string[]) => [name, 'Series: 3', 'Repetição: 10', 'Velocidade: Moderado', `Descanso: ${rest}`, ...extra]
+  const r = parseRoutineText([
+    'Treino X',
+    ...block('Exercício A', '01:00'),
+    ...block('Exercício B', '01:00'),
+    ...block('Exercício C', '00:01', 'Conjugado com Exercício B'), // its partner is above it
+    ...block('Exercício D', '01:00'),
+    'Exercício E',
+    'Series: 3',
+    'Duração: 01:30',
+    'Descanso: 00:01',
+    'Conjugado com Exercício F', // its partner is below it, on the next page
+    'Baixe o aplicativo O Personal Digital para ter acesso à esse treino de modo interativo.',
+    ...block('Exercício F', '01:00'),
+  ])!
+
+  it('puts each pair together, the one that names its partner first', () => {
+    expect(r.items.map((i) => i.name)).toEqual(['Exercício A', 'Exercício C', 'Exercício B', 'Exercício D', 'Exercício E', 'Exercício F'])
+    expect(r.supersets).toEqual([
+      [1, 2],
+      [4, 5],
+    ])
+  })
+
+  it('drops the near-zero rest before the partner and keeps the round rest', () => {
+    expect(r.items[1].target.restSeconds).toBeUndefined()
+    expect(r.items[2].target.restSeconds).toBe(60)
+    expect(r.items[4].target).toEqual({ sets: 3, notes: 'Duração: 01:30' })
+  })
+
+  it('ignores a partner that is not on the sheet', () => {
+    const lone = parseRoutineText(['Treino', ...block('A', '00:01', 'Conjugado com Z'), ...block('B', '01:00')])!
+    expect(lone.supersets).toEqual([])
+    expect(lone.items.map((i) => i.name)).toEqual(['A', 'B'])
+  })
+})
+
 describe('parseRoutineText', () => {
   const routine = parseRoutineText(SHEET)!
 

@@ -13,26 +13,38 @@ export interface ImportedRoutine {
 }
 
 const SETS = /^s[ée]ries?\s*:\s*(\d+)/i
-const FIELD = /^(repeti[çc][ãa]o|repeti[çc][õo]es|velocidade|descanso|obs)\s*:\s*(.*)$/i
+const FIELD = /^(repeti[çc][ãa]o|repeti[çc][õo]es|velocidade|descanso|dura[çc][ãa]o|obs)\s*:\s*(.*)$/i
+/** "Conjugado com Crucifixo…": done in turn with that exercise (a superset). */
+const PAIRED = /^conjugad[oa]s?\s+com\s+(.+)$/i
 const FOOTER = /^baixe o aplicativo/i
 const HEADER = /^(data\/hora|exerc[íi]cios)\b/i
 
 /**
  * Reads the text of a routine exported by "O Personal Digital": a title line, then one block per
- * exercise — its name, "Series: 3", "Repetição: 12", "Velocidade: Moderado", "Descanso: 01:00" and
- * an optional "Obs: …" that may run over several lines. Returns null when no exercise is found.
+ * exercise — its name, "Series: 3", "Repetição: 12", "Velocidade: Moderado", "Descanso: 01:00", an
+ * optional "Obs: …" that may run over several lines, and an optional "Conjugado com ‹exercise›"
+ * (a superset with that exercise, above or below it; see pairSupersets). Returns null when no
+ * exercise is found.
  */
-export function parseRoutineText(lines: readonly string[]): ImportedRoutine | null {
+export function parseRoutineText(lines: readonly string[]): (ImportedRoutine & { supersets: number[][] }) | null {
   const text = lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l && !FOOTER.test(l))
   const starts = text.flatMap((line, i) => (i > 0 && SETS.test(line) ? [i - 1] : []))
   if (starts.length === 0) return null
 
+  // for each item, the name of the exercise it is done in turn with
+  const pairedWith: (string | undefined)[] = []
   const items = starts.map((start, n): ImportedItem => {
     const end = n + 1 < starts.length ? starts[n + 1] : text.length
     const target: ExerciseTarget = { sets: Number(SETS.exec(text[start + 1])![1]) }
     const notes: string[] = []
     let inNotes = false
     for (const line of text.slice(start + 2, end)) {
+      const paired = PAIRED.exec(line)
+      if (paired) {
+        pairedWith[n] = paired[1]
+        inNotes = false
+        continue
+      }
       const field = FIELD.exec(line)
       if (!field) {
         // a continuation of "Obs:": a lower-case start continues the sentence, anything else is a new line
@@ -47,6 +59,8 @@ export function parseRoutineText(lines: readonly string[]): ImportedRoutine | nu
       } else if (key === 'descanso') {
         const rest = /^(\d{1,2}):(\d{2})$/.exec(value)
         if (rest) target.restSeconds = Number(rest[1]) * 60 + Number(rest[2])
+      } else if (key.startsWith('dura')) {
+        if (value) notes.push(`${label}: ${value}`)
       } else if (key === 'velocidade') {
         if (value && normalizeForSearch(value) !== 'moderado') notes.push(`${label}: ${value}`)
       } else if (value) {
@@ -58,7 +72,57 @@ export function parseRoutineText(lines: readonly string[]): ImportedRoutine | nu
   })
 
   const title = text[0] && !SETS.test(text[1] ?? '') && !HEADER.test(text[0]) ? text[0] : ''
-  return { name: title, items }
+  return { name: title, ...pairSupersets(items, pairedWith) }
+}
+
+/**
+ * Supersets from "Conjugado com" lines: each item that names a partner is done first, the partner
+ * right after it (the sheet gives the first one a rest of a second or so: the rest comes after the
+ * round), wherever the partner was. Pairs that share an exercise make one longer superset. Names
+ * that match no other item are left alone.
+ */
+export function pairSupersets(items: readonly ImportedItem[], pairedWith: readonly (string | undefined)[]): { items: ImportedItem[]; supersets: number[][] } {
+  const byName = new Map(items.map((item, i) => [key(item.name), i]))
+  // next[i]: the item done right after item i in its superset
+  const next = new Map<number, number>()
+  const hasPrevious = new Set<number>()
+  pairedWith.forEach((name, i) => {
+    const j = name === undefined ? undefined : byName.get(key(name))
+    if (j === undefined || j === i || next.has(i) || hasPrevious.has(j)) return
+    // no loops: j must not already lead back to i
+    for (let k: number | undefined = j; k !== undefined; k = next.get(k)) if (k === i) return
+    next.set(i, j)
+    hasPrevious.add(j)
+  })
+  const order: number[] = []
+  const supersets: number[][] = []
+  const placed = new Set<number>()
+  items.forEach((_, i) => {
+    if (placed.has(i)) return
+    // the run this item belongs to, from its first exercise
+    let head = i
+    while (hasPrevious.has(head)) head = [...next].find(([, to]) => to === head)![0]
+    const run: number[] = []
+    for (let k: number | undefined = head; k !== undefined && !placed.has(k); k = next.get(k)) {
+      run.push(k)
+      placed.add(k)
+    }
+    if (run.length > 1) supersets.push(run.map((_, r) => order.length + r))
+    order.push(...run)
+  })
+  const inRun = new Set(supersets.flatMap((run) => run.slice(0, -1)))
+  return {
+    items: order.map((i, at) => {
+      const item = items[i]
+      // the near-zero rest before the partner is not a rest
+      if (inRun.has(at) && (item.target.restSeconds ?? 0) <= 5) {
+        const { restSeconds: _r, ...target } = item.target
+        return { ...item, target }
+      }
+      return item
+    }),
+    supersets,
+  }
 }
 
 const key = (name: string) => normalizeForSearch(name).replace(/\s+/g, ' ')

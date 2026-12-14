@@ -75,17 +75,29 @@ const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.orde
 
 /**
  * Whether ticking off this set starts the rest timer. Not when a planned drop set follows it, nor
- * when a later exercise of its superset still has a set to do: rest comes after the round.
+ * in the middle of a superset's round: rest comes once every exercise of the superset has done this
+ * round's set (or has no set left to do), in whatever order they were done.
  */
 export function restsAfter(set: SetEntry, sets: readonly SetEntry[], workoutExercises: readonly WorkoutExercise[]): boolean {
   const mine = sets.filter((s) => s.workoutExerciseId === set.workoutExerciseId).sort(byOrder)
   const next = mine[mine.findIndex((s) => s.id === set.id) + 1]
   if (next?.drop && next.pending) return false
+  // the round: this set's place among the exercise's sets (drop sets go with the set before them)
+  const round = mine.filter((s) => !s.drop && s.order <= set.order).length
   const ordered = [...workoutExercises].sort(byOrder)
   const links = linksFromSupersetIds(ordered)
-  for (let j = ordered.findIndex((we) => we.id === set.workoutExerciseId); j >= 0 && links[j]; j++) {
-    const later = ordered[j + 1]
-    if (sets.some((s) => s.workoutExerciseId === later.id && s.pending && !s.drop && s.reps > 0)) return false
+  const at = ordered.findIndex((we) => we.id === set.workoutExerciseId)
+  if (at < 0) return true
+  let first = at
+  while (first > 0 && links[first - 1]) first--
+  let last = at
+  while (links[last]) last++
+  for (const other of ordered.slice(first, last + 1)) {
+    if (other.id === set.workoutExerciseId) continue
+    const main = sets.filter((s) => s.workoutExerciseId === other.id && !s.drop && !s.deletedAt)
+    const done = main.filter((s) => !s.pending).length
+    const left = main.some((s) => s.pending && s.reps > 0)
+    if (done < round && left) return false
   }
   return true
 }

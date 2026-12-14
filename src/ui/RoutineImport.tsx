@@ -23,6 +23,8 @@ interface Row {
   target: ExerciseTarget
   /** The user chose to create it even though similar exercises exist. */
   keepNew?: boolean
+  /** Found in the catalogue under its own name: no similar ones to offer. */
+  matched?: boolean
 }
 
 /** What to import: a trainer's PDF ("O Personal Digital"), or routines read from the sheet template. */
@@ -51,7 +53,7 @@ async function reviewOf(routine: SheetRoutine, name: string, index: number, tota
     supersets: routine.supersets,
     rows: routine.items.map((item) => {
       const match = matchExercise(known, item.name)
-      return { name: item.name, choice: match?.id ?? NEW, group: match?.muscleGroup ?? guessMuscleGroup(item.name), target: item.target }
+      return { name: item.name, choice: match?.id ?? NEW, group: match?.muscleGroup ?? guessMuscleGroup(item.name), target: item.target, matched: !!match }
     }),
   }
 }
@@ -69,6 +71,8 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
   const [saving, setSaving] = useState(false)
   // the row whose prescription is open for editing
   const [open, setOpen] = useState<number | null>(null)
+  // rows (with similar exercises) whose full catalogue list is open
+  const [browsing, setBrowsing] = useState<ReadonlySet<number>>(new Set())
 
   // the routines to review, in order (one for a PDF)
   const [routines, setRoutines] = useState<SheetRoutine[]>([])
@@ -93,7 +97,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
           if (!cancelled) setState({ phase: 'failed', reason: 'empty' })
           return
         }
-        list = [{ ...parsed, name: parsed.name || source.file.name.replace(/\.pdf$/i, ''), supersets: [] }]
+        list = [{ ...parsed, name: parsed.name || source.file.name.replace(/\.pdf$/i, '') }]
       }
       const review = await reviewOf(list[0], nameOf(list[0], 0, list.length), 0, list.length)
       if (cancelled) return
@@ -123,10 +127,12 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
     setState({ ...state, rows: state.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) })
   const active = exercises.filter((e) => !e.archived)
   const groups = groupByMuscle(prefs, active)
-  // A new exercise that looks like ones already there is a conflict until the user picks one of
-  // them or keeps it as new; saving waits for every conflict.
-  const similarByRow = state.rows.map((row) => (row.choice === NEW ? findSimilarExercises(active, [row.name], new Set(), 3) : []))
-  const conflicts = state.rows.filter((row, i) => similarByRow[i].length > 0 && !row.keepNew).length
+  // A name not in the catalogue that looks like exercises already there is a conflict until the user
+  // picks one of them (or another) or chooses to create it; saving waits for every conflict.
+  const similarByRow = state.rows.map((row) => (row.matched ? [] : findSimilarExercises(active, [row.name], new Set(), 3)))
+  const isConflict = (row: Row, i: number) => similarByRow[i].length > 0 && row.choice === NEW && !row.keepNew
+  const conflicts = state.rows.filter(isConflict).length
+  const keepAllNew = () => setState({ ...state, rows: state.rows.map((row, i) => (isConflict(row, i) ? { ...row, keepNew: true } : row)) })
   const canSave = state.name.trim() !== '' && state.rows.length > 0 && conflicts === 0 && !saving
   const last = state.index + 1 >= state.total
   // the next routine (its exercises are matched again, so ones just created are reused), or done
@@ -168,28 +174,74 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
         <ol className="list import-rows">
           {state.rows.map((row, i) => {
             const similar = similarByRow[i]
-            const conflict = similar.length > 0 && !row.keepNew
+            const conflict = isConflict(row, i)
+            // with similar exercises: a choice between them and a new one; the full list on request
+            const choosing = similar.length > 0
+            const listed = !choosing || browsing.has(i) || (row.choice !== NEW && !similar.some((e) => e.id === row.choice))
             return (
               <li key={i} className={conflict ? 'import-row conflict' : 'import-row'}>
                 {inSuperset.has(i) && <span className="muted small import-superset">{t('routineImport.superset')}</span>}
                 <span className="import-source">{row.name}</span>
+                {choosing && (
+                  <fieldset className="import-choice">
+                    <legend className={conflict ? 'import-choice-title conflict' : 'import-choice-title'}>{t('routineImport.whichOne')}</legend>
+                    {similar.map((e) => (
+                      <label key={e.id} className="import-option">
+                        <input type="radio" name={`import-${i}`} checked={row.choice === e.id} onChange={() => update(i, { choice: e.id, keepNew: false })} />
+                        <span className="import-option-body">
+                          <span>
+                            <span className="muted small">{t('routineImport.useExisting')}</span> <strong>{prefs.exName(e)}</strong>
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                    <label className="import-option">
+                      <input type="radio" name={`import-${i}`} checked={row.choice === NEW && !!row.keepNew} onChange={() => update(i, { choice: NEW, keepNew: true })} />
+                      <span className="import-option-body">
+                        <span>
+                          <span className="muted small">{t('routineImport.createNewLabel')}</span> <strong>{row.name}</strong>
+                        </span>
+                        {row.choice === NEW && row.keepNew && (
+                          <select
+                            aria-label={`${row.name}: ${t('exerciseForm.muscleGroup')}`}
+                            value={row.group}
+                            onChange={(e) => update(i, { group: e.target.value as MuscleGroup })}
+                          >
+                            {MUSCLE_GROUPS.map((g) => (
+                              <option key={g} value={g}>
+                                {t(`muscle.${g}`)}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </span>
+                    </label>
+                    {!listed && (
+                      <button type="button" className="link-button small import-browse" onClick={() => setBrowsing(new Set(browsing).add(i))}>
+                        {t('routineImport.otherExercise')}
+                      </button>
+                    )}
+                  </fieldset>
+                )}
+                {listed && (
                 <select
-                  aria-label={`${row.name}: ${t('routineImport.exercise')}`}
-                  value={row.choice}
-                  onChange={(e) => update(i, { choice: e.target.value, keepNew: e.target.value === NEW })}
-                >
-                  <option value={NEW}>{t('routineImport.createNew', { name: row.name })}</option>
-                  {groups.map(([group, list]) => (
-                    <optgroup key={group} label={t(`muscle.${group}`)}>
-                      {list.map((e) => (
-                        <option key={e.id} value={e.id}>
-                          {prefs.exName(e)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-                {row.choice === NEW && (
+                    aria-label={`${row.name}: ${t('routineImport.exercise')}`}
+                    value={row.choice}
+                    onChange={(e) => update(i, { choice: e.target.value, keepNew: e.target.value === NEW })}
+                  >
+                    <option value={NEW}>{t('routineImport.createNew', { name: row.name })}</option>
+                    {groups.map(([group, list]) => (
+                      <optgroup key={group} label={t(`muscle.${group}`)}>
+                        {list.map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {prefs.exName(e)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                )}
+                {row.choice === NEW && !choosing && (
                   <select
                     aria-label={`${row.name}: ${t('exerciseForm.muscleGroup')}`}
                     value={row.group}
@@ -201,27 +253,6 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
                       </option>
                     ))}
                   </select>
-                )}
-                {conflict && (
-                  <div className="import-similar" role="group" aria-label={t('routineImport.conflict')}>
-                    <span className="import-conflict-title">{t('routineImport.conflict')}</span>
-                    {similar.map((e) => (
-                      <button key={e.id} type="button" className="add-drop" onClick={() => update(i, { choice: e.id })}>
-                        {prefs.exName(e)}
-                      </button>
-                    ))}
-                    <button type="button" className="add-drop keep-new" onClick={() => update(i, { keepNew: true })}>
-                      {t('routineImport.keepNew', { name: row.name })}
-                    </button>
-                  </div>
-                )}
-                {similar.length > 0 && row.keepNew && (
-                  <span className="muted small">
-                    {t('routineImport.keptNew')}{' '}
-                    <button type="button" className="link-button small" onClick={() => update(i, { keepNew: false })}>
-                      {t('routineImport.reviewSimilar')}
-                    </button>
-                  </span>
                 )}
                 <button
                   type="button"
@@ -247,9 +278,12 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
         </ol>
 
         {conflicts > 0 && (
-          <p className="import-blocked" role="status">
-            {t('routineImport.unresolved', { count: conflicts })}
-          </p>
+          <div className="import-warning" role="status">
+            <p>{conflicts === 1 ? t('routineImport.conflictsOne') : t('routineImport.conflicts', { count: conflicts })}</p>
+            <button type="button" className="button small" onClick={keepAllNew}>
+              {conflicts === 1 ? t('routineImport.keepOneNew') : t('routineImport.keepAllNew')}
+            </button>
+          </div>
         )}
         <button className="button primary" type="submit" disabled={!canSave}>
           {t(last ? 'routineImport.save' : 'routineImport.saveNext')}
