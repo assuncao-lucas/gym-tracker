@@ -1,21 +1,24 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
+import { useAccount } from '../accountContext'
 import { repo } from '../data/instance'
 import { BackupError, makeBackup, parseBackup, type BackupData } from '../domain/backup'
 import { estimatedOneRepMax, toDisplayWeight } from '../domain/calc'
 import { toCsv } from '../domain/csv'
+import { writeXlsx } from '../domain/xlsx'
 import type { MessageKey } from '../i18n/en'
 import type { Prefs } from '../prefsContext'
 import { usePrefs } from '../prefsContext'
 import { fileDate, saveFile } from './files'
 
-/** One row per completed set of every finished workout, in the current language and unit. */
-function csvRows(prefs: Prefs, data: BackupData): (string | number)[][] {
+const round = (v: number) => Math.round(v * 100) / 100
+
+/**
+ * One row per completed set of every finished workout, in the current language and unit: date,
+ * time, exercise, muscle group, set, weight, reps and estimated 1RM (numbers as numbers).
+ */
+function historyRows(prefs: Prefs, data: BackupData): (string | number)[][] {
   const { t, unit } = prefs
-  const decimal = (v: number) => {
-    const s = String(Math.round(v * 100) / 100)
-    return prefs.lang !== 'en' ? s.replace('.', ',') : s
-  }
   const alive = <T extends { deletedAt?: number }>(r: T) => !r.deletedAt
   const exercises = new Map(data.exercises.map((e) => [e.id, e]))
   const workouts = new Map(data.workouts.filter((w) => alive(w) && w.finishedAt !== undefined).map((w) => [w.id, w]))
@@ -53,9 +56,9 @@ function csvRows(prefs: Prefs, data: BackupData): (string | number)[][] {
       exercise ? prefs.exName(exercise) : '?',
       exercise ? t(`muscle.${exercise.muscleGroup}`) : '',
       n,
-      decimal(toDisplayWeight(s.weightKg, unit)),
+      round(toDisplayWeight(s.weightKg, unit)),
       s.reps,
-      decimal(toDisplayWeight(estimatedOneRepMax(s.weightKg, s.reps), unit)),
+      round(toDisplayWeight(estimatedOneRepMax(s.weightKg, s.reps), unit)),
     ])
   }
   return rows
@@ -71,12 +74,15 @@ const ERROR_KEYS: Record<BackupError['code'], MessageKey> = {
 export function BackupSection() {
   const prefs = usePrefs()
   const { t, lastBackupAt } = prefs
+  // signed in: the workouts are in the account, so the backup is only an extra copy
+  const signedIn = !!useAccount().user
   // Loaded ahead of the tap: iOS only opens the share sheet straight from a user gesture.
   const data = useLiveQuery(() => repo.exportData(), [])
   const fileInput = useRef<HTMLInputElement>(null)
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>()
+  // shown in the section whose button was used
+  const [message, setMessage] = useState<{ text: string; error?: boolean; history?: boolean }>()
 
-  const save = async (kind: 'json' | 'csv') => {
+  const save = async (kind: 'json' | 'csv' | 'xlsx') => {
     if (!data) return
     setMessage(undefined)
     const now = Date.now()
@@ -87,14 +93,26 @@ export function BackupSection() {
           prefs.markBackedUp(now)
           setMessage({ text: t('backup.saved') })
         }
+      } else if (kind === 'csv') {
+        // the separator and decimal mark follow the app's language (Excel uses the computer's region)
+        const comma = prefs.lang !== 'en'
+        const rows = historyRows(prefs, data).map((row) => row.map((v) => (typeof v === 'number' && comma ? String(v).replace('.', ',') : v)))
+        await saveFile(`pump-${fileDate(now)}.csv`, 'text/csv', toCsv(rows, comma ? ';' : ','))
       } else {
-        const csv = toCsv(csvRows(prefs, data), prefs.lang !== 'en' ? ';' : ',')
-        await saveFile(`pump-${fileDate(now)}.csv`, 'text/csv', csv)
+        const xlsx = writeXlsx([{ name: t('backup.historySheet'), rows: historyRows(prefs, data), widths: [12, 8, 32, 14, 6, 12, 8, 12], boldHeader: true }])
+        await saveFile(`pump-${fileDate(now)}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsx)
       }
     } catch (e) {
-      setMessage({ text: t('backup.error.save', { message: (e as Error).message }), error: true })
+      setMessage({ text: t('backup.error.save', { message: (e as Error).message }), error: true, history: kind !== 'json' })
     }
   }
+
+  const status = (history: boolean) =>
+    message && !!message.history === history ? (
+      <p className={message.error ? 'error' : 'success'} role="status">
+        {message.text}
+      </p>
+    ) : null
 
   const restore = async (file: File) => {
     setMessage(undefined)
@@ -117,18 +135,17 @@ export function BackupSection() {
   }
 
   return (
+    <>
     <section className="backup">
       <h3>{t('backup.title')}</h3>
-      <p className="muted">{lastBackupAt ? t('backup.last', { date: prefs.date(lastBackupAt) }) : t('backup.never')}</p>
+      {signedIn && <p className="muted">{t('backup.inAccount')}</p>}
+      {(lastBackupAt || !signedIn) && <p className="muted">{lastBackupAt ? t('backup.last', { date: prefs.date(lastBackupAt) }) : t('backup.never')}</p>}
       <div className="button-column">
         <button className="button primary" disabled={!data} onClick={() => void save('json')}>
           {t('backup.export')}
         </button>
         <button className="button" onClick={() => fileInput.current?.click()}>
           {t('backup.import')}
-        </button>
-        <button className="button" disabled={!data} onClick={() => void save('csv')}>
-          {t('backup.exportCsv')}
         </button>
       </div>
       <input
@@ -142,12 +159,23 @@ export function BackupSection() {
           if (file) void restore(file)
         }}
       />
-      {message && (
-        <p className={message.error ? 'error' : 'success'} role="status">
-          {message.text}
-        </p>
-      )}
+      {status(false)}
       <p className="muted small">{t('backup.help')}</p>
     </section>
+
+    <section className="backup history-export">
+      <h3>{t('history.exportTitle')}</h3>
+      <p className="muted">{t('history.exportHint')}</p>
+      <div className="button-row">
+        <button className="button" disabled={!data} onClick={() => void save('xlsx')}>
+          Excel
+        </button>
+        <button className="button" disabled={!data} onClick={() => void save('csv')}>
+          CSV
+        </button>
+      </div>
+      {status(true)}
+    </section>
+    </>
   )
 }

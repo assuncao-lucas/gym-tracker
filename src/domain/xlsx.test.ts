@@ -23,6 +23,16 @@ describe('readXlsx', () => {
 })
 
 describe('writeXlsx', () => {
+  it('writes numbers as numbers', async () => {
+    const bytes = writeXlsx([{ name: 'Histórico', rows: [['carga', 'reps'], [82.5, 8]], boldHeader: true }])
+    const [sheet] = await readXlsx(buffer(bytes))
+    expect(sheet.rows).toEqual([
+      ['carga', 'reps'],
+      ['82.5', '8'],
+    ])
+    expect(new TextDecoder().decode(bytes)).toContain('<c r="A2"><v>82.5</v></c>')
+  })
+
   it('writes a workbook that reads back the same', async () => {
     const sheets = [
       { name: 'Treino', rows: [['rotina', 'exercicio'], ['A', 'Supino <reto> & "barra"'], [], ['', 'Ação']], widths: [12, 30] },

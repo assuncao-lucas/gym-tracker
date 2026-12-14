@@ -594,6 +594,15 @@ input[type='checkbox'] {
   gap: 8px;
 }
 
+.button-row {
+  display: flex;
+  gap: 8px;
+}
+
+.button-row .button {
+  flex: 1;
+}
+
 fieldset {
   border: none;
   margin: 0;

@@ -189,9 +189,11 @@ export async function readXlsx(buffer: ArrayBuffer): Promise<Worksheet[]> {
 /**
  * A sheet to write: `widths` are column widths in characters; `textColumns` formats those columns
  * as Text, so Excel keeps what is typed ("12/10/8" would become a date, "1:30" a time of day);
- * `boldHeader` makes the first row bold.
+ * `boldHeader` makes the first row bold. Numbers are written as numbers (Excel can add them up).
  */
-export interface SheetToWrite extends Worksheet {
+export interface SheetToWrite {
+  name: string
+  rows: readonly (readonly (string | number)[])[]
   widths?: number[]
   textColumns?: number
   boldHeader?: boolean
@@ -209,7 +211,7 @@ const STYLES =
   '<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
 
-/** A workbook of plain text sheets (the template). */
+/** A workbook of plain sheets: the import template, the workout history. */
 export function writeXlsx(sheets: readonly SheetToWrite[]): Uint8Array {
   const letters = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : letters(Math.floor(i / 26) - 1) + letters(i % 26))
   const sheetXml = (sheet: SheetToWrite) => {
@@ -227,7 +229,9 @@ export function writeXlsx(sheets: readonly SheetToWrite[]): Uint8Array {
         return `<row r="${r + 1}">${row
           .map((value, c) => {
             const s = style || (c < (sheet.textColumns ?? 0) ? 1 : 0)
-            return value === '' ? '' : `<c r="${letters(c)}${r + 1}"${s ? ` s="${s}"` : ''} t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
+            const ref = `${letters(c)}${r + 1}`
+            if (typeof value === 'number') return Number.isFinite(value) ? `<c r="${ref}"><v>${value}</v></c>` : ''
+            return value === '' ? '' : `<c r="${ref}"${s ? ` s="${s}"` : ''} t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
           })
           .join('')}</row>`
       })
