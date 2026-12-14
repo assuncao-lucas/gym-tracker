@@ -2662,6 +2662,355 @@ textarea {
   transform: scale(0.98);
 }
 
+/* ---- "Start workout": free workout on top, then the routines ---------------- */
+
+.start-chooser {
+  display: grid;
+  gap: 10px;
+}
+
+.start-chooser .first-steps-title {
+  margin-top: 6px;
+}
+
+.start-free {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.start-free strong {
+  font-size: 18px;
+}
+
+.start-chooser-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.start-chooser-routine {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.start-chooser-routine > span:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.start-chooser-open:active,
+.start-free:active {
+  transform: scale(0.98);
+}
+
+/* ---- routine filter, today's routines and the week plan --------------------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.chip {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.chip.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.week-plan-button {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.today-card {
+  display: grid;
+  gap: 8px;
+  border: 1.5px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.today-title {
+  margin: 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.today-routine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.week-plan {
+  display: grid;
+  gap: 12px;
+}
+
+.week-plan > p {
+  margin: 0;
+}
+
+.week-days {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-day {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.week-day.today {
+  border-color: var(--accent);
+}
+
+.week-day-routines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.week-routine {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.week-remove {
+  min-width: 28px;
+  min-height: 28px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.week-add {
+  min-height: 30px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1.5px dashed var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.week-repeat {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.week-repeat legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.week-repeat label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.week-repeat input[type='date'] {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.week-repeat p {
+  margin: 0;
+}
+
+.week-from-sunday {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.week-from-sunday input,
+.plan-update input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.plan-update {
+  display: grid;
+  gap: 8px;
+  border: 1.5px solid var(--accent);
+}
+
+.plan-update h3,
+.plan-update p {
+  margin: 0;
+}
+
+.plan-update h3 {
+  font-size: 16px;
+}
+
+.plan-update ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-update label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.plan-update-values {
+  display: block;
+  font-size: 14px;
+}
+
+.plan-update-done {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+}
+
+.routine-details {
+  display: grid;
+  gap: 12px;
+}
+
+.routine-details > p,
+.routine-details .routine-plan {
+  margin: 0;
+}
+
+.routine-details .button-row .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.start-chooser-open {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.week-routine-name {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.today-routine-name {
+  font-weight: 700;
+  text-align: left;
+}
+
+/* Buttons that stay at the bottom of a sheet while its content scrolls. */
+.sheet-actions {
+  position: sticky;
+  bottom: -24px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px -24px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.sheet-actions .button {
+  flex: 1;
+}
+
+.sheet-saved {
+  flex: 1;
+  min-height: 44px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  animation: slide-up 0.2s ease-out;
+}
+
 /* ---- supersets and drop sets ---------------------------------------------- */
 
 .exercise-slot {

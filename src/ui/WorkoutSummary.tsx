@@ -13,6 +13,7 @@ import { DumbbellIcon } from './icons'
 import { SNACK } from './snack'
 import { Sheet } from './common'
 import { NotesSheet } from './HeroNotes'
+import { PlanUpdate } from './PlanUpdate'
 
 type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
 
@@ -113,6 +114,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
         {celebrate && (
           <p className="summary-cheer">{records.length > 0 ? t('summary.cheerRecords') : t('summary.cheer')}</p>
         )}
+        {celebrate && <PlanUpdate workoutId={workoutId} />}
 
         <dl className="summary-stats">
           <div>

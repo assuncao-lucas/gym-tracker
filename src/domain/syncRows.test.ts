@@ -15,7 +15,10 @@ const samples: { [T in SyncTable]: SyncedRecords[T][] } = {
     { id: 's1', workoutId: 'w1', workoutExerciseId: 'we1', exerciseId: 'e1', order: 0, weightKg: 82.5, reps: 8, createdAt: 4, updatedAt: 6 },
     { id: 's2', workoutId: 'w1', workoutExerciseId: 'we1', exerciseId: 'e1', order: 1, weightKg: 0, reps: 0, pending: true, createdAt: 4, updatedAt: 7 },
   ],
-  routines: [{ id: 'r1', name: 'Treino A', exerciseIds: ['e1', 'e2'], createdAt: 1, updatedAt: 8 }],
+  routines: [
+    { id: 'r1', name: 'Treino A', exerciseIds: ['e1', 'e2'], createdAt: 1, updatedAt: 8 },
+    { id: 'r2', name: 'Treino B', exerciseIds: ['e2'], weekdays: [1, 4], planUntil: 1767225600000, createdAt: 1, updatedAt: 9 },
+  ],
 }
 
 describe('sync rows', () => {
@@ -45,5 +48,13 @@ describe('sync rows', () => {
     expect(remoteWins({ updatedAt: 1 }, { updatedAt: 2 })).toBe(true)
     expect(remoteWins({ updatedAt: 2 }, { updatedAt: 2 })).toBe(false)
     expect(remoteWins({ updatedAt: 3 }, { updatedAt: 2 })).toBe(false)
+  })
+})
+
+describe('weekdays from the server', () => {
+  it('keeps days 0–6, sorted and once each; nothing planned is absent', () => {
+    const row = { ...toRow('routines', samples.routines[0], 'u'), weekdays: [4, 1, 9, 1, -1] }
+    expect(fromRow('routines', row as never).weekdays).toEqual([1, 4])
+    expect(fromRow('routines', { ...row, weekdays: [] } as never).weekdays).toBeUndefined()
   })
 })

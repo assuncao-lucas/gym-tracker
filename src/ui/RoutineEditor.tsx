@@ -24,6 +24,12 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
   // the exercise whose prescription is open for editing
   const [open, setOpen] = useState<string | null>(null)
   const [groups, setGroups] = useState<string[][]>(routine?.supersets ?? [])
+  // what it held when opened, to ask before closing with changes not saved
+  const [initial] = useState(() => JSON.stringify([routine?.name ?? '', routine?.exerciseIds ?? [], routine?.targets ?? {}, routine?.supersets ?? []]))
+  const close = () => {
+    const changed = JSON.stringify([name, ids, targets, groups]) !== initial
+    if (!changed || confirm(t('routines.discardEdits'))) onClose()
+  }
 
   const visible = ids.filter((id) => exerciseById.has(id))
   const links = linksFromGroups(visible, groups)
@@ -61,7 +67,7 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
   }
 
   return (
-    <Sheet title={routine ? t('routines.edit') : t('routines.new')} onClose={onClose}>
+    <Sheet title={routine ? t('routines.edit') : t('routines.new')} onClose={close}>
       <form
         className="form"
         onSubmit={async (e) => {

@@ -1,4 +1,5 @@
 // Backup file format, validation, and merging a backup into the data already on the device.
+import { safeWeekdays } from './weekdays'
 import { MUSCLE_GROUPS, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from './types'
 
 export const BACKUP_FORMAT = 1
@@ -91,6 +92,7 @@ function parseWorkout(r: Raw, where: string): Workout {
 
 function parseWorkoutExercise(r: Raw, where: string): WorkoutExercise {
   const supersetId = opt(r, 'supersetId', str, where)
+  const routineId = opt(r, 'routineId', str, where)
   return {
     ...syncFields(r, where),
     workoutId: req(r, 'workoutId', str, where),
@@ -98,6 +100,7 @@ function parseWorkoutExercise(r: Raw, where: string): WorkoutExercise {
     order: req(r, 'order', count, where),
     ...(r.target !== undefined && r.target !== null && { target: parseTarget(r.target, `${where}.target`) }),
     ...(supersetId && { supersetId }),
+    ...(routineId && { routineId }),
   }
 }
 
@@ -184,6 +187,8 @@ function parseRoutine(r: Raw, where: string): Routine {
     ...(targets && { targets }),
     ...(supersets && { supersets: (supersets as string[][]).map((g) => [...g]) }),
     ...(imported && { importedExerciseIds: [...imported] }),
+    ...(safeWeekdays(r.weekdays) && { weekdays: safeWeekdays(r.weekdays) }),
+    ...(isTime(r.planUntil) && { planUntil: r.planUntil as number }),
     createdAt: req(r, 'createdAt', isTime, where),
   }
 }

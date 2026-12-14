@@ -5,6 +5,7 @@ import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import { recentProgressions, summarizeSessions, type Progression, type Session } from '../domain/progress'
 import { planFor, plannedDrops, plannedReps } from '../domain/routineImport'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
+import { planChanges, type PlanChange } from '../domain/planUpdate'
 import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
 import { newId, withoutPending, type GymDB } from './db'
 
@@ -257,6 +258,33 @@ export class Repo {
       .sort((a, b) => a.date - b.date)
   }
 
+  /** How a workout would raise the planned loads and reps of the routines it came from. */
+  async planChanges(workoutId: string): Promise<PlanChange[]> {
+    const [wes, sets] = await Promise.all([
+      this.db.workoutExercises.where({ workoutId }).filter(alive).toArray(),
+      this.db.sets.where({ workoutId }).filter(alive).toArray(),
+    ])
+    const ids = [...new Set(wes.map((we) => we.routineId).filter((id): id is string => !!id))]
+    const routines = (await this.db.routines.bulkGet(ids)).filter((r): r is Routine => !!r)
+    return planChanges(wes, sets, new Map(routines.map((r) => [r.id, r])))
+  }
+
+  /** Writes plan changes (see planChanges) into their routines. */
+  async applyPlanChanges(changes: readonly PlanChange[]): Promise<void> {
+    await this.db.transaction('rw', this.db.routines, async () => {
+      const now = Date.now()
+      for (const routineId of new Set(changes.map((c) => c.routineId))) {
+        const routine = await this.db.routines.get(routineId)
+        if (!alive(routine) || !routine.targets) continue
+        const targets = { ...routine.targets }
+        for (const c of changes.filter((c) => c.routineId === routineId)) {
+          if (targets[c.exerciseId]) targets[c.exerciseId] = { ...targets[c.exerciseId], [c.field]: c.after }
+        }
+        await this.db.routines.put({ ...routine, targets, updatedAt: now })
+      }
+    })
+  }
+
   /** What a finished workout achieved, against the workouts before it (see summarizeWorkout). */
   async workoutSummary(workoutId: string): Promise<WorkoutSummary | undefined> {
     const workout = await this.db.workouts.get(workoutId)
@@ -459,6 +487,9 @@ export class Repo {
       ...(Object.keys(targets).length > 0 && { targets }),
       ...(supersets.length > 0 && { supersets }),
       ...(imported?.length && { importedExerciseIds: imported }),
+      // editing a routine keeps the days it is planned for
+      ...(existing?.weekdays?.length && { weekdays: existing.weekdays }),
+      ...(existing?.planUntil !== undefined && { planUntil: existing.planUntil }),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     }
@@ -494,6 +525,29 @@ export class Repo {
       }
       const supersets = (input.supersets ?? []).map((run) => run.map((i) => idByIndex[i]).filter((id): id is string => !!id)).filter((run) => run.length > 1)
       return this.saveRoutine({ name: input.name, exerciseIds, targets, supersets, importedExerciseIds: created })
+    })
+  }
+
+  /**
+   * Saves the week plan: the days of each routine given (sorted, no repeats; none takes it out of
+   * the plan) and, for every routine in the plan, until when it repeats (undefined: every week).
+   * Routines not given keep their days.
+   */
+  async savePlan(days: Readonly<Record<string, readonly number[]>>, until: number | undefined): Promise<void> {
+    const now = Date.now()
+    await this.db.transaction('rw', this.db.routines, async () => {
+      for (const routine of await this.listRoutines()) {
+        const weekdays = [...new Set(days[routine.id] ?? routine.weekdays ?? [])].sort((x, y) => x - y)
+        const planUntil = weekdays.length ? until : undefined
+        if (JSON.stringify(weekdays) === JSON.stringify(routine.weekdays ?? []) && planUntil === routine.planUntil) continue
+        const { weekdays: _w, planUntil: _p, ...rest } = routine
+        await this.db.routines.put({
+          ...rest,
+          ...(weekdays.length && { weekdays }),
+          ...(planUntil !== undefined && { planUntil }),
+          updatedAt: now,
+        })
+      }
     })
   }
 
@@ -561,7 +615,8 @@ export class Repo {
         const we = await this.addExerciseToWorkout(workoutId, exerciseId)
         added.set(exerciseId, we)
         const target = routine.targets?.[exerciseId]
-        if (target && !we.target) await this.db.workoutExercises.update(we.id, { target, updatedAt: Date.now() })
+        if ((target && !we.target) || !we.routineId)
+          await this.db.workoutExercises.update(we.id, { ...(target && !we.target && { target }), ...(!we.routineId && { routineId }), updatedAt: Date.now() })
         if ((await this.db.sets.where({ workoutExerciseId: we.id }).filter(alive).count()) > 0) continue
         const previous = await this.previousSets(exerciseId, workoutId)
         const now = Date.now()

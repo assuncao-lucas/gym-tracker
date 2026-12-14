@@ -1,6 +1,7 @@
 // Conversion between the app's records and the rows of the Supabase tables
 // (supabase/migrations), plus the rule that decides which version of a record wins.
 import { parseTarget } from './backup'
+import { safeWeekdays } from './weekdays'
 import type { Exercise, ExerciseTarget, MuscleGroup, Routine, SetEntry, Workout, WorkoutExercise } from './types'
 
 export interface SyncedRecords {
@@ -56,7 +57,7 @@ export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId
     }
     case 'workoutExercises': {
       const r = record as WorkoutExercise
-      return { ...common, workout_id: r.workoutId, exercise_id: r.exerciseId, sort_order: r.order, target: r.target ?? null, superset_id: r.supersetId ?? null }
+      return { ...common, workout_id: r.workoutId, exercise_id: r.exerciseId, sort_order: r.order, target: r.target ?? null, superset_id: r.supersetId ?? null, routine_id: r.routineId ?? null }
     }
     case 'sets': {
       const r = record as SetEntry
@@ -75,7 +76,7 @@ export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId
     }
     case 'routines': {
       const r = record as Routine
-      return { ...common, name: r.name, exercise_ids: r.exerciseIds, targets: r.targets ?? null, supersets: r.supersets ?? null, imported_exercise_ids: r.importedExerciseIds ?? null, created_at: r.createdAt }
+      return { ...common, name: r.name, exercise_ids: r.exerciseIds, targets: r.targets ?? null, supersets: r.supersets ?? null, imported_exercise_ids: r.importedExerciseIds ?? null, weekdays: r.weekdays ?? null, plan_until: r.planUntil ?? null, created_at: r.createdAt }
     }
   }
 }
@@ -108,6 +109,7 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
         order: num(row.sort_order),
         target: safeTarget(row.target),
         supersetId: opt(row.superset_id as string | null),
+        routineId: opt(row.routine_id as string | null | undefined),
       })
     case 'sets':
       return clean<SetEntry>({
@@ -130,6 +132,8 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
         targets: safeTargets(row.targets),
         supersets: safeSupersets(row.supersets),
         importedExerciseIds: Array.isArray(row.imported_exercise_ids) ? row.imported_exercise_ids.map(String) : undefined,
+        weekdays: safeWeekdays(row.weekdays),
+        planUntil: optNum(row.plan_until),
         createdAt: num(row.created_at),
       })
   }

@@ -6,7 +6,7 @@ import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
 import { markPersonalRecords, personalRecords, recordTargets, summarizeSession, summarizeSessions, type PrKind } from '../domain/progress'
-import { isDone, type Exercise, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
+import { isDone, type Exercise, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { requestSignUp, useAccount } from '../accountContext'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -22,10 +22,13 @@ import { DeleteRoutineSheet, RoutineEditor } from '../ui/RoutineEditor'
 import { RoutineImport, type ImportSource } from '../ui/RoutineImport'
 import { SheetImport } from '../ui/SheetImport'
 import { Prescription } from '../ui/Prescription'
-import { prescriptionSummary } from '../ui/prescriptionSummary'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
+import { filterByGroup, routinesForDay, weekdayName } from '../domain/weekdays'
+import { RoutineChips } from '../ui/RoutineChips'
+import { RoutineDetails, RoutinePlan } from '../ui/RoutineDetails'
+import { TodayCard, WeekPlanner } from '../ui/WeekPlan'
 import { unlockAudio } from '../bell'
-import { groupsFromLinks, linksFromGroups, linksFromSupersetIds, restSecondsAfter, restsAfter, supersetPlaces, type SupersetPlace } from '../domain/superset'
+import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, supersetPlaces, type SupersetPlace } from '../domain/superset'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -105,6 +108,17 @@ function StartScreen() {
   const [choosingImport, setChoosingImport] = useState(false)
   const [importing, setImporting] = useState<ImportSource | null>(null)
   const [deleting, setDeleting] = useState<Routine | null>(null)
+  // "Start workout" asks what to start: a free workout or one of the routines
+  const [choosingStart, setChoosingStart] = useState(false)
+  const [planning, setPlanning] = useState(false)
+  // the routine opened from a list (its summary, with Start, Edit and Delete)
+  const [viewingId, setViewingId] = useState<string>()
+  const viewing = routines.find((r) => r.id === viewingId)
+  // the muscle group the routine list shows (a routine is under each group it works)
+  const [group, setGroup] = useState<MuscleGroup>()
+  const filtered = filterByGroup(routines, exerciseById, group)
+  const today = routinesForDay(routines)
+  const startRoutine = (id: string) => void repo.startRoutine(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
   const intro = useIntro()
   // Nothing recorded yet: show where to start instead of the routines' explanation.
   const newcomer = useLiveQuery(async () => (await repo.finishedWorkouts()).length === 0, [], false) && routines.length === 0
@@ -124,8 +138,9 @@ function StartScreen() {
         </div>
         <HeroLine text={t('workout.heroLine')} />
       </div>
-      <button className="button primary large" data-tour="start" onClick={() => void repo.startWorkout()}>
-        {t('workout.start')}
+      <TodayCard routines={today} onOpen={(r) => setViewingId(r.id)} onStart={startRoutine} />
+      <button className="button primary large" data-tour="start" onClick={() => setChoosingStart(true)}>
+        {t('workout.startNew')}
       </button>
 
       <section>
@@ -183,46 +198,26 @@ function StartScreen() {
         ) : (
           routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>
         )}
+        {routines.length > 0 && (
+          <button className="button week-plan-button" onClick={() => setPlanning(true)}>
+            📅 {t('week.title')}
+          </button>
+        )}
+        <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
         <ul className="routine-list">
-          {routines.map((r) => (
+          {filtered.routines.map((r) => (
             <li key={r.id} className="card routine-card">
               <div className="card-header">
                 <h2>
-                  <button className="link-button" onClick={() => setEditing(r)}>
+                  <button className="link-button" onClick={() => setViewingId(r.id)}>
                     {r.name}
                   </button>
                 </h2>
-                <button className="button primary small" onClick={() => void repo.startRoutine(r.id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))}>
+                <button className="button primary small" onClick={() => startRoutine(r.id)}>
                   {t('routines.start')}
                 </button>
               </div>
-              {r.targets ? (
-                <ul className="routine-plan muted small">
-                  {r.exerciseIds
-                    .map((id) => exerciseById.get(id))
-                    .filter((e): e is Exercise => !!e)
-                    .map((e, i, list) => {
-                      const target = r.targets![e.id]
-                      const summary = target && prescriptionSummary(t, target, prefs)
-                      const place = supersetPlaces(linksFromGroups(list.map((x) => x.id), r.supersets))[i]
-                      return (
-                        <li key={e.id} className={place ? 'in-superset' : undefined}>
-                          {prefs.exName(e)}
-                          {summary && <span className="routine-plan-target"> · {summary}</span>}
-                        </li>
-                      )
-                    })}
-                </ul>
-              ) : (
-                <p className="muted small">
-                  {(() => {
-                    const list = r.exerciseIds.map((id) => exerciseById.get(id)).filter((e): e is Exercise => !!e)
-                    const links = linksFromGroups(list.map((e) => e.id), r.supersets)
-                    // exercises of a superset joined by "+", the others by "·"
-                    return list.map((e, i) => (i === 0 ? '' : links[i - 1] ? ' + ' : ' · ') + prefs.exName(e)).join('')
-                  })()}
-                </p>
-              )}
+              <RoutinePlan routine={r} exerciseById={exerciseById} />
               <div className="routine-card-footer">
                 <button className="icon-button" onClick={() => setEditing(r)} aria-label={t('routines.edit')}>
                   <PencilIcon />
@@ -236,10 +231,25 @@ function StartScreen() {
         </ul>
       </section>
 
-      {editing && (
-        <RoutineEditor routine={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+      {choosingStart && (
+        <StartChooser
+          routines={routines}
+          today={today}
+          exerciseById={exerciseById}
+          onFree={() => void repo.startWorkout()}
+          onRoutine={startRoutine}
+          onOpen={(r) => setViewingId(r.id)}
+          onImport={() => {
+            setChoosingStart(false)
+            setChoosingImport(true)
+          }}
+          onNewRoutine={() => {
+            setChoosingStart(false)
+            setEditing('new')
+          }}
+          onClose={() => setChoosingStart(false)}
+        />
       )}
-      {deleting && <DeleteRoutineSheet routine={deleting} onClose={() => setDeleting(null)} onDeleted={() => setDeleting(null)} />}
       {choosingImport && (
         <SheetImport
           onClose={() => setChoosingImport(false)}
@@ -250,7 +260,116 @@ function StartScreen() {
         />
       )}
       {importing && <RoutineImport source={importing} onClose={() => setImporting(null)} />}
+      {planning && <WeekPlanner routines={routines} onOpen={(r) => setViewingId(r.id)} onClose={() => setPlanning(false)} />}
+      {viewing && (
+        <RoutineDetails
+          routine={viewing}
+          exerciseById={exerciseById}
+          onStart={() => startRoutine(viewing.id)}
+          onEdit={() => {
+            setViewingId(undefined)
+            setEditing(viewing)
+          }}
+          onDelete={() => {
+            setViewingId(undefined)
+            setDeleting(viewing)
+          }}
+          onClose={() => setViewingId(undefined)}
+        />
+      )}
+      {editing && (
+        <RoutineEditor routine={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+      )}
+      {deleting && <DeleteRoutineSheet routine={deleting} onClose={() => setDeleting(null)} onDeleted={() => setDeleting(null)} />}
     </div>
+  )
+}
+
+/** What "Start workout" starts: a free workout (on top, highlighted) or one of the routines. */
+function StartChooser({
+  routines,
+  today,
+  exerciseById,
+  onFree,
+  onRoutine,
+  onOpen,
+  onImport,
+  onNewRoutine,
+  onClose,
+}: {
+  routines: Routine[]
+  today: Routine[]
+  exerciseById: Map<string, Exercise>
+  onFree(): void
+  onRoutine(id: string): void
+  onOpen(routine: Routine): void
+  onImport(): void
+  onNewRoutine(): void
+  onClose(): void
+}) {
+  const prefs = usePrefs()
+  const { t } = prefs
+  const [day] = useState(() => new Date().getDay())
+  const [group, setGroup] = useState<MuscleGroup>()
+  // today's planned routines first, the others below, by muscle group like the start screen
+  const filtered = filterByGroup(routines.filter((r) => !today.includes(r)), exerciseById, group)
+  const others = filtered.routines
+  const item = (r: Routine) => {
+    const names = r.exerciseIds.map((id) => exerciseById.get(id)).filter((e): e is Exercise => !!e)
+    return (
+      <li key={r.id}>
+      <div className="card start-chooser-routine">
+          <button type="button" className="start-chooser-open" onClick={() => onOpen(r)}>
+            <strong>{r.name}</strong>
+            <span className="muted small">
+              {t(names.length === 1 ? 'startChooser.oneExercise' : 'startChooser.exercises', { count: names.length })}
+              {names.length > 0 && ` · ${names.slice(0, 3).map((e) => prefs.exName(e)).join(', ')}${names.length > 3 ? '…' : ''}`}
+            </span>
+          </button>
+          <button type="button" className="button primary small" onClick={() => onRoutine(r.id)}>
+            {t('routines.start')}
+          </button>
+        </div>
+      </li>
+    )
+  }
+  return (
+    <Sheet title={t('workout.startNew')} onClose={onClose}>
+      <div className="start-chooser">
+        <button className="card first-step start-free" onClick={onFree}>
+          <span className="first-step-icon" aria-hidden="true">🏋️</span>
+          <span>
+            <strong>{t('firstSteps.free')}</strong>
+            <span className="small">{t('firstSteps.freeHint')}</span>
+          </span>
+        </button>
+        {today.length > 0 && (
+          <>
+            <p className="first-steps-title">
+              {t('week.today')}, {weekdayName(prefs.lang, day)}
+            </p>
+            <ul className="start-chooser-list">{today.map(item)}</ul>
+          </>
+        )}
+        {(others.length > 0 || routines.length === 0) && <p className="first-steps-title">{t(today.length > 0 ? 'startChooser.otherRoutines' : 'startChooser.routines')}</p>}
+        <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
+        {routines.length === 0 ? (
+          <>
+            <p className="muted small">{t('startChooser.noRoutines')}</p>
+            <div className="button-row">
+              <button className="button" onClick={onImport}>
+                {t('routines.import')}
+              </button>
+              <button className="button" onClick={onNewRoutine}>
+                + {t('routines.new')}
+              </button>
+            </div>
+          </>
+        ) : (
+          others.length > 0 && <ul className="start-chooser-list">{others.map(item)}</ul>
+        )}
+      </div>
+    </Sheet>
   )
 }
 

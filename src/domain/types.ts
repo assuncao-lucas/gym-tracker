@@ -64,6 +64,8 @@ export interface WorkoutExercise extends Syncable {
    * after the group's last exercise.
    */
   supersetId?: string
+  /** The routine it came from, when the workout loaded one (to offer updating its plan). */
+  routineId?: string
 }
 
 export interface SetEntry extends Syncable {
@@ -98,6 +100,10 @@ export interface Routine extends Syncable {
   supersets?: string[][]
   /** Exercises created when the routine was imported, offered for removal with it. */
   importedExerciseIds?: string[]
+  /** The days of the week it is planned for, every week: 0 Sunday … 6 Saturday (as Date.getDay). */
+  weekdays?: number[]
+  /** The weekly plan repeats until this day (its start, local time, in ms); absent: every week. */
+  planUntil?: number
   createdAt: number
 }
 
