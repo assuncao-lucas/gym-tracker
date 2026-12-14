@@ -4,8 +4,8 @@
  * during a user gesture, so the content must be ready before the tap.
  * Resolves to false if the user closed the share sheet without saving.
  */
-export async function saveFile(name: string, type: string, content: string): Promise<boolean> {
-  const file = new File([content], name, { type })
+export async function saveFile(name: string, type: string, content: string | Uint8Array): Promise<boolean> {
+  const file = new File([content as BlobPart], name, { type })
   const touch = window.matchMedia('(pointer: coarse)').matches
   if (touch && navigator.canShare?.({ files: [file] })) {
     try {

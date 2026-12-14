@@ -19,7 +19,8 @@ import { HeroNotes } from '../ui/HeroNotes'
 import { correctedText, parseCorrection } from '../ui/correction'
 import { useSync } from '../syncContext'
 import { DeleteRoutineSheet, RoutineEditor } from '../ui/RoutineEditor'
-import { RoutineImport } from '../ui/RoutineImport'
+import { RoutineImport, type ImportSource } from '../ui/RoutineImport'
+import { SheetImport } from '../ui/SheetImport'
 import { Prescription } from '../ui/Prescription'
 import { prescriptionSummary } from '../ui/prescriptionSummary'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
@@ -100,9 +101,10 @@ function StartScreen() {
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   // null: closed; 'new': creating; a routine: editing it
   const [editing, setEditing] = useState<Routine | 'new' | null>(null)
-  const [importing, setImporting] = useState<File | null>(null)
+  // the import sheet (template, AI table, file), then the review of what it read
+  const [choosingImport, setChoosingImport] = useState(false)
+  const [importing, setImporting] = useState<ImportSource | null>(null)
   const [deleting, setDeleting] = useState<Routine | null>(null)
-  const pdfInput = useRef<HTMLInputElement>(null)
   const intro = useIntro()
   // Nothing recorded yet: show where to start instead of the routines' explanation.
   const newcomer = useLiveQuery(async () => (await repo.finishedWorkouts()).length === 0, [], false) && routines.length === 0
@@ -130,24 +132,13 @@ function StartScreen() {
         <div className="section-header">
           <h3 className="group-title">{t('routines.title')}</h3>
           <div className="header-actions" data-tour="routines">
-            <button className="button small" onClick={() => pdfInput.current?.click()}>
-              {t('routines.importPdf')}
+            <button className="button small" onClick={() => setChoosingImport(true)}>
+              {t('routines.import')}
             </button>
             <button className="button small" onClick={() => setEditing('new')}>
               + {t('routines.new')}
             </button>
           </div>
-          <input
-            ref={pdfInput}
-            type="file"
-            accept="application/pdf,.pdf"
-            hidden
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = '' // so the same file can be picked again
-              if (file) setImporting(file)
-            }}
-          />
         </div>
         {newcomer ? (
           <div className="first-steps" data-tour="first-steps">
@@ -167,11 +158,11 @@ function StartScreen() {
                 </span>
               </button>
             )}
-            <button className="card first-step" onClick={() => pdfInput.current?.click()}>
+            <button className="card first-step" onClick={() => setChoosingImport(true)}>
               <span className="first-step-icon" aria-hidden="true">📄</span>
               <span>
-                <strong>{t('firstSteps.pdf')}</strong>
-                <span className="muted small">{t('firstSteps.pdfHint')}</span>
+                <strong>{t('firstSteps.import')}</strong>
+                <span className="muted small">{t('firstSteps.importHint')}</span>
               </span>
             </button>
             <button className="card first-step" onClick={() => setEditing('new')}>
@@ -249,7 +240,16 @@ function StartScreen() {
         <RoutineEditor routine={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
       )}
       {deleting && <DeleteRoutineSheet routine={deleting} onClose={() => setDeleting(null)} onDeleted={() => setDeleting(null)} />}
-      {importing && <RoutineImport file={importing} onClose={() => setImporting(null)} />}
+      {choosingImport && (
+        <SheetImport
+          onClose={() => setChoosingImport(false)}
+          onImport={(source) => {
+            setChoosingImport(false)
+            setImporting(source)
+          }}
+        />
+      )}
+      {importing && <RoutineImport source={importing} onClose={() => setImporting(null)} />}
     </div>
   )
 }

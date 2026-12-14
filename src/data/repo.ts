@@ -473,9 +473,12 @@ export class Repo {
   async importRoutine(input: {
     name: string
     items: { exerciseId?: string; newExercise?: { name: string; muscleGroup: MuscleGroup }; target: ExerciseTarget }[]
+    /** Supersets as runs of consecutive item indices. */
+    supersets?: number[][]
   }): Promise<Routine> {
     return this.db.transaction('rw', [this.db.exercises, this.db.routines], async () => {
       const exerciseIds: string[] = []
+      const idByIndex: (string | undefined)[] = []
       const created: string[] = []
       const targets: Record<string, ExerciseTarget> = {}
       for (const item of input.items) {
@@ -484,11 +487,13 @@ export class Repo {
           id = (await this.createExercise(item.newExercise)).id
           created.push(id)
         }
+        idByIndex.push(id)
         if (!id) continue
         exerciseIds.push(id)
         if (Object.keys(item.target).length) targets[id] ??= item.target
       }
-      return this.saveRoutine({ name: input.name, exerciseIds, targets, importedExerciseIds: created })
+      const supersets = (input.supersets ?? []).map((run) => run.map((i) => idByIndex[i]).filter((id): id is string => !!id)).filter((run) => run.length > 1)
+      return this.saveRoutine({ name: input.name, exerciseIds, targets, supersets, importedExerciseIds: created })
     })
   }
 

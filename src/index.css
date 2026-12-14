@@ -1801,6 +1801,44 @@ textarea {
   font-weight: 600;
 }
 
+.import-superset {
+  display: block;
+  margin-bottom: 2px;
+}
+
+/* ---- import a workout (sheet template, AI table, file) -------------------- */
+
+.sheet-import-part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sheet-import-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sheet-import-paste {
+  width: 100%;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 16px; /* under 16px, iOS zooms in on focus */
+}
+
+.sheet-import-row {
+  display: flex;
+  gap: 8px;
+}
+
+.sheet-import-row .button {
+  flex: 1;
+}
+
 .button.danger {
   background: var(--danger);
   border-color: var(--danger);
