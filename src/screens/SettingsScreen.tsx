@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGE_LABELS, LANGUAGES, type Language } from '../i18n/translate'
 
-import { REST_OPTIONS, usePrefs } from '../prefsContext'
+import { usePrefs } from '../prefsContext'
+import { formatRest, parseRest, REST_OPTIONS } from '../domain/restTime'
 import { ringBell, unlockAudio } from '../bell'
 import { CAT_STAGES, CATS } from '../cats'
 import { APPEARANCES, THEMES } from '../theme'
@@ -98,13 +99,7 @@ export function SettingsScreen() {
 
       <fieldset>
         <legend>{t('settings.rest')}</legend>
-        <div className="segmented">
-          {REST_OPTIONS.map((s) => (
-            <button key={s} className={s === restSeconds ? 'selected' : undefined} aria-pressed={s === restSeconds} onClick={() => setRestSeconds(s)}>
-              {s % 60 === 0 ? `${s / 60} min` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}
-            </button>
-          ))}
-        </div>
+        <RestChoice value={restSeconds} onChange={setRestSeconds} />
         <label className="checkbox setting-check">
           <input type="checkbox" checked={restAuto} onChange={(e) => setRestAuto(e.target.checked)} />
           {t('settings.restAuto')}
@@ -191,5 +186,82 @@ function UpdateCheck() {
         </p>
       )}
     </div>
+  )
+}
+
+/** A rest as it is typed: "45" or "2:30". */
+const restText = (seconds: number) => (seconds < 60 ? String(seconds) : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`)
+
+/**
+ * The default rest: 30 s to 2 min, or another length typed in (minutes:seconds or seconds, more
+ * than zero), saved with its own button.
+ */
+function RestChoice({ value, onChange }: { value: number; onChange(seconds: number): void }) {
+  const { t } = usePrefs()
+  const preset = (REST_OPTIONS as readonly number[]).includes(value)
+  // the typed length is open while it is the one in use, or after a tap on Other
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(() => (preset ? '' : restText(value)))
+  const [error, setError] = useState(false)
+  const open = editing || !preset
+  const save = () => {
+    const seconds = parseRest(text)
+    setError(seconds === null)
+    if (seconds === null) return
+    onChange(seconds)
+    setEditing(false)
+    setText(restText(seconds))
+  }
+  return (
+    <>
+      <div className="segmented">
+        {REST_OPTIONS.map((s) => (
+          <button
+            key={s}
+            className={s === value && !editing ? 'selected' : undefined}
+            aria-pressed={s === value && !editing}
+            onClick={() => {
+              setEditing(false)
+              setError(false)
+              onChange(s)
+            }}
+          >
+            {formatRest(s)}
+          </button>
+        ))}
+        <button className={open ? 'selected' : undefined} aria-pressed={open} onClick={() => setEditing(true)}>
+          {preset || editing ? t('settings.restOther') : formatRest(value)}
+        </button>
+      </div>
+      {open && (
+        <form
+          className="rest-custom"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save()
+          }}
+        >
+          <label>
+            {t('settings.restCustom')}
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="2:30"
+              value={text}
+              aria-invalid={error}
+              enterKeyHint="done"
+              onChange={(e) => {
+                setText(e.target.value)
+                setError(false)
+              }}
+            />
+          </label>
+          <button className="button primary small" type="submit" disabled={!text.trim()}>
+            {t('common.save')}
+          </button>
+          {error && <p className="error small">{t('settings.restInvalid')}</p>}
+        </form>
+      )}
+    </>
   )
 }

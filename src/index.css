@@ -3784,3 +3784,26 @@ textarea {
 .done-legend {
   margin: 0 4px -2px;
 }
+
+/* Settings: a rest length typed in */
+.rest-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rest-custom label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 160px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.rest-custom .error {
+  flex-basis: 100%;
+}

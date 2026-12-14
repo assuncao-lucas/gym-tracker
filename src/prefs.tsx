@@ -3,7 +3,8 @@ import { toDisplayWeight } from './domain/calc'
 import type { WeightUnit } from './domain/types'
 import { detectLanguage, exerciseName, LANGUAGES, translate, type Language } from './i18n/translate'
 import { CAT_KEY, CAT_STAGE_KEY, loadCat, loadCatStage } from './cats'
-import { PrefsContext, REST_OPTIONS, type Prefs } from './prefsContext'
+import { PrefsContext, type Prefs } from './prefsContext'
+import { validRest } from './domain/restTime'
 import { APPEARANCE_KEY, applyTheme, loadAppearance, loadTheme, THEME_KEY } from './theme'
 import { markPrefsChanged, PREFS_PULLED_EVENT } from './domain/syncedPrefs'
 
@@ -16,7 +17,7 @@ const DONE_TO_TOP_KEY = 'gym-tracker.doneToTop'
 
 function loadRestSeconds(): number {
   const value = Number(localStorage.getItem(REST_KEY))
-  return (REST_OPTIONS as readonly number[]).includes(value) ? value : 90
+  return validRest(value) ? value : 90
 }
 
 function loadLastBackup(): number | undefined {

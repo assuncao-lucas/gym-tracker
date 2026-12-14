@@ -5,9 +5,6 @@ import type { Language, Params } from './i18n/translate'
 import type { CatId, CatStage } from './cats'
 import type { Appearance, Theme } from './theme'
 
-/** The rest lengths offered in Settings, in seconds. */
-export const REST_OPTIONS = [60, 90, 120, 180, 240] as const
-
 export interface Prefs {
   lang: Language
   unit: WeightUnit
