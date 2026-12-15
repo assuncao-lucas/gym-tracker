@@ -360,13 +360,15 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
 function RenameSheet({ source, name, onSave, onClose }: { source: string; name: string; onSave(name: string): void; onClose(): void }) {
   const { t } = usePrefs()
   const [value, setValue] = useState(name)
+  // Save only once the name really changed
+  const changed = value.trim() !== '' && value.trim() !== name
   return (
     <Sheet title={t('routineImport.rename')} onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {
           e.preventDefault()
-          if (value.trim()) onSave(value.trim())
+          if (changed) onSave(value.trim())
         }}
       >
         <p className="muted small">{t('routineImport.renameSource', { name: source })}</p>
@@ -378,7 +380,7 @@ function RenameSheet({ source, name, onSave, onClose }: { source: string; name: 
           <button type="button" className="button" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button type="submit" className="button primary" disabled={!value.trim()}>
+          <button type="submit" className="button primary" disabled={!changed}>
             {t('common.save')}
           </button>
         </div>

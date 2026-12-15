@@ -310,6 +310,15 @@ A catalogue of ready-made routines, grouped by muscle group (chest, back, legs, 
 
 When accounts can record the user's gender (only if they choose to give it), texts in languages with grammatical gender use the matching form: Portuguese "Pronto/Pronta", French "Prêt/Prête", Spanish "¿Listo/Lista para…?", "Bem-vindo/Bem-vinda" and the like. Without that information, keep the current wording or a neutral phrasing. Implementation idea: translation keys with optional `.f`/`.m` variants picked by a profile field, falling back to the plain key. Requested 2026-12-11.
 
+## Backlog: usability pass (user, 2026-12-15, not started)
+
+- **Swap exercise, even easier:** keep improving the swap flow, in a workout and in the routine
+  editor (so far: swap in the editor, keyboard-aware sheets, "+ Create new exercise" above the
+  search, closing the new-exercise form goes back to the list).
+- **Consistency sweep of the whole app:** go through every screen and flow looking for things done
+  in two different ways (labels, button styles and weights, where actions sit, confirmations, how
+  sheets close and go back, icons such as the pencil and the trash) and unify them.
+
 ## Backlog: encrypted database backups (M6.5, decided 2026-12-15, not started)
 
 *Why.* The data is not public: row-level security lets each signed-in account read and write only its own rows, and only I have full access (dashboard). But the free plan has no downloadable backups, so there is one copy of everyone's data. A sync bug, a wrong migration, SQL run on the wrong project, or a project left paused too long would lose it; phones keep only their own data. The backup has to be encrypted because GitHub Actions artifacts of a public repo can be downloaded by anyone signed in to GitHub. Alternatives weighed and set aside: Supabase Pro (US$ 25/month, daily backups), a private repo (Pages then needs a paid GitHub plan), a manual dump now and then (depends on remembering), the in-app export (only each person's own data).
