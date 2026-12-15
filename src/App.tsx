@@ -121,6 +121,9 @@ export default function App() {
               onClick={() => {
                 setTab(x.id)
                 setExerciseId(null)
+                // Each tab opens at its top (the Workout tab then returns to its exercise). Left
+                // scrolled down, a shorter page leaves iOS drawing the tab bar above the bottom.
+                window.scrollTo(0, 0)
               }}
             >
               <span className="tab-icon-wrap">
