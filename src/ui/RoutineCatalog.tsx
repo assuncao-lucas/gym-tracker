@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { repo } from '../data/instance'
 import type { MuscleGroup } from '../domain/types'
 import { filterByGroup, routinesForDay } from '../domain/weekdays'
@@ -14,7 +14,7 @@ import { WeekPlanner } from './WeekPlan'
  * The routines, in the Workout tab when no workout runs: import or create one, filter by muscle
  * group, start one. Those planned for today are tagged.
  */
-export function RoutineCatalog({ onStart }: { onStart(routineId: string): void }) {
+export function RoutineCatalog({ onStart, beforeRoutines }: { onStart(routineId: string): void; beforeRoutines?: ReactNode }) {
   const { t } = usePrefs()
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
@@ -33,6 +33,7 @@ export function RoutineCatalog({ onStart }: { onStart(routineId: string): void }
         📅 {t('week.title')}
       </button>
     )}
+    {beforeRoutines}
     {planning && <WeekPlanner routines={routines} onOpen={sheets.open} onClose={() => setPlanning(false)} />}
     <section className="routine-catalog">
       <h3 className="group-title">{t('routines.title')}</h3>

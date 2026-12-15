@@ -61,10 +61,8 @@ function NoWorkout() {
         <Cat cat={prefs.cat} pose="sleep" className="no-workout-cat" />
         <p className="no-workout-title">{t('workout.none')}</p>
       </div>
-      {/* what the weekly plan has for today comes first, a free workout second */}
-      <PlannedToday onStart={startRoutine} />
       <div className="start-buttons">
-        {/* the routines are right below: this one takes the screen down to them */}
+        {/* the routines are further down: this one takes the screen down to them */}
         {hasRoutines && (
           <button
             className="button primary"
@@ -77,7 +75,8 @@ function NoWorkout() {
           🏋️ {t('firstSteps.free')}
         </button>
       </div>
-      <RoutineCatalog onStart={startRoutine} />
+      {/* the catalogue starts with the weekly schedule; today's planned routines come right after it */}
+      <RoutineCatalog onStart={startRoutine} beforeRoutines={<PlannedToday onStart={startRoutine} />} />
     </div>
   )
 }
