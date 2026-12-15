@@ -7,11 +7,14 @@ import type { Progression } from '../domain/progress'
 import type { MessageKey } from '../i18n/en'
 import { usePrefs } from '../prefsContext'
 
-/** Shown until the user's own loads have gone up: kg, and lb for lb users. */
-const EXAMPLE: { label: MessageKey; kg: number[]; lb: number[] }[] = [
-  { label: 'hero.notes.bench', kg: [60, 65, 70], lb: [135, 145, 155] },
-  { label: 'hero.notes.squat', kg: [80, 90], lb: [175, 195] },
-  { label: 'hero.notes.row', kg: [50, 55], lb: [110, 120] },
+/**
+ * Shown until the user's own loads have gone up: kg, and lb for lb users. Records as load×reps, like
+ * the real ones: heavier for fewer reps, more weight, or more reps with the same weight.
+ */
+const EXAMPLE: { label: MessageKey; kg: string[]; lb: string[] }[] = [
+  { label: 'hero.notes.bench', kg: ['60×10', '65×8', '70×6'], lb: ['135×10', '145×8', '155×6'] },
+  { label: 'hero.notes.squat', kg: ['80×8', '90×8'], lb: ['175×8', '195×8'] },
+  { label: 'hero.notes.row', kg: ['50×10', '50×12'], lb: ['110×10', '110×12'] },
 ]
 
 /** When the sheet starts changing, after the start line's own correction (seconds). */
@@ -53,7 +56,7 @@ export function HeroNotes() {
         label: names.get(p.exerciseId) ?? '',
         loads: p.values.map((v) => prefs.num(toDisplayWeight(v.weightKg, unit), 1) + (v.reps ? `×${v.reps}` : '')),
       }))
-    : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: (unit === 'lb' ? row.lb : row.kg).map(String) }))
+    : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: unit === 'lb' ? row.lb : row.kg }))
 
   return <NotesSheet rows={rows} unit={unit} start={START} />
 }
@@ -70,8 +73,11 @@ export interface NotesRow {
  * one row after the other, from `start` seconds. An optional title is written first, at the top.
  */
 export function NotesSheet({ rows, unit, start, title }: { rows: NotesRow[]; unit: string; start: number; title?: string }) {
-  // long names (real exercises) get a line of their own, with the loads on the line below
-  const stacked = rows.some((row) => row.label.length > 12)
+  const { t } = usePrefs()
+  // "kg × reps" over loads written as load×reps
+  const withReps = rows.some((row) => row.loads.some((load) => load.includes('×')))
+  // long names (real exercises), or loads with reps, get a line of their own, with the loads below
+  const stacked = withReps || rows.some((row) => row.label.length > 12)
   const classes = ['hero-notes', stacked && 'stacked', title && 'titled'].filter(Boolean).join(' ')
   return (
     <div className={classes} aria-hidden="true">
@@ -80,7 +86,7 @@ export function NotesSheet({ rows, unit, start, title }: { rows: NotesRow[]; uni
           {title}
         </span>
       )}
-      <span className="hero-notes-unit">{unit}</span>
+      <span className="hero-notes-unit">{withReps ? t('hero.notes.unitReps', { unit }) : unit}</span>
       <ul>
         {rows.map((row, r) => (
           <li key={row.key}>

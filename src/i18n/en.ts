@@ -295,6 +295,7 @@ export const en = {
   'settings.rest': 'Rest between sets',
   // Holds one handwritten correction, `[old|new]` (see ui/correction.ts): the old word struck, the new one written over it.
   'workout.heroLine': 'Ready to [train|lift heavier] today?',
+  'hero.notes.unitReps': '{unit} × reps',
   'hero.notes.bench': 'Bench',
   'hero.notes.squat': 'Squat',
   'hero.notes.row': 'Row',

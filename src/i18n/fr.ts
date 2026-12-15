@@ -294,6 +294,7 @@ export const fr: Messages = {
   'rest.startManual': 'Lancer le minuteur de repos',
   'settings.rest': 'Repos entre les séries',
   'workout.heroLine': 'Prêt à [s’entraîner|monter en charge] aujourd’hui ?',
+  'hero.notes.unitReps': '{unit} × rép.',
   'hero.notes.bench': 'Développé',
   'hero.notes.squat': 'Squat',
   'hero.notes.row': 'Rowing',

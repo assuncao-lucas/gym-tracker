@@ -294,6 +294,7 @@ export const es: Messages = {
   'rest.startManual': 'Iniciar el temporizador de descanso',
   'settings.rest': 'Descanso entre series',
   'workout.heroLine': '¿Listo para [entrenar|subir peso] hoy?',
+  'hero.notes.unitReps': '{unit} × rep.',
   'hero.notes.bench': 'Banca',
   'hero.notes.squat': 'Sentadilla',
   'hero.notes.row': 'Remo',

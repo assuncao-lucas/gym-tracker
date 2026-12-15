@@ -293,6 +293,7 @@ export const ptBR: Messages = {
   'rest.skip': 'Encerrar descanso',
   'rest.startManual': 'Iniciar o descanso',
   'workout.heroLine': 'Bora [treinar|subir carga] hoje?',
+  'hero.notes.unitReps': '{unit} × rep.',
   'hero.notes.bench': 'Supino',
   'hero.notes.squat': 'Agachamento',
   'hero.notes.row': 'Remada',
