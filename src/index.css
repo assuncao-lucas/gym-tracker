@@ -176,6 +176,14 @@ h3 {
   font-size: 28px;
 }
 
+/* Every page at least as tall as the screen with the browser's bars hidden (lvh). In a phone
+   browser, a page shorter than that cannot scroll, so after a long page had hidden the browser's
+   bottom bar, its space stayed empty and the tab bar floated above it. */
+.app {
+  min-height: 100vh;
+  min-height: 100lvh;
+}
+
 .app-main {
   padding: 8px 16px calc(var(--tab-height) + env(safe-area-inset-bottom) + 24px);
   padding-left: max(16px, env(safe-area-inset-left));
