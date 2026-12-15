@@ -195,8 +195,8 @@ describe('recordHints', () => {
 
   it('first beats the record at the reps the sets have, then with more reps', () => {
     expect(recordHints(best, [8, 8, 12], 40, 2.5)).toEqual([
-      { weightKg: 42.5, reps: 8 },
-      { weightKg: 40, reps: 12 },
+      { weightKg: 42.2, reps: 8 },
+      { weightKg: 38.1, reps: 12 },
       { weightKg: 40, reps: 11 },
     ])
     for (const h of recordHints(best, [6, 8, 12], 40, 2.5)) expect(estimatedOneRepMax(h.weightKg, h.reps)).toBeGreaterThan(best)
@@ -209,7 +209,7 @@ describe('recordHints', () => {
       { weightKg: 45, reps: 6 },
     ])
     expect(recordHints(best, [10, 10, 0], 40, 2.5)).toEqual([
-      { weightKg: 42.5, reps: 10 },
+      { weightKg: 40.1, reps: 10 },
       { weightKg: 40, reps: 11 },
       { weightKg: 42.5, reps: 8 },
     ])

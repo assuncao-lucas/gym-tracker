@@ -449,8 +449,6 @@ export const fr: Messages = {
   'routines.notDoneWarning': 'Certains exercices n’ont eu aucune série faite pendant cette séance. Ils sont inclus quand même ; retirez-les si vous n’en voulez pas.',
   'routines.name': 'Nom',
   'routines.namePlaceholder': 'ex. Séance A, Jambes',
-  'routines.moveUp': 'Monter',
-  'routines.moveDown': 'Descendre',
   'routines.delete': 'Supprimer le programme',
   'routines.confirmDelete': 'Supprimer le programme « {name} » ? Vos séances ne sont pas touchées.',
   'routines.deleteImportedHint': 'Son import a ajouté {count} exercice(s) à votre catalogue. Les supprimer aussi ? Les exercices standard ne sont jamais supprimés ; un exercice présent dans un autre programme est conservé, et un exercice avec des séries enregistrées est archivé pour garder son historique.',

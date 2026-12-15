@@ -449,8 +449,6 @@ export const es: Messages = {
   'routines.notDoneWarning': 'Algunos ejercicios no tuvieron series hechas en este entreno. Se incluyeron igualmente; quítalos si no los quieres.',
   'routines.name': 'Nombre',
   'routines.namePlaceholder': 'p. ej., Entreno A, Piernas',
-  'routines.moveUp': 'Subir',
-  'routines.moveDown': 'Bajar',
   'routines.delete': 'Eliminar rutina',
   'routines.confirmDelete': '¿Eliminar la rutina “{name}”? Tus entrenos no se ven afectados.',
   'routines.deleteImportedHint': 'Al importarla se añadieron {count} ejercicio(s) a tu catálogo. ¿Eliminarlos también? Los ejercicios estándar nunca se eliminan; uno que esté en otra rutina se conserva, y uno con series registradas se archiva para mantener su historial.',

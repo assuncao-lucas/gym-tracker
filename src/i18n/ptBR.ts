@@ -449,8 +449,6 @@ export const ptBR: Messages = {
   'routines.notDoneWarning': 'Alguns exercícios não tiveram séries feitas neste treino. Eles foram incluídos mesmo assim; tire-os se não quiser.',
   'routines.name': 'Nome',
   'routines.namePlaceholder': 'ex.: Treino A, Pernas',
-  'routines.moveUp': 'Subir',
-  'routines.moveDown': 'Descer',
   'routines.delete': 'Excluir rotina',
   'routines.confirmDelete': 'Excluir a rotina “{name}”? Seus treinos não são afetados.',
   'routines.deleteImportedHint': 'A importação desta rotina adicionou {count} exercício(s) ao seu catálogo. Apagar também? Os exercícios padrão nunca são apagados; um que esteja em outra rotina é mantido, e um com séries registradas é arquivado para não perder o histórico.',

@@ -144,8 +144,8 @@ export function recordTargets(
 
 /**
  * Ways to beat the best estimated 1RM, at most `count`: first at the reps the workout's sets have
- * (in set order, each the lightest load in plate steps that beats the record at those reps), then
- * more reps at the record's weight and a step or two above it (recordTargets).
+ * (in set order, each the lightest load, to a tenth of a kilo, that beats the record at those
+ * reps), then more reps at the record's weight and a plate step or two above it (recordTargets).
  */
 export function recordHints(
   bestE1rmKg: number,
@@ -160,9 +160,9 @@ export function recordHints(
     if (hints.length < count && !hints.some((x) => Math.abs(x.weightKg - h.weightKg) < 1e-6 && x.reps === h.reps)) hints.push(h)
   }
   for (const reps of new Set(setReps.filter((r) => r > 0 && r <= maxReps))) {
-    // the load that reaches the record at these reps; one plate step above it beats it
+    // the load that reaches the record at these reps; a tenth of a kilo above it beats it
     const needed = reps === 1 ? bestE1rmKg : bestE1rmKg / (1 + reps / 30)
-    add({ weightKg: (Math.floor(needed / stepKg + 1e-9) + 1) * stepKg, reps })
+    add({ weightKg: (Math.floor(needed * 10 + 1e-9) + 1) / 10, reps })
   }
   for (const h of recordTargets(bestE1rmKg, [baseKg, baseKg + stepKg, baseKg + 2 * stepKg], maxReps)) add(h)
   return hints

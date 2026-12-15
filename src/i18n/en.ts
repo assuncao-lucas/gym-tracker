@@ -450,8 +450,6 @@ export const en = {
   'routines.notDoneWarning': "Some exercises had no sets done in this workout. They're included anyway; remove them if you don't want them.",
   'routines.name': 'Name',
   'routines.namePlaceholder': 'e.g. Workout A, Legs',
-  'routines.moveUp': 'Move up',
-  'routines.moveDown': 'Move down',
   'routines.delete': 'Delete routine',
   'routines.confirmDelete': 'Delete the routine “{name}”? Your workouts are not affected.',
   'routines.deleteImportedHint': 'Importing it added {count} exercise(s) to your catalogue. Delete them too? Built-in exercises are never deleted; one in another routine is kept, and one with recorded sets is archived so its history stays.',

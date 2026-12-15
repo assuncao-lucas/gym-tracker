@@ -4403,22 +4403,48 @@ textarea {
   border-top: 1px solid var(--border);
 }
 
-/* Routine editor: hold an exercise and drag it to another place, as in a workout */
-.routine-exercise-row {
-  -webkit-user-select: none;
-  user-select: none;
+/* Routine editor: the exercises as cards, as in a workout (hold or pull the handle to drag) */
+.routine-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.routine-blocks .exercise-block.dragging > .block-cards > .card {
+  transform: scale(1.015);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.18);
+}
+
+.routine-card {
+  margin-bottom: 0;
+  gap: 4px;
+  border: 1px solid var(--border);
   -webkit-touch-callout: none;
 }
 
-.routine-exercise.making-room {
-  transition: transform 0.15s ease;
+.routine-card.superset {
+  padding-left: 18px;
 }
 
-.routine-exercise.dragging {
-  position: relative;
-  z-index: 4;
-  background: var(--surface);
-  box-shadow: 0 8px 20px rgb(0 0 0 / 0.18);
+.routine-member.next {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.routine-card .routine-exercise-row {
+  gap: 6px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.routine-card .routine-exercise-name {
+  font-weight: 600;
+}
+
+.drag-handle-space {
+  flex: none;
+  width: 24px;
 }
 
 .routine-drag-hint {

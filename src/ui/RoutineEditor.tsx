@@ -9,7 +9,7 @@ import { ExercisePicker } from './ExercisePicker'
 import { prescriptionSummary } from './prescriptionSummary'
 import { cleanTarget } from '../domain/routineImport'
 import { TargetFields } from './TargetFields'
-import { groupsFromLinks, linksFromGroups, supersetPlaces } from '../domain/superset'
+import { groupsFromLinks, linksFromGroups } from '../domain/superset'
 import { askConfirm } from '../dialog'
 import { moveBlock } from '../domain/workoutOrder'
 
@@ -61,7 +61,7 @@ export function RoutineEditor({
   useEffect(() => {
     if (picking || !scrollToEnd.current) return
     scrollToEnd.current = false
-    const items = document.querySelectorAll('.routine-exercises > li')
+    const items = document.querySelectorAll('.routine-blocks > .exercise-block')
     items[items.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [picking, ids])
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -78,7 +78,6 @@ export function RoutineEditor({
 
   const visible = ids.filter((id) => exerciseById.has(id))
   const links = linksFromGroups(visible, groups)
-  const places = supersetPlaces(links)
   const toggleLink = (index: number) => {
     const next = [...links]
     next[index] = !next[index]
@@ -87,25 +86,22 @@ export function RoutineEditor({
   // blocks: an exercise on its own, or a superset's run; each exercise's block
   const blockList: number[][] = []
   visible.forEach((_, i) => (i > 0 && links[i - 1] ? blockList[blockList.length - 1].push(i) : blockList.push([i])))
-  const blockOf = blockList.flatMap((b, k) => b.map(() => k))
 
-  // Hold an exercise, then drag it (with its superset) to another place, as in a workout
-  const itemEls = useRef<(HTMLLIElement | null)[]>([])
+  // Hold an exercise (or pull its handle), then drag it with its superset to another place, as in a workout
+  const blockEls = useRef<(HTMLDivElement | null)[]>([])
   const [drag, setDrag] = useState<Drag | null>(null)
+  const reorder = (from: number, to: number) =>
+    setIds(moveBlock(blockList.map((b) => b.map((i) => ({ id: visible[i] }))), from, to))
   const beginDrag = (from: number, clientY: number): { move(clientY: number): void; end(): void } | null => {
-    const els = itemEls.current
+    const els = blockEls.current.slice(0, blockList.length)
     const scroller = els[0]?.closest<HTMLElement>('.sheet-body')
-    const rects = blockList.map((b) => {
-      const first = els[b[0]]?.getBoundingClientRect()
-      const last = els[b[b.length - 1]]?.getBoundingClientRect()
-      return first && last ? { top: first.top, bottom: last.bottom } : undefined
-    })
+    const rects = els.map((el) => el?.getBoundingClientRect())
     if (!scroller || rects.some((r) => !r)) return null
     const scrolled = () => scroller.scrollTop
     const s0 = scrolled()
-    const mids = rects.map((r) => (r!.top + r!.bottom) / 2 + s0)
+    const mids = rects.map((r) => r!.top + r!.height / 2 + s0)
     const top = rects[from]!.top + s0
-    const height = rects[from]!.bottom - rects[from]!.top
+    const height = rects[from]!.height + 8
     const start = clientY + s0
     let pointerY = clientY
     let current: Drag = { from, to: from, dy: 0, height }
@@ -113,14 +109,14 @@ export function RoutineEditor({
     const update = () => {
       const dy = pointerY + scrolled() - start
       // a block above goes below once the dragged top passes its middle; one below, once the dragged bottom does
-      const to = mids.filter((m, j) => (j < from ? m < top + dy : j > from && m < top + dy + height)).length
+      const to = mids.filter((m, j) => (j < from ? m < top + dy : j > from && m < top + dy + height - 8)).length
       current = { from, to, dy, height }
       setDrag(current)
     }
     // near the top or bottom of the sheet, the list scrolls along
     const scroll = () => {
       const box = scroller.getBoundingClientRect()
-      const step = pointerY < box.top + 60 ? -10 : pointerY > box.bottom - 60 ? 10 : 0
+      const step = pointerY < box.top + 60 ? -10 : pointerY > box.bottom - 90 ? 10 : 0
       if (step) {
         scroller.scrollTop += step
         update()
@@ -136,19 +132,44 @@ export function RoutineEditor({
       },
       end() {
         cancelAnimationFrame(frame)
-        if (current.to !== current.from) setIds(moveBlock(blockList.map((b) => b.map((i) => ({ id: visible[i] }))), current.from, current.to))
+        if (current.to !== current.from) reorder(current.from, current.to)
         setDrag(null)
       },
     }
   }
-  const holdToDrag = (index: number, e: React.TouchEvent<HTMLElement>) => {
+  // the handle: drags at once (mouse or finger), and moves with the arrow keys
+  const startDrag = (from: number, e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || blockList.length < 2) return
+    e.preventDefault()
+    const handle = e.currentTarget
+    handle.setPointerCapture(e.pointerId)
+    const session = beginDrag(from, e.clientY)
+    if (!session) return
+    const move = (ev: PointerEvent) => session.move(ev.clientY)
+    const end = () => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', end)
+      handle.removeEventListener('pointercancel', end)
+      session.end()
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', end)
+    handle.addEventListener('pointercancel', end)
+  }
+  const moveByKey = (k: number, e: React.KeyboardEvent) => {
+    const to = e.key === 'ArrowUp' ? k - 1 : e.key === 'ArrowDown' ? k + 1 : -1
+    if (to < 0 || to >= blockList.length) return
+    e.preventDefault()
+    reorder(k, to)
+  }
+  const holdToDrag = (k: number, e: React.TouchEvent<HTMLElement>) => {
     if (drag || e.touches.length !== 1 || blockList.length < 2) return
-    if ((e.target as Element).closest('input, select, textarea, button, a, label')) return
+    if ((e.target as Element).closest('input, select, textarea, button, a, label, .drag-handle')) return
     const startX = e.touches[0].clientX
     const startY = e.touches[0].clientY
     let session: ReturnType<typeof beginDrag> = null
     const hold = setTimeout(() => {
-      session = beginDrag(blockOf[index], startY)
+      session = beginDrag(k, startY)
       if (session) navigator.vibrate?.(15)
     }, HOLD_MS)
     const move = (ev: TouchEvent) => {
@@ -182,11 +203,11 @@ export function RoutineEditor({
     return 0
   }
 
-  const move = (index: number, by: number) => {
-    const next = [...visible]
-    const [item] = next.splice(index, 1)
-    next.splice(index + by, 0, item)
-    setIds(next)
+  // a superset's exercises go apart; a block joins the next exercise
+  const split = (block: number[]) => {
+    const next = [...links]
+    for (const i of block.slice(0, -1)) next[i] = false
+    setGroups(groupsFromLinks(visible, next))
   }
 
   if (picking) {
@@ -245,82 +266,81 @@ export function RoutineEditor({
         </label>
 
         {visible.length > 1 && <p className="muted small routine-drag-hint">{t('routines.dragHint')}</p>}
-        <ol className="list routine-exercises">
-          {visible.map((id, i) => (
-            <li
-              key={id}
-              ref={(el) => {
-                itemEls.current[i] = el
-              }}
-              className={[
-                'routine-exercise',
-                places[i] && 'superset',
-                places[i]?.first && 'superset-first',
-                places[i]?.last && 'superset-last',
-                drag && (blockOf[i] === drag.from ? 'dragging' : 'making-room'),
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              style={drag ? { transform: `translateY(${shiftOf(blockOf[i])}px)` } : undefined}
-              onTouchStart={(e) => holdToDrag(i, e)}
-            >
-              <div className="routine-exercise-row">
-              <span className="routine-exercise-name">
-                {prefs.exName(exerciseById.get(id)!)}
-                {draft?.notDone?.includes(id) && <span className="tag not-done-tag">{t('routines.notDoneTag')}</span>}
-              </span>
-              <button type="button" className="icon-button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('routines.moveUp')}>
-                ↑
-              </button>
-              <button
-                type="button"
-                className="icon-button"
-                disabled={i === visible.length - 1}
-                onClick={() => move(i, 1)}
-                aria-label={t('routines.moveDown')}
+        {/* as in a workout: a card per exercise (one for a superset, with a stripe), joined or split between cards */}
+        <div className="routine-blocks">
+          {blockList.map((block, k) => {
+            const lastIndex = block[block.length - 1]
+            return (
+              <div
+                key={visible[block[0]]}
+                ref={(el) => {
+                  blockEls.current[k] = el
+                }}
+                className={['exercise-block', drag && (drag.from === k ? 'dragging' : 'making-room')].filter(Boolean).join(' ')}
+                style={drag ? { transform: `translateY(${shiftOf(k)}px)` } : undefined}
+                onTouchStart={(e) => holdToDrag(k, e)}
               >
-                ↓
-              </button>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => setIds(visible.filter((x) => x !== id))}
-                aria-label={t('workout.removeExercise')}
-              >
-                ✕
-              </button>
+                <div className={block.length > 1 ? 'block-cards superset-block' : 'block-cards'}>
+                  <section className={block.length > 1 ? 'card routine-card superset' : 'card routine-card'}>
+                    {block.map((i, m) => {
+                      const id = visible[i]
+                      const name = prefs.exName(exerciseById.get(id)!)
+                      return (
+                        <div key={id} className={m > 0 ? 'routine-member next' : 'routine-member'}>
+                          <div className="routine-exercise-row">
+                            {m === 0 && blockList.length > 1 ? (
+                              <button
+                                type="button"
+                                className="icon-button drag-handle"
+                                aria-label={t('workout.dragHandle', { name })}
+                                title={t('workout.dragHandle', { name })}
+                                onPointerDown={(e) => startDrag(k, e)}
+                                onKeyDown={(e) => moveByKey(k, e)}
+                              >
+                                <span aria-hidden="true">⠿</span>
+                              </button>
+                            ) : (
+                              blockList.length > 1 && <span className="drag-handle-space" />
+                            )}
+                            <span className="routine-exercise-name">
+                              {name}
+                              {draft?.notDone?.includes(id) && <span className="tag not-done-tag">{t('routines.notDoneTag')}</span>}
+                            </span>
+                            <button type="button" className="button small danger-text" onClick={() => setIds(visible.filter((x) => x !== id))}>
+                              <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            className="link-button small routine-target-toggle"
+                            aria-expanded={open === id}
+                            onClick={() => setOpen(open === id ? null : id)}
+                          >
+                            {(targets[id] && prescriptionSummary(t, cleanTarget(targets[id]) ?? {}, prefs)) || t('target.add')}{' '}
+                            <ChevronIcon open={open === id} />
+                          </button>
+                          {open === id && (
+                            <TargetFields label={name} exerciseId={id} target={targets[id] ?? {}} onChange={(target) => setTargets({ ...targets, [id]: target })} />
+                          )}
+                        </div>
+                      )
+                    })}
+                  </section>
+                </div>
+                {block.length > 1 && (
+                  <button type="button" className="superset-link linked" aria-pressed onClick={() => split(block)}>
+                    {t('superset.unlink')}
+                  </button>
+                )}
+                {lastIndex < visible.length - 1 && (
+                  <button type="button" className="superset-link" aria-pressed={false} onClick={() => toggleLink(lastIndex)}>
+                    {t('superset.link')}
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                className="link-button small routine-target-toggle"
-                aria-expanded={open === id}
-                onClick={() => setOpen(open === id ? null : id)}
-              >
-                {(targets[id] && prescriptionSummary(t, cleanTarget(targets[id]) ?? {}, prefs)) || t('target.add')}
-                {' '}
-                <ChevronIcon open={open === id} />
-              </button>
-              {open === id && (
-                <TargetFields
-                  label={prefs.exName(exerciseById.get(id)!)}
-                  exerciseId={id}
-                  target={targets[id] ?? {}}
-                  onChange={(target) => setTargets({ ...targets, [id]: target })}
-                />
-              )}
-              {i < visible.length - 1 && (
-                <button
-                  type="button"
-                  className={links[i] ? 'superset-link linked' : 'superset-link'}
-                  aria-pressed={links[i]}
-                  onClick={() => toggleLink(i)}
-                >
-                  {links[i] ? t('superset.unlink') : t('superset.link')}
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
+            )
+          })}
+        </div>
         {routine && (
           <button
             type="button"
