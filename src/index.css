@@ -2358,6 +2358,11 @@ textarea {
   white-space: nowrap;
 }
 
+.week-progress-star {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .summary-change {
   font-size: 12px;
   color: var(--muted);
@@ -4450,7 +4455,17 @@ textarea {
 
 /* importing: the name a new exercise is created with, editable */
 .import-new-name {
-  display: grid;
-  gap: 4px;
-  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.import-new-name > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-rename {
+  flex: none;
 }

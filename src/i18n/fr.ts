@@ -50,7 +50,7 @@ export const fr: Messages = {
 
   'picker.title': 'Ajouter un exercice',
   'picker.noResults': 'Aucun exercice trouvé.',
-  'picker.create': 'Nouvel exercice',
+  'picker.create': 'Créer un nouvel exercice',
   'picker.createNamed': 'Créer « {name} »',
   'picker.inWorkout': 'Dans la séance',
   'picker.titleMany': 'Ajouter des exercices',
@@ -59,7 +59,7 @@ export const fr: Messages = {
   'picker.tapToSelect': 'Touche les exercices à ajouter',
   'picker.inRoutine': 'Dans le programme',
 
-  'exercises.new': 'Nouvel exercice',
+  'exercises.new': 'Créer un nouvel exercice',
   'exercises.showArchived': 'Afficher les archivés',
   'exercises.archived': 'Archivé',
   'exercises.archive': 'Archiver',
@@ -105,7 +105,8 @@ export const fr: Messages = {
   'routineImport.whichOne': '⚠ Ressemble à des exercices de ton catalogue. Lequel utiliser ?',
   'routineImport.useExisting': 'Utiliser celui du catalogue :',
   'routineImport.createNewLabel': 'En créer un nouveau :',
-  'routineImport.newName': 'Nom du nouvel exercice (modifiable) :',
+  'routineImport.rename': 'Modifier le nom de l’exercice',
+  'routineImport.renameSource': 'Dans la fiche : {name}',
   'routineImport.otherExercise': 'En choisir un autre dans le catalogue',
   'routineImport.conflicts': '{count} exercices semblent déjà être dans ton catalogue. Touche chacun pour choisir :',
   'routineImport.conflictsOne': '1 exercice semble déjà être dans ton catalogue. Touche-le pour choisir :',

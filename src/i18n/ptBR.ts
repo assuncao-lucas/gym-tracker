@@ -50,7 +50,7 @@ export const ptBR: Messages = {
 
   'picker.title': 'Adicionar exercício',
   'picker.noResults': 'Nenhum exercício encontrado.',
-  'picker.create': 'Novo exercício',
+  'picker.create': 'Criar novo exercício',
   'picker.createNamed': 'Criar “{name}”',
   'picker.inWorkout': 'No treino',
   'picker.titleMany': 'Adicionar exercícios',
@@ -59,7 +59,7 @@ export const ptBR: Messages = {
   'picker.tapToSelect': 'Toque nos exercícios para adicionar',
   'picker.inRoutine': 'Na rotina',
 
-  'exercises.new': 'Novo exercício',
+  'exercises.new': 'Criar novo exercício',
   'exercises.showArchived': 'Mostrar arquivados',
   'exercises.archived': 'Arquivado',
   'exercises.archive': 'Arquivar',
@@ -105,7 +105,8 @@ export const ptBR: Messages = {
   'routineImport.whichOne': '⚠ Parecido com exercícios do seu catálogo. Qual usar?',
   'routineImport.useExisting': 'Usar do catálogo:',
   'routineImport.createNewLabel': 'Criar novo:',
-  'routineImport.newName': 'Nome do exercício novo (pode editar):',
+  'routineImport.rename': 'Editar nome do exercício',
+  'routineImport.renameSource': 'Na ficha: {name}',
   'routineImport.otherExercise': 'Escolher outro do catálogo',
   'routineImport.conflicts': '{count} exercícios parecem já existir no seu catálogo. Toque em cada um para escolher:',
   'routineImport.conflictsOne': '1 exercício parece já existir no seu catálogo. Toque nele para escolher:',

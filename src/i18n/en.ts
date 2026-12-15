@@ -50,7 +50,7 @@ export const en = {
 
   'picker.title': 'Add exercise',
   'picker.noResults': 'No exercises found.',
-  'picker.create': 'New exercise',
+  'picker.create': 'Create new exercise',
   'picker.createNamed': 'Create “{name}”',
   'picker.inWorkout': 'In workout',
   'picker.titleMany': 'Add exercises',
@@ -59,7 +59,7 @@ export const en = {
   'picker.tapToSelect': 'Tap the exercises to add',
   'picker.inRoutine': 'In routine',
 
-  'exercises.new': 'New exercise',
+  'exercises.new': 'Create new exercise',
   'exercises.showArchived': 'Show archived',
   'exercises.archived': 'Archived',
   'exercises.archive': 'Archive',
@@ -105,7 +105,8 @@ export const en = {
   'routineImport.whichOne': '⚠ Looks like exercises already in your catalogue. Which one?',
   'routineImport.useExisting': 'Use from the catalogue:',
   'routineImport.createNewLabel': 'Create a new one:',
-  'routineImport.newName': 'Name of the new exercise (you can edit it):',
+  'routineImport.rename': 'Edit exercise name',
+  'routineImport.renameSource': 'In the sheet: {name}',
   'routineImport.otherExercise': 'Choose another from the catalogue',
   'routineImport.conflicts': '{count} exercises look like they are already in your catalogue. Tap each one to choose:',
   'routineImport.conflictsOne': '1 exercise looks like it is already in your catalogue. Tap it to choose:',

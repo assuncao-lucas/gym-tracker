@@ -50,7 +50,7 @@ export const es: Messages = {
 
   'picker.title': 'Añadir ejercicio',
   'picker.noResults': 'No se encontraron ejercicios.',
-  'picker.create': 'Nuevo ejercicio',
+  'picker.create': 'Crear nuevo ejercicio',
   'picker.createNamed': 'Crear “{name}”',
   'picker.inWorkout': 'En el entreno',
   'picker.titleMany': 'Añadir ejercicios',
@@ -59,7 +59,7 @@ export const es: Messages = {
   'picker.tapToSelect': 'Toca los ejercicios para añadir',
   'picker.inRoutine': 'En la rutina',
 
-  'exercises.new': 'Nuevo ejercicio',
+  'exercises.new': 'Crear nuevo ejercicio',
   'exercises.showArchived': 'Mostrar archivados',
   'exercises.archived': 'Archivado',
   'exercises.archive': 'Archivar',
@@ -105,7 +105,8 @@ export const es: Messages = {
   'routineImport.whichOne': '⚠ Se parece a ejercicios de tu catálogo. ¿Cuál usar?',
   'routineImport.useExisting': 'Usar del catálogo:',
   'routineImport.createNewLabel': 'Crear uno nuevo:',
-  'routineImport.newName': 'Nombre del ejercicio nuevo (puedes editarlo):',
+  'routineImport.rename': 'Editar nombre del ejercicio',
+  'routineImport.renameSource': 'En la ficha: {name}',
   'routineImport.otherExercise': 'Elegir otro del catálogo',
   'routineImport.conflicts': '{count} ejercicios parecen existir ya en tu catálogo. Toca cada uno para elegir:',
   'routineImport.conflictsOne': '1 ejercicio parece existir ya en tu catálogo. Tócalo para elegir:',

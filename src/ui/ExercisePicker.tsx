@@ -39,7 +39,7 @@ export function ExercisePicker({
 
   if (creating) {
     return (
-      <Sheet title={t('exerciseForm.newTitle')} onClose={onClose}>
+      <Sheet title={t('exerciseForm.newTitle')} onClose={() => setCreating(false)}>
         <ExerciseForm
           initialName={nameFromSearch(query)}
           allExercises={exercises}
@@ -83,6 +83,9 @@ export function ExercisePicker({
 
   return (
     <Sheet title={many ? t('picker.titleMany') : t('picker.title')} onClose={onClose}>
+      <button className="button primary create-row" onClick={() => setCreating(true)}>
+        + {query.trim() && !exactMatch ? t('picker.createNamed', { name: query.trim() }) : t('picker.create')}
+      </button>
       <input
         className="search"
         type="search"
@@ -90,9 +93,6 @@ export function ExercisePicker({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <button className="button primary create-row" onClick={() => setCreating(true)}>
-        + {query.trim() && !exactMatch ? t('picker.createNamed', { name: query.trim() }) : t('picker.create')}
-      </button>
       {groups.length === 0 && <p className="muted">{t('picker.noResults')}</p>}
       {groups.map(([group, list]) => (
         <section key={group}>

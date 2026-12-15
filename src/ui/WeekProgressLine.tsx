@@ -38,6 +38,7 @@ export function WeekProgressLine() {
       ? t(planned === 1 ? 'progress.week.workoutsOf.one' : 'progress.week.workoutsOf', { count, planned })
       : t(count === 1 ? 'progress.week.workouts.one' : 'progress.week.workouts', { count }),
   ]
+  const recordsAt = records > 0 ? parts.length : -1
   if (records > 0) parts.push(t(records === 1 ? 'progress.week.records.one' : 'progress.week.records', { count: records }))
   const name = jump && data.names.get(jump.exerciseId)
   if (jump && name) parts.push(t('progress.week.jump', { name, weight: prefs.weight(jump.kg, 1) }))
@@ -48,7 +49,14 @@ export function WeekProgressLine() {
       {parts.map((part, i) => (
         <Fragment key={i}>
           {i > 0 && ' · '}
-          <span className="week-progress-part">{part}</span>
+          <span className="week-progress-part">
+            {part}
+            {i === recordsAt && (
+              <span className="week-progress-star" aria-hidden="true">
+                {' '}★
+              </span>
+            )}
+          </span>
         </Fragment>
       ))}
     </button>

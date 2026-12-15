@@ -1,4 +1,4 @@
-import { ChevronIcon } from './icons'
+import { ChevronIcon, PencilIcon } from './icons'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { repo } from '../data/instance'
@@ -76,6 +76,8 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
   const [open, setOpen] = useState<number | null>(null)
   // rows (with similar exercises) whose full catalogue list is open
   const [browsing, setBrowsing] = useState<ReadonlySet<number>>(new Set())
+  // the row whose new exercise's name is being changed
+  const [renaming, setRenaming] = useState<number | null>(null)
 
   // the routines to review, in order (one for a PDF)
   const [routines, setRoutines] = useState<SheetRoutine[]>([])
@@ -154,21 +156,20 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
     setSaving(false)
   }
   const inSuperset = new Set(state.supersets.flatMap((run) => run.slice(1)))
-  // a new exercise takes the sheet's name, which can be changed (into something more formal)
-  const newNameField = (row: Row, i: number) => (
-    // not a label: it may sit inside the label of the "create new" choice
-    <span className="import-new-name">
-      <span className="muted small" id={`import-name-${i}`}>
-        {t('routineImport.newName')}
-      </span>
-      <input
-        type="text"
-        aria-labelledby={`import-name-${i}`}
-        value={row.newName ?? row.name}
-        enterKeyHint="done"
-        onChange={(e) => update(i, { newName: e.target.value })}
-      />
-    </span>
+  // the name a new exercise gets: the sheet's, unless changed (into something more formal)
+  const newName = (row: Row) => row.newName?.trim() || row.name
+  const renameButton = (i: number) => (
+    <button
+      type="button"
+      className="icon-button import-rename"
+      aria-label={t('routineImport.rename')}
+      onClick={() => {
+        update(i, { choice: NEW, keepNew: true })
+        setRenaming(i)
+      }}
+    >
+      <PencilIcon />
+    </button>
   )
 
   return (
@@ -224,10 +225,12 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
                     <label className="import-option">
                       <input type="radio" name={`import-${i}`} checked={row.choice === NEW && !!row.keepNew} onChange={() => update(i, { choice: NEW, keepNew: true })} />
                       <span className="import-option-body">
-                        <span>
-                          <span className="muted small">{t('routineImport.createNewLabel')}</span> <strong>{row.name}</strong>
+                        <span className="import-new-name">
+                          <span>
+                            <span className="muted small">{t('routineImport.createNewLabel')}</span> <strong>{newName(row)}</strong>
+                          </span>
+                          {renameButton(i)}
                         </span>
-                        {row.choice === NEW && row.keepNew && newNameField(row, i)}
                         {row.choice === NEW && row.keepNew && (
                           <select
                             aria-label={`${row.name}: ${t('exerciseForm.muscleGroup')}`}
@@ -251,12 +254,13 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
                   </fieldset>
                 )}
                 {listed && (
-                <select
+                  <span className="import-new-name">
+                  <select
                     aria-label={`${row.name}: ${t('routineImport.exercise')}`}
                     value={row.choice}
                     onChange={(e) => update(i, { choice: e.target.value, keepNew: e.target.value === NEW })}
                   >
-                    <option value={NEW}>{t('routineImport.createNew', { name: row.name })}</option>
+                    <option value={NEW}>{t('routineImport.createNew', { name: newName(row) })}</option>
                     {groups.map(([group, list]) => (
                       <optgroup key={group} label={t(`muscle.${group}`)}>
                         {list.map((e) => (
@@ -267,8 +271,9 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
                       </optgroup>
                     ))}
                   </select>
+                  {row.choice === NEW && renameButton(i)}
+                  </span>
                 )}
-                {row.choice === NEW && !choosing && newNameField(row, i)}
                 {row.choice === NEW && !choosing && (
                   <select
                     aria-label={`${row.name}: ${t('exerciseForm.muscleGroup')}`}
@@ -332,6 +337,51 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
             {t('routineImport.skip')}
           </button>
         )}
+      </form>
+      {renaming !== null && state.rows[renaming] && (
+        <RenameSheet
+          source={state.rows[renaming].name}
+          name={newName(state.rows[renaming])}
+          onSave={(name) => {
+            update(renaming, { newName: name })
+            setRenaming(null)
+          }}
+          onClose={() => setRenaming(null)}
+        />
+      )}
+    </Sheet>
+  )
+}
+
+/**
+ * Changes the name a new exercise gets (the sheet's, at first). A sheet of its own, with nothing
+ * else in it, so the iPhone keyboard covers nothing to read.
+ */
+function RenameSheet({ source, name, onSave, onClose }: { source: string; name: string; onSave(name: string): void; onClose(): void }) {
+  const { t } = usePrefs()
+  const [value, setValue] = useState(name)
+  return (
+    <Sheet title={t('routineImport.rename')} onClose={onClose}>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (value.trim()) onSave(value.trim())
+        }}
+      >
+        <p className="muted small">{t('routineImport.renameSource', { name: source })}</p>
+        <label>
+          {t('exerciseForm.name')}
+          <input type="text" value={value} autoFocus enterKeyHint="done" onChange={(e) => setValue(e.target.value)} />
+        </label>
+        <div className="sheet-actions">
+          <button type="button" className="button" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className="button primary" disabled={!value.trim()}>
+            {t('common.save')}
+          </button>
+        </div>
       </form>
     </Sheet>
   )

@@ -41,7 +41,7 @@ export function SwapExerciseSheet({
 
   if (creating) {
     return (
-      <Sheet title={t('exerciseForm.newTitle')} onClose={onClose}>
+      <Sheet title={t('exerciseForm.newTitle')} onClose={() => setCreating(false)}>
         <ExerciseForm
           initialName={nameFromSearch(query)}
           allExercises={exercises}
@@ -91,6 +91,9 @@ export function SwapExerciseSheet({
     <Sheet title={t('swap.title')} onClose={onClose}>
       <p className="muted">{t(inRoutine ? 'swap.pickRoutine' : 'swap.pick', { name })}</p>
       {hasDone && <p className="muted small">{t('swap.doneStay', { name })}</p>}
+      <button className="button primary create-row" onClick={() => setCreating(true)}>
+        + {searching && !exactMatch ? t('picker.createNamed', { name: query.trim() }) : t('picker.create')}
+      </button>
       <input
         className="search"
         type="search"
@@ -101,9 +104,6 @@ export function SwapExerciseSheet({
         // Search hides the keyboard, so the results can be read
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
-      <button className="button primary create-row" onClick={() => setCreating(true)}>
-        + {searching && !exactMatch ? t('picker.createNamed', { name: query.trim() }) : t('picker.create')}
-      </button>
       {similar.length > 0 && (
         <section>
           <h3 className="group-title">{t('swap.similar')}</h3>
