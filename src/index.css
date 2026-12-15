@@ -4189,3 +4189,25 @@ textarea {
   font-weight: 700;
   letter-spacing: 0.02em;
 }
+
+/* Workout tab: start from a routine (left) or a free workout (right), side by side */
+.start-buttons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.start-buttons .button {
+  min-height: 48px;
+  padding: 8px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+/* scrolled to, the catalogue's heading clears the sticky app header */
+.routine-catalog {
+  scroll-margin-top: calc(env(safe-area-inset-top) + 72px);
+}

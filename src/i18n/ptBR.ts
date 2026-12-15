@@ -30,6 +30,7 @@ export const ptBR: Messages = {
   'workout.empty': 'Adicione um exercício para começar.',
   'workout.addExercise': 'Adicionar exercício(s)',
   'workout.loadRoutine': 'Ou carregue uma rotina',
+  'workout.pickRoutine': 'Escolher rotina',
   'workout.chooseRoutine': 'Escolher rotina…',
   'workout.addSet': 'Adicionar série',
   'workout.drop': 'drop',

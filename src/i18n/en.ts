@@ -30,6 +30,7 @@ export const en = {
   'workout.empty': 'Add an exercise to begin.',
   'workout.addExercise': 'Add exercise(s)',
   'workout.loadRoutine': 'Or load a routine',
+  'workout.pickRoutine': 'Choose a routine',
   'workout.chooseRoutine': 'Choose a routine…',
   'workout.addSet': 'Add set',
   'workout.drop': 'drop',

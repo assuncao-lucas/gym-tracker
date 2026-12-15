@@ -54,6 +54,7 @@ function NoWorkout() {
   const prefs = usePrefs()
   const { t } = prefs
   const startRoutine = (id: string) => void repo.startRoutine(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
+  const hasRoutines = useLiveQuery(async () => (await repo.listRoutines()).length > 0, [], false)
   return (
     <div className="no-workout">
       <div className="no-workout-head">
@@ -62,9 +63,20 @@ function NoWorkout() {
       </div>
       {/* what the weekly plan has for today comes first, a free workout second */}
       <PlannedToday onStart={startRoutine} />
-      <button className="button large" onClick={() => void repo.startWorkout()}>
-        🏋️ {t('firstSteps.free')}
-      </button>
+      <div className="start-buttons">
+        {/* the routines are right below: this one takes the screen down to them */}
+        {hasRoutines && (
+          <button
+            className="button primary"
+            onClick={() => document.querySelector('.routine-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            📋 {t('workout.pickRoutine')}
+          </button>
+        )}
+        <button className="button" onClick={() => void repo.startWorkout()}>
+          🏋️ {t('firstSteps.free')}
+        </button>
+      </div>
       <RoutineCatalog onStart={startRoutine} />
     </div>
   )

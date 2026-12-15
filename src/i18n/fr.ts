@@ -30,6 +30,7 @@ export const fr: Messages = {
   'workout.empty': 'Ajoutez un exercice pour commencer.',
   'workout.addExercise': 'Ajouter exercice(s)',
   'workout.loadRoutine': 'Ou chargez un programme',
+  'workout.pickRoutine': 'Choisir un programme',
   'workout.chooseRoutine': 'Choisir un programme…',
   'workout.addSet': 'Ajouter une série',
   'workout.drop': 'drop',
