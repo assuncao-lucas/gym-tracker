@@ -13,6 +13,7 @@ import { DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { Sheet } from '../ui/common'
 import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
 import { askConfirm } from '../dialog'
+import { SaveWorkoutAsRoutine } from '../ui/SaveWorkoutAsRoutine'
 
 /** For each exercise, the workouts in which it set a personal record. */
 function recordsByExercise(workouts: readonly Workout[], sets: readonly SetEntry[]): Map<string, Set<string>> {
@@ -190,6 +191,9 @@ function HistoryCard({
           })}
       </ul>
       <div className="routine-card-footer">
+        <span className="history-save-routine">
+          <SaveWorkoutAsRoutine workoutId={w.id} />
+        </span>
         <button className="icon-button" onClick={onEdit} aria-label={t('history.edit')}>
           <PencilIcon />
         </button>

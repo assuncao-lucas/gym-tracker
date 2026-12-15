@@ -14,6 +14,7 @@ import { SNACK } from './snack'
 import { Sheet } from './common'
 import { NotesSheet } from './HeroNotes'
 import { PlanUpdate } from './PlanUpdate'
+import { SaveWorkoutAsRoutine } from './SaveWorkoutAsRoutine'
 
 type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
 
@@ -34,8 +35,9 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
   const { t, unit } = prefs
   const { openExercise } = useNav()
   const data = useLiveQuery(async () => {
-    const [summary, exercises] = await Promise.all([repo.workoutSummary(workoutId), repo.listExercises()])
-    return { summary, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])) }
+    const [summary, exercises, draft] = await Promise.all([repo.workoutSummary(workoutId), repo.listExercises(), repo.routineDraftFromWorkout(workoutId)])
+    // a workout built on the spot (not only a saved routine's) can be kept as a routine
+    return { summary, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])), offerRoutine: !draft.fromRoutines && draft.exerciseIds.length > 0 }
   }, [workoutId])
   const recordCount = data?.summary?.exercises.filter((e) => e.change === 'record').length ?? 0
   const art = useRef<HTMLDivElement>(null)
@@ -69,7 +71,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
   }, [celebrate, recordCount])
 
   if (!data) return null
-  const { summary, names } = data
+  const { summary, names, offerRoutine } = data
   if (!summary) return null
 
   const load = (kg: number) => prefs.num(toDisplayWeight(kg, unit), 1)
@@ -177,6 +179,12 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
             </li>
           ))}
         </ul>
+
+        {offerRoutine && (
+          <div className="summary-save-routine">
+            <SaveWorkoutAsRoutine workoutId={workoutId} hint />
+          </div>
+        )}
 
         <button className="button primary large" onClick={onClose}>
           {t('summary.done')}

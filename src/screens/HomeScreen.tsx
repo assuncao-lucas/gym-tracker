@@ -5,7 +5,7 @@ import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, WEIGHT_STEP } from '../domain/calc'
 import type { Routine, Workout } from '../domain/types'
-import { planRuns, routinesForDay, startOfDay, weekdayName } from '../domain/weekdays'
+import { planRuns } from '../domain/weekdays'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { useSync } from '../syncContext'
@@ -19,6 +19,8 @@ import { UpdateNotice } from '../ui/UpdateNotice'
 import { WeekPlanner } from '../ui/WeekPlan'
 import { WeekProgressLine } from '../ui/WeekProgressLine'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
+import { TodayHeading, TodayRows } from '../ui/TodayRows'
+import { useTodayPlan, type TodayPlan } from '../ui/useTodayPlan'
 
 /**
  * The start screen's line, signed with a handwritten ":)". When the language has a handwritten
@@ -82,14 +84,10 @@ export function HomeScreen() {
   // undefined while loading, null when no workout is running
   const active = useLiveQuery(async () => (await repo.activeWorkout()) ?? null, [])
   const [planning, setPlanning] = useState(false)
-  // today: the workouts already finished (to open their summary), and the planned routines not done yet
-  const [dayStart] = useState(() => startOfDay(Date.now()))
-  const finishedToday = useLiveQuery(() => repo.finishedSince(dayStart), [dayStart], [])
-  const doneRoutineIds = new Set(finishedToday.flatMap((f) => f.routineIds))
-  const today = routinesForDay(routines).filter((r) => !doneRoutineIds.has(r.id))
   const routineNames = (ids: readonly string[]) =>
     ids.map((id) => routines.find((r) => r.id === id)?.name).filter(Boolean).join(' + ') || t('firstSteps.free')
-  const doneToday = finishedToday.map((f) => ({ id: f.workout.id, label: routineNames(f.routineIds), startedAt: f.workout.startedAt }))
+  // today: the planned routines, ticked off once done, and the other workouts finished today
+  const plan = useTodayPlan(routines, routineNames)
   const [summaryOf, setSummaryOf] = useState<string>()
   // a workout started here opens in the Workout tab
   const begin = (start: Promise<unknown>) => void start.then(() => nav.openTab('workout'))
@@ -134,9 +132,8 @@ export function HomeScreen() {
         />
       ) : (
         <NextCard
-          today={today}
-          done={doneToday}
-          planned={routines.some((r) => planRuns(r, dayStart))}
+          plan={plan}
+          planned={routines.some((r) => planRuns(r, plan.dayStart))}
           onOpen={sheets.open}
           onStart={startRoutine}
           onChoose={() => nav.openTab('workout')}
@@ -216,13 +213,12 @@ function FirstSteps({
 }
 
 /**
- * With routines and no workout running: today's finished workouts, then what to do next. The weekly
- * plan's routines for today when there is a plan (or a rest day); without a plan, no guess (an old
- * routine may be long out of use): the button opens the list to pick from.
+ * With routines and no workout running: today as a checklist of the weekly plan (each routine
+ * ticked off once done, with the workouts done outside it), then what to do next. Without a plan,
+ * no guess (an old routine may be long out of use): the button opens the list to pick from.
  */
 function NextCard({
-  today,
-  done,
+  plan,
   planned,
   onOpen,
   onStart,
@@ -230,8 +226,7 @@ function NextCard({
   onFree,
   onOpenWorkout,
 }: {
-  today: Routine[]
-  done: { id: string; label: string; startedAt: number }[]
+  plan: TodayPlan
   planned: boolean
   onOpen(routine: Routine): void
   onStart(id: string): void
@@ -239,25 +234,12 @@ function NextCard({
   onFree(): void
   onOpenWorkout(id: string): void
 }) {
-  const prefs = usePrefs()
-  const { t, lang } = prefs
-  const [day] = useState(() => new Date().getDay())
-  const single = today.length === 1 ? today[0] : undefined
+  const { t } = usePrefs()
+  // the day's only routine, not done yet: shown big, with its own Start
+  const single = plan.rows.length === 1 && !plan.rows[0].done ? plan.pending[0] : undefined
   return (
     <section className="card next-card today-card" data-tour="next" aria-label={t('week.todayTitle')}>
-      <p className="today-title">
-        {t('week.todayTitle')}, {weekdayName(lang, day)}
-      </p>
-      {done.map((w) => (
-        <button key={w.id} className="today-done" onClick={() => onOpenWorkout(w.id)} aria-label={t('week.openSummary', { name: w.label })}>
-          <span className="today-check" aria-hidden="true">
-            ✓
-          </span>
-          <span className="today-done-name">{w.label}</span>
-          <span className="muted small">{prefs.time(w.startedAt)}</span>
-        </button>
-      ))}
-      {done.length > 0 && today.length > 0 && <p className="today-subtitle">{t('week.plannedLabel')}</p>}
+      <TodayHeading label={t('week.todayTitle')} plan={plan} count={!single} />
       {single ? (
         <>
           <button className="link-button today-routine-name next-routine" onClick={() => onOpen(single)}>
@@ -268,18 +250,9 @@ function NextCard({
           </button>
         </>
       ) : (
-        today.map((r) => (
-          <div key={r.id} className="today-routine">
-            <button className="link-button today-routine-name" onClick={() => onOpen(r)}>
-              {r.name}
-            </button>
-            <button className="button primary small" onClick={() => onStart(r.id)}>
-              {t('routines.start')}
-            </button>
-          </div>
-        ))
+        plan.rows.length > 0 && <TodayRows rows={plan.rows} plan={plan} onStart={onStart} onOpen={onOpen} onSummary={onOpenWorkout} />
       )}
-      {today.length === 0 && done.length === 0 && (
+      {plan.rows.length === 0 && (
         <>
           <p className="next-note">{t(planned ? 'home.restDay' : 'home.pick')}</p>
           <button className={planned ? 'button large' : 'button primary large'} onClick={onChoose}>
@@ -288,9 +261,9 @@ function NextCard({
         </>
       )}
       <div className="next-links">
-        {(today.length > 0 || done.length > 0) && (
+        {plan.rows.length > 0 && (
           <button className="link-button" onClick={onChoose}>
-            {t(done.length > 0 && today.length === 0 ? 'home.another' : 'home.otherRoutine')}
+            {t(plan.pending.length === 0 ? 'home.another' : 'home.otherRoutine')}
           </button>
         )}
         <button className="link-button" onClick={onFree}>

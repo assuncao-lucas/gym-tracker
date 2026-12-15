@@ -11,6 +11,7 @@ import { useRestTimer } from '../restTimerContext'
 import { useSync } from '../syncContext'
 import { Sheet } from './common'
 import { ExportBackupButton } from './BackupSection'
+import { TrashLabel } from './icons'
 
 /**
  * Signing out: keep the data on this phone (the app goes on without an account, and what is done
@@ -61,7 +62,7 @@ export function SignOutSheet({ onClose }: { onClose(): void }) {
       </div>
       <div className="sign-out-choice">
         <button className="button danger" disabled={busy || sending || blocked} onClick={() => void signOut(true)}>
-          {t('signOut.erase')}
+          <TrashLabel>{t('signOut.erase')}</TrashLabel>
         </button>
         {sending ? (
           <p className="muted small">{t('signOut.sending')}</p>

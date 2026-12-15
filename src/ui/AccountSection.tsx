@@ -7,6 +7,7 @@ import { AdminAccounts } from './AdminAccounts'
 import { TermsPrompt, TermsSheet } from './Terms'
 import { askConfirm, showAlert } from '../dialog'
 import { OtherAccountChoices, SignOutSheet } from './AccountData'
+import { TrashLabel } from './icons'
 
 /** Settings → Account: sign in or create an account (e-mail and password), or sign out. */
 export function AccountSection() {
@@ -39,7 +40,7 @@ export function AccountSection() {
   }
   const deleteButton = (
     <button className="link-button small danger-text delete-account" onClick={() => void deleteAccount()}>
-      {t('account.delete')}
+      <TrashLabel>{t('account.delete')}</TrashLabel>
     </button>
   )
 

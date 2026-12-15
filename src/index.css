@@ -17,6 +17,7 @@
   --accent-text: var(--on-accent-l);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --danger: #d1242f;
+  --done: #1a7f37;
   --series-1: var(--series-l);
   --grid: #e6e6eb;
   --iron: #3a3a42;
@@ -80,6 +81,7 @@
     --accent: var(--accent-d);
     --accent-text: var(--on-accent-d);
     --danger: #ff6b6b;
+    --done: #3fb950;
     --series-1: var(--series-d);
     --grid: #2e2e33;
     --iron: #8a8a95;
@@ -97,6 +99,7 @@
   --accent: var(--accent-d);
   --accent-text: var(--on-accent-d);
   --danger: #ff6b6b;
+  --done: #3fb950;
   --series-1: var(--series-d);
   --grid: #2e2e33;
   --iron: #8a8a95;
@@ -4254,4 +4257,132 @@ textarea {
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+}
+
+/* a button's label beside its icon (the trash can of delete, discard, clear and remove) */
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+
+.with-icon .button-icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+/* Today's card: the plan as a checklist (done: a filled check and the time; to do: an empty circle) */
+.today-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.today-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.today-count.all-done {
+  background: var(--done);
+  color: #fff;
+}
+
+.today-rows {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.today-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 2px solid color-mix(in srgb, var(--muted) 60%, transparent);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.today-row.done .today-mark {
+  border-color: var(--done);
+  background: var(--done);
+  color: #fff;
+}
+
+.today-row-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  text-align: left;
+}
+
+.today-row.done .today-row-name {
+  color: var(--muted);
+}
+
+.today-done-at {
+  color: var(--done);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.today-all-done {
+  margin: 0;
+  color: var(--done);
+  font-weight: 700;
+}
+
+/* Keeping a finished workout as a routine: in its summary (before Close) and on its history card */
+.summary-save-routine {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 8px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.summary-save-routine .save-routine-hint {
+  margin: 0;
+}
+
+.save-routine-done {
+  margin: 0;
+  color: var(--done);
+  font-weight: 600;
+}
+
+.history-save-routine {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-save-routine .button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 14px;
 }

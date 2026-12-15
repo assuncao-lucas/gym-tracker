@@ -9,9 +9,9 @@ import { isDone, type Exercise, type SetEntry, type Workout, type WorkoutExercis
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
-import { NumberField, Sheet } from '../ui/common'
+import { NumberField } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
-import { ChevronIcon, DumbbellIcon } from '../ui/icons'
+import { ChevronIcon, DumbbellIcon, TrashLabel } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { Prescription } from '../ui/Prescription'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
@@ -24,7 +24,9 @@ import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
 import { RoutineCatalog } from '../ui/RoutineCatalog'
 import { loadCollapsed, loadRoutineFolded, onFoldAll, saveCollapsed, startRoutineFolded } from '../ui/collapsed'
-import { routinesForDay, startOfDay, weekdayName } from '../domain/weekdays'
+import { TodayHeading, TodayRows } from '../ui/TodayRows'
+import { useTodayPlan } from '../ui/useTodayPlan'
+import { RoutineEditor } from '../ui/RoutineEditor'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -82,28 +84,16 @@ function NoWorkout() {
   )
 }
 
-/** A reminder of the weekly plan: today's routines not done yet, each with Start; nothing on a free day. */
+/** A reminder of the weekly plan: today's routines, each ticked off once done or with Start; nothing on a free day. */
 function PlannedToday({ onStart }: { onStart(routineId: string): void }) {
-  const { t, lang } = usePrefs()
-  const [dayStart] = useState(() => startOfDay(Date.now()))
+  const { t } = usePrefs()
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
-  const finishedToday = useLiveQuery(() => repo.finishedSince(dayStart), [dayStart], [])
-  const done = new Set(finishedToday.flatMap((f) => f.routineIds))
-  const today = routinesForDay(routines, dayStart).filter((r) => !done.has(r.id))
-  if (today.length === 0) return null
+  const plan = useTodayPlan(routines, () => '')
+  if (plan.planned === 0) return null
   return (
     <section className="card today-card" aria-label={t('week.today')}>
-      <p className="today-title">
-        {t('week.today')}, {weekdayName(lang, new Date(dayStart).getDay())}
-      </p>
-      {today.map((r) => (
-        <div key={r.id} className="today-routine">
-          <span className="today-routine-name">{r.name}</span>
-          <button className="button primary small" onClick={() => onStart(r.id)}>
-            {t('routines.start')}
-          </button>
-        </div>
-      ))}
+      <TodayHeading label={t('week.today')} plan={plan} />
+      <TodayRows rows={plan.rows.filter((r) => r.routine)} plan={plan} onStart={onStart} />
     </section>
   )
 }
@@ -221,6 +211,8 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   const { t, time, unit, exName, doneToTop: moveDoneUp } = usePrefs()
   const timer = useRestTimer()
   const [picking, setPicking] = useState(false)
+  // the exercise just added: once its card is there, the screen goes down to it
+  const [added, setAdded] = useState<string>()
   const [savingRoutine, setSavingRoutine] = useState(false)
   const loadedExercises = useLiveQuery(() => repo.workoutExercises(workout.id), [workout.id])
   const loadedSets = useLiveQuery(() => repo.workoutSets(workout.id), [workout.id])
@@ -260,6 +252,18 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     setCollapsed(next)
   }
   const [toast, showToast] = useToast()
+  useEffect(() => {
+    if (!added) return
+    // a superset's card carries its first exercise's id: look for the block holding the new one
+    const block = blocks.find((b) => b.some((we) => we.id === added))
+    const el = block && document.querySelector(`.exercise-slot[data-id="${block[0].id}"]`)
+    if (!el) return
+    const frame = requestAnimationFrame(() => {
+      follow(block[0].id, 90)
+      setAdded(undefined)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [added, blocks])
   const [help, setHelp] = useState(() => !localStorage.getItem(HELP_SEEN_KEY))
   const closeHelp = () => {
     localStorage.setItem(HELP_SEEN_KEY, '1')
@@ -525,7 +529,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           <span className="muted">{t('workout.startedAt', { time: time(workout.startedAt) })}</span>
           {/* also at the bottom; it asks before discarding */}
           <button className="link-button small discard-link" onClick={() => void discard()}>
-            {t('workout.discard')}
+            <TrashLabel>{t('workout.discard')}</TrashLabel>
           </button>
         </div>
         <div className="header-actions">
@@ -667,7 +671,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
       )}
       {workoutExercises.length > 0 && (
         <button className="button" onClick={() => setSavingRoutine(true)}>
-          {t('routines.saveFromWorkout')}
+          📋 {t('routines.saveFromWorkout')}
         </button>
       )}
       {workoutExercises.length > 0 && (
@@ -676,7 +680,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         </button>
       )}
       <button className="button danger-text" onClick={() => void discard()}>
-        {t('workout.discard')}
+        <TrashLabel>{t('workout.discard')}</TrashLabel>
       </button>
 
       {picking && (
@@ -685,58 +689,30 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           onClose={() => setPicking(false)}
           onPickMany={async (exerciseIds) => {
             setPicking(false)
+            let last: string | undefined
             for (const exerciseId of exerciseIds) {
               const we = await repo.addExerciseToWorkout(workout.id, exerciseId)
               // Start each new exercise with one set ready to fill in.
               if (!sets.some((s) => s.workoutExerciseId === we.id)) await repo.addSet(we.id)
+              last = we.id
             }
+            setAdded(last)
           }}
         />
       )}
       {savingRoutine && (
-        <SaveRoutineSheet
-          exerciseIds={workoutExercises.map((we) => we.exerciseId)}
-          supersets={groupsFromLinks(
-            workoutExercises.map((we) => we.exerciseId),
-            links,
-          )}
+        <RoutineEditor
+          draft={{
+            exerciseIds: workoutExercises.map((we) => we.exerciseId),
+            supersets: groupsFromLinks(
+              workoutExercises.map((we) => we.exerciseId),
+              links,
+            ),
+          }}
           onClose={() => setSavingRoutine(false)}
         />
       )}
     </div>
-  )
-}
-
-function SaveRoutineSheet({ exerciseIds, supersets, onClose }: { exerciseIds: string[]; supersets: string[][]; onClose(): void }) {
-  const { t } = usePrefs()
-  const [name, setName] = useState('')
-  return (
-    <Sheet title={t('routines.saveFromWorkout')} onClose={onClose}>
-      <form
-        className="form"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (!name.trim()) return
-          await repo.saveRoutine({ name, exerciseIds, supersets })
-          onClose()
-        }}
-      >
-        <label>
-          {t('routines.name')}
-          <input
-            type="text"
-            value={name}
-            autoFocus
-            placeholder={t('routines.namePlaceholder')}
-            enterKeyHint="done"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <button className="button primary" type="submit" disabled={!name.trim()}>
-          {t('common.save')}
-        </button>
-      </form>
-    </Sheet>
   )
 }
 
@@ -1025,7 +1001,7 @@ function ExerciseCard({
         {!collapsed && !done && <SwapButton member={member} workoutExercises={workoutExercises} />}
         {!collapsed && (
           <button className="button small danger-text" onClick={() => void removeFromWorkout(member, name, t)}>
-            {t('workout.removeExercise')}
+            <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
           </button>
         )}
         <CollapseToggle collapsed={collapsed} name={name} onToggle={onToggle} />

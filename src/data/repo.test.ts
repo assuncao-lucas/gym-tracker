@@ -441,6 +441,7 @@ describe('Repo planned sets and routines', () => {
     const s = await repo.addSet((await repo.addExerciseToWorkout(w.id, row.id)).id)
     await repo.updateSet(s.id, { weightKg: 40, reps: 10 })
     await repo.setDone(s.id, true)
+    await repo.setDone(s.id, true)
     await repo.finishWorkout(w.id)
     await repo.saveRoutine({ name: 'Outra', exerciseIds: [pull.id] })
 
@@ -532,6 +533,38 @@ describe('Repo supersets and drop sets', () => {
     for (const s of await repo.workoutSets(w.id)) await repo.setDone(s.id, true)
     expect(await repo.planChanges(w.id)).toEqual([])
     expect((await repo.listRoutines()).find((r) => r.id === routine.id)!.exerciseIds).toEqual([a, b])
+  })
+
+  it('turns a workout into a routine draft: exercises with a set done, in order, with their supersets', async () => {
+    const bench = await exerciseId('benchPress')
+    const row = await exerciseId('barbellRow')
+    const squat = await exerciseId('squat')
+    const routine = await repo.saveRoutine({ name: 'A', exerciseIds: [bench, row], supersets: [[bench, row]] })
+    const w = await repo.startRoutine(routine.id)
+    const done = async (workoutExerciseId: string) => {
+      const set = (await repo.workoutSets(w.id)).find((s) => s.workoutExerciseId === workoutExerciseId) ?? (await repo.addSet(workoutExerciseId))
+      await repo.updateSet(set.id, { weightKg: 50, reps: 8 })
+      await repo.setDone(set.id, true)
+    }
+    const [benchWe, rowWe] = await repo.workoutExercises(w.id)
+    await done(benchWe.id)
+    await done(rowWe.id)
+    // only a saved routine's exercises: saving it again would copy the routine
+    expect(await repo.routineDraftFromWorkout(w.id)).toEqual({ exerciseIds: [bench, row], supersets: [[bench, row]], fromRoutines: true })
+
+    const squatWe = await repo.addExerciseToWorkout(w.id, squat)
+    await done(squatWe.id)
+    expect(await repo.routineDraftFromWorkout(w.id)).toEqual({ exerciseIds: [bench, row, squat], supersets: [[bench, row]], fromRoutines: false })
+
+    await repo.finishWorkout(w.id)
+    // an exercise without a set done is left out, and its superset with it
+    const free = await repo.startWorkout()
+    const a = await repo.addExerciseToWorkout(free.id, bench)
+    await repo.addExerciseToWorkout(free.id, row)
+    const s = await repo.addSet(a.id)
+    await repo.updateSet(s.id, { weightKg: 40, reps: 10 })
+    await repo.setDone(s.id, true)
+    expect(await repo.routineDraftFromWorkout(free.id)).toEqual({ exerciseIds: [bench], supersets: [], fromRoutines: false })
   })
 
   it('adds drop sets lighter, keeps them out of weight carry-over, and plans them again next time', async () => {

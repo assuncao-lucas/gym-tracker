@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 import type { TabId } from '../nav'
 import { DUMBBELL } from './dumbbell'
 
 /** Line icons for the tab bar, drawn in the current text colour so they follow the theme. */
-const PATHS: Record<TabId, React.ReactNode> = {
+const PATHS: Record<TabId, ReactNode> = {
   // a house
   home: <path d="M3.5 11 12 4l8.5 7M6 9.2V20h4.5v-5.5h3V20H18V9.2" />,
   workout: DUMBBELL,
@@ -55,6 +56,16 @@ export function TrashIcon() {
     <svg className="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 7h16M10 3.5h4M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12.5M10 11v6M14 11v6" />
     </svg>
+  )
+}
+
+/** A label beside a trash can: every button that deletes, discards, clears or removes shows one. */
+export function TrashLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className="with-icon">
+      <TrashIcon />
+      {children}
+    </span>
   )
 }
 

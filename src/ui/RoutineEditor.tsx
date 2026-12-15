@@ -1,6 +1,6 @@
-import { ChevronIcon } from './icons'
+import { ChevronIcon, TrashLabel } from './icons'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { repo } from '../data/instance'
 import type { ExerciseTarget, Routine } from '../domain/types'
 import { usePrefs } from '../prefsContext'
@@ -12,20 +12,47 @@ import { TargetFields } from './TargetFields'
 import { groupsFromLinks, linksFromGroups, supersetPlaces } from '../domain/superset'
 import { askConfirm } from '../dialog'
 
-/** Create or edit a routine: its name, its exercises in order, and each one's prescription. */
-export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose(): void }) {
+/** A new routine's starting content: a workout's exercises and supersets, to change before saving. */
+export interface RoutineDraft {
+  exerciseIds: string[]
+  supersets: string[][]
+}
+
+/**
+ * Create or edit a routine: its name, its exercises in order, and each one's prescription. A new
+ * one may start from a draft (a workout saved as a routine), with a word on what a routine is.
+ */
+export function RoutineEditor({
+  routine,
+  draft,
+  onClose,
+  onSaved,
+}: {
+  routine?: Routine
+  draft?: RoutineDraft
+  onClose(): void
+  onSaved?(name: string): void
+}) {
   const prefs = usePrefs()
   const { t } = prefs
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   const [name, setName] = useState(routine?.name ?? '')
-  const [ids, setIds] = useState<string[]>(routine?.exerciseIds ?? [])
+  const [ids, setIds] = useState<string[]>(routine?.exerciseIds ?? draft?.exerciseIds ?? [])
   const [picking, setPicking] = useState(false)
+  // exercises just added: the list scrolls down to them, at its end
+  const scrollToEnd = useRef(false)
+  useEffect(() => {
+    if (picking || !scrollToEnd.current) return
+    scrollToEnd.current = false
+    const items = document.querySelectorAll('.routine-exercises > li')
+    items[items.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [picking, ids])
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [targets, setTargets] = useState<Record<string, ExerciseTarget>>(routine?.targets ?? {})
   // the exercise whose prescription is open for editing
   const [open, setOpen] = useState<string | null>(null)
-  const [groups, setGroups] = useState<string[][]>(routine?.supersets ?? [])
+  const [groups, setGroups] = useState<string[][]>(routine?.supersets ?? draft?.supersets ?? [])
   // what it held when opened, to ask before closing with changes not saved
   const [initial] = useState(() => JSON.stringify([routine?.name ?? '', routine?.exerciseIds ?? [], routine?.targets ?? {}, routine?.supersets ?? []]))
   const close = async () => {
@@ -56,6 +83,7 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
         addedTag={t('picker.inRoutine')}
         onPickMany={(picked) => {
           setIds([...visible, ...picked])
+          scrollToEnd.current = picked.length > 0
           setPicking(false)
         }}
       />
@@ -69,7 +97,7 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
   }
 
   return (
-    <Sheet title={routine ? t('routines.edit') : t('routines.new')} onClose={close}>
+    <Sheet title={routine ? t('routines.edit') : draft ? t('routines.saveFromWorkout') : t('routines.new')} onClose={close}>
       <form
         className="form"
         onSubmit={async (e) => {
@@ -81,9 +109,11 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
             if (target) cleaned[id] = target
           }
           await repo.saveRoutine({ id: routine?.id, name, exerciseIds: visible, targets: cleaned, supersets: groupsFromLinks(visible, links) })
+          onSaved?.(name.trim())
           onClose()
         }}
       >
+        {draft && <p className="muted small">{t('routines.saveFromWorkoutHint')}</p>}
         <label>
           {t('routines.name')}
           <input
@@ -163,7 +193,7 @@ export function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose
             className="button danger-text"
             onClick={() => setConfirmingDelete(true)}
           >
-            {t('routines.delete')}
+            <TrashLabel>{t('routines.delete')}</TrashLabel>
           </button>
         )}
         {/* always in reach at the bottom, however long the list gets */}
@@ -205,12 +235,12 @@ export function DeleteRoutineSheet({ routine, onClose, onDeleted }: { routine: R
               ))}
             </ul>
             <button type="button" className="button danger" onClick={() => void remove(true)}>
-              {t('routines.deleteWithExercises')}
+              <TrashLabel>{t('routines.deleteWithExercises')}</TrashLabel>
             </button>
           </>
         )}
         <button type="button" className={imported.length > 0 ? 'button danger-text' : 'button danger'} onClick={() => void remove(false)}>
-          {imported.length > 0 ? t('routines.deleteOnlyRoutine') : t('routines.delete')}
+          <TrashLabel>{imported.length > 0 ? t('routines.deleteOnlyRoutine') : t('routines.delete')}</TrashLabel>
         </button>
         <button type="button" className="button" onClick={onClose}>
           {t('common.cancel')}

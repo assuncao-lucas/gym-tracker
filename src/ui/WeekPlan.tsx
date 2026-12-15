@@ -6,6 +6,7 @@ import { startOfDay, WEEK_FROM_SUNDAY, WEEK_ORDER, weekdayName } from '../domain
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
 import { askConfirm } from '../dialog'
+import { TrashLabel } from './icons'
 
 /** Where this phone keeps whether the planned week starts on Sunday (the default) or Monday. */
 const SUNDAY_KEY = 'gym-tracker.weekFromSunday'
@@ -301,7 +302,7 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
           {!anyPlanned && <p className="muted small">{t('week.empty')}</p>}
         </fieldset>
         <button type="button" className="button danger-text week-clear" disabled={!routines.some((r) => (saved.days[r.id] ?? []).length > 0)} onClick={() => void clear()}>
-          {t('week.clear')}
+          <TrashLabel>{t('week.clear')}</TrashLabel>
         </button>
       </div>
       {justSaved ? (
