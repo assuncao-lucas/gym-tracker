@@ -167,9 +167,8 @@ h3 {
   top: 0;
   z-index: 5;
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  /* solid: a see-through, blurred header washed out the title as content scrolled under it */
+  background: var(--bg);
 }
 
 .app-header h1 {
@@ -3603,9 +3602,10 @@ textarea {
   background: color-mix(in srgb, var(--accent) 6%, var(--surface));
 }
 
-/* above the workout bar and the rest panel */
+/* above the workout bar and the rest panel, just below the header (not over its title, at the
+   very top where the phone dims the screen's edge) */
 .toast.workout-toast {
-  top: calc(env(safe-area-inset-top) + 12px);
+  top: calc(env(safe-area-inset-top) + 68px);
   bottom: auto;
 }
 
@@ -4212,4 +4212,46 @@ textarea {
 /* scrolled to, the catalogue's heading clears the sticky app header */
 .routine-catalog {
   scroll-margin-top: calc(env(safe-area-inset-top) + 72px);
+}
+
+/* Weekly schedule: a routine held and dragged to another day */
+.week-routine {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.week-routine.dragging {
+  opacity: 0.35;
+}
+
+.week-day.drop-target {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+.week-day.drop-ok {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
+
+.week-day.drop-no {
+  opacity: 0.35;
+}
+
+/* the routine under the finger, a little above it so the finger does not hide it */
+.week-drag-ghost {
+  position: fixed;
+  z-index: 60;
+  transform: translate(-50%, -130%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
 }

@@ -497,7 +497,7 @@ export const es: Messages = {
   'home.setsDone.one': '{done} de 1 serie',
   'home.continue': 'Continuar entreno',
   'workout.none': 'Ningún entreno en curso',
-  'week.hint': 'Elige las rutinas de cada día y toca Guardar. Las de hoy aparecen en la pantalla de inicio.',
+  'week.hint': 'Elige las rutinas de cada día y toca Guardar. Mantén pulsada una rutina para arrastrarla a otro día. Las de hoy aparecen en la pantalla de inicio.',
   'week.rest': 'Descanso',
   'week.add': 'Rutina',
   'week.max': 'Máximo {count} por día',

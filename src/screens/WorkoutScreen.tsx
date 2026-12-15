@@ -23,6 +23,7 @@ import { useToast } from '../ui/useToast'
 import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
 import { RoutineCatalog } from '../ui/RoutineCatalog'
+import { loadCollapsed, loadRoutineFolded, onFoldAll, saveCollapsed, startRoutineFolded } from '../ui/collapsed'
 import { routinesForDay, startOfDay, weekdayName } from '../domain/weekdays'
 
 export function WorkoutScreen() {
@@ -53,7 +54,7 @@ export function WorkoutScreen() {
 function NoWorkout() {
   const prefs = usePrefs()
   const { t } = prefs
-  const startRoutine = (id: string) => void repo.startRoutine(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
+  const startRoutine = (id: string) => void startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
   const hasRoutines = useLiveQuery(async () => (await repo.listRoutines()).length > 0, [], false)
   return (
     <div className="no-workout">
@@ -107,7 +108,6 @@ function PlannedToday({ onStart }: { onStart(routineId: string): void }) {
   )
 }
 
-const COLLAPSED_KEY = 'gym-tracker.collapsed'
 /** The how-to card was closed (it shows once; the ? in the workout header brings it back). */
 const HELP_SEEN_KEY = 'gym-tracker.workoutHelpSeen'
 const SCROLL_KEY = 'gym-tracker.workoutScroll'
@@ -115,16 +115,6 @@ const NO_EXERCISES: WorkoutExercise[] = []
 const NO_SETS: SetEntry[] = []
 /** How long a finger rests on an exercise card before it can be dragged. */
 const HOLD_MS = 400
-
-/** The folded exercises of the workout in progress (kept when leaving the tab or closing the app). */
-function loadCollapsed(workoutId: string): Set<string> {
-  try {
-    const saved = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? 'null') as { workoutId: string; ids: string[] } | null
-    return new Set(saved?.workoutId === workoutId ? saved.ids : [])
-  } catch {
-    return new Set()
-  }
-}
 
 /** Where the workout screen was: the exercise at the top of the screen, and how far down it sat. */
 interface ScrollAnchor {
@@ -259,9 +249,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
 
   const [collapsed, setCollapsedState] = useState(() => loadCollapsed(workout.id))
   const setCollapsed = (next: Set<string>) => {
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify({ workoutId: workout.id, ids: [...next] }))
+    saveCollapsed(workout.id, next)
     setCollapsedState(next)
   }
+  // a routine loaded from outside folds every card (collapsed.ts)
+  useEffect(() => onFoldAll((id) => id === workout.id && setCollapsedState(loadCollapsed(id))), [workout.id])
   const toggle = (id: string) => {
     const next = new Set(collapsed)
     if (!next.delete(id)) next.add(id)
@@ -583,7 +575,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           {t('workout.loadRoutine')}
           <select
             value=""
-            onChange={(e) => e.target.value && void repo.loadRoutine(workout.id, e.target.value, fromDisplayWeight(WEIGHT_STEP[unit], unit))}
+            onChange={(e) => e.target.value && void loadRoutineFolded(workout.id, e.target.value, fromDisplayWeight(WEIGHT_STEP[unit], unit))}
           >
             <option value="" disabled>
               {t('workout.chooseRoutine')}

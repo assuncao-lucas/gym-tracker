@@ -14,6 +14,7 @@ import { correctedText, parseCorrection } from '../ui/correction'
 import { HeroNotes } from '../ui/HeroNotes'
 import { InstallNotice } from '../ui/InstallGuide'
 import { useRoutineSheets } from '../ui/routineSheets'
+import { startRoutineFolded } from '../ui/collapsed'
 import { UpdateNotice } from '../ui/UpdateNotice'
 import { WeekPlanner } from '../ui/WeekPlan'
 import { WeekProgressLine } from '../ui/WeekProgressLine'
@@ -92,7 +93,7 @@ export function HomeScreen() {
   const [summaryOf, setSummaryOf] = useState<string>()
   // a workout started here opens in the Workout tab
   const begin = (start: Promise<unknown>) => void start.then(() => nav.openTab('workout'))
-  const startRoutine = (id: string) => begin(repo.startRoutine(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit)))
+  const startRoutine = (id: string) => begin(startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit)))
   const startFree = () => begin(repo.startWorkout())
   // a workout running takes no other start (it would load into it)
   const sheets = useRoutineSheets(routines, exerciseById, active === null ? startRoutine : undefined)

@@ -497,7 +497,7 @@ export const fr: Messages = {
   'home.setsDone.one': '{done}/1 série',
   'home.continue': 'Reprendre la séance',
   'workout.none': 'Aucune séance en cours',
-  'week.hint': 'Choisis les programmes de chaque jour, puis Enregistrer. Ceux du jour apparaissent sur l\'écran d\'accueil.',
+  'week.hint': "Choisis les programmes de chaque jour, puis Enregistrer. Maintiens un programme pour le glisser vers un autre jour. Ceux du jour apparaissent sur l'écran d'accueil.",
   'week.rest': 'Repos',
   'week.add': 'Programme',
   'week.max': '{count} maximum par jour',

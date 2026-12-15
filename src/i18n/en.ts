@@ -498,7 +498,7 @@ export const en = {
   'home.setsDone.one': '{done} of 1 set',
   'home.continue': 'Continue workout',
   'workout.none': 'No workout in progress',
-  'week.hint': 'Choose the routines for each day, then Save. Today\'s show up on the start screen.',
+  'week.hint': "Choose the routines for each day, then Save. Hold a routine to drag it to another day. Today's show up on the start screen.",
   'week.rest': 'Rest',
   'week.add': 'Routine',
   'week.max': 'Up to {count} a day',

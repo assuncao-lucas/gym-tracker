@@ -497,7 +497,7 @@ export const ptBR: Messages = {
   'home.setsDone.one': '{done} de 1 série',
   'home.continue': 'Continuar treino',
   'workout.none': 'Nenhum treino em andamento',
-  'week.hint': 'Escolha as rotinas de cada dia e toque em Salvar. As de hoje aparecem na tela inicial.',
+  'week.hint': 'Escolha as rotinas de cada dia e toque em Salvar. Segure uma rotina e arraste para mudá-la de dia. As de hoje aparecem na tela inicial.',
   'week.rest': 'Descanso',
   'week.add': 'Rotina',
   'week.max': 'Máximo de {count} por dia',
