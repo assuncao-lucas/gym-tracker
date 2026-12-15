@@ -1112,12 +1112,15 @@ function SupersetCard({
       </div>
       {members.map((m, j) => (
         <Fragment key={m.workoutExercise.id}>
-        {/* between two exercises: the line where the superset can be separated (two at a time), folded or not, as in the routine editor */}
+        {/* between two exercises: the line where the superset can be separated (two at a time), folded or
+            not, as in the routine editor; once it is all done, just the line */}
         {j > 0 && (
           <div className="superset-divider">
-            <button className="superset-link linked" aria-pressed onClick={() => onSplit(members[j - 1].workoutExercise.id, slotId)}>
-              {t('superset.unlink')}
-            </button>
+            {!done && (
+              <button className="superset-link linked" aria-pressed onClick={() => onSplit(members[j - 1].workoutExercise.id, slotId)}>
+                {t('superset.unlink')}
+              </button>
+            )}
           </div>
         )}
         <div className="superset-member">
