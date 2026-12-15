@@ -238,14 +238,15 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 
    Then the same setup on `pump` and a release.
 
-## Next (priority): the cats dress up for holidays (user, 2026-12-15)
+## Next: the cats dress up for holidays (user, 2026-12-15; Christmas done in v0.31.0)
 
 For Christmas (the coming week), every cat wears a Santa hat; the idea extends to other holidays. It is scheduled: on given dates the cats change by themselves, with no release needed then.
 
 - **What changes:** an accessory drawn over the cat (SVG, like the cats), in every pose (face, lift, sleep) and every place (start screen, workout panel, records, summary, tour, Settings, podium). The coats stay.
 - **Calendar:** a table of holidays with start and end dates (fixed dates, or computed from Easter for the moving ones: Carnival, Easter), checked against the phone's date; the latest release carries the whole year, so nothing has to be published on the day.
-- **Christmas first:** Santa hat; the other holidays and their accessories to decide (ideas: New Year party hat, Carnival mask, Easter bunny ears, Festa Junina straw hat, Halloween witch hat).
-- To decide: the Christmas dates, which other holidays, and whether Settings gets a switch to turn the costumes off.
+- **Christmas first:** Santa hat, Dec 18–26, with snow falling behind the cat (done in v0.31.0; the sleeping cat wears it over its ears).
+- **The other holidays (to draw):** the dates are in `domain/holidays.ts` already, each shown once its drawing exists: New Year party hat (Dec 31–Jan 1), Carnival mask (Easter − 50 to − 47 days), Easter bunny ears (Good Friday to Easter Sunday), Festa Junina straw hat (Jun 13–29), Halloween witch hat (Oct 29–31).
+- Decided: no Settings switch to turn the costumes off.
 
 ## Next: feedback from the first real workout (2026-12-12)
 
@@ -389,4 +390,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.28.2:** a superset in the workout has one stripe along all its cards (in progress, or finished and folded on top), instead of one per card.
 - **v0.29.0:** a superset in the workout is one card, done round by round: its exercises (A, B…) with their past on top, then "Round n" with a row per exercise and one tick that ticks the round off and starts the rest; uneven sets leave extra rounds to the exercise with sets left; "+ Add round"; it folds and moves up as one when done. In a superset an exercise can only be taken out of it (Remove only alone). Joining goes to the top of the superset's card; taking out or splitting keeps the exercise where the superset was on the screen.
 - **v0.30.0:** M6.4. Signing out offers "keep the data on this phone" or "remove it from this phone" (it stays in the account; removing waits until every change is sent, so it is off while offline with changes waiting). Signing in with another account than the phone's data asks right away (and in Settings → Account): "Use this account" (the other account's data leaves the phone, staying in its account; changes of it not sent are warned about, with Export backup) or Sign out; accounts are never mixed. The owner's e-mail is kept to show whose data it is (masked). Workout: a "How to" card (once, then from the title bar) with the rules in bullets; sets are done in order (a set opens, to fill in and tick off, once the one above is done; a tap on a closed one says which to finish), and a superset's rounds likewise; a set and its drops are one set with one check (fixes an exercise counted done with empty drops); "↳ + drop?" is small, under the set's number, and hidden once the set is done. Week planner: Clear under the repeat choice; Close and Save at the bottom.
-- **Next:** M6.5 (encrypted database backups) is in the backlog, designed but not started. M7 is on hold until the native app.
+- **v0.31.0:** the cats dress up for holidays: from Dec 18 to 26 every cat wears a Santa hat (fluffy band, its tip folding over with the pompom hanging) and snow falls slowly behind the lifting and sleeping cat (still flakes when motion is reduced). A holiday table (dates, Easter computed) drives it from the phone's date; the other holidays are listed, to be drawn.
+- **Next:** the other holiday costumes (to draw). M6.5 (encrypted database backups) is in the backlog, designed but not started. M7 is on hold until the native app.

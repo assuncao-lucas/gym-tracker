@@ -1,6 +1,7 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { CatId } from '../cats'
 import { SNACK } from './snack'
+import { costumeOn, type Costume as CostumeName } from '../domain/holidays'
 
 /**
  * The app's mascot, in the coat of one of four real cats. Each coat is the same drawing with its own
@@ -306,8 +307,93 @@ const LIFT = {
 /** Props that outline a shape for pale coats. */
 const edge = (coat: Coat, width = 1.2) => (coat.outline ? { stroke: coat.outline, strokeWidth: width } : {})
 
+type Puff = readonly [x: number, y: number, r: number]
+
+// the hat's fur: a band of tufts over the forehead, and a round pompom of tufts at the tip
+const BAND: readonly Puff[] = [
+  [43.6, 29.6, 2.2], [46.4, 28.4, 2.7], [49.3, 29.9, 2.1], [51.9, 28.5, 2.9], [55, 29.8, 2.3], [57.9, 28.3, 2.7], [60.9, 29.7, 2.4],
+  [63.8, 28.5, 2.9], [66.8, 29.9, 2.1], [69.5, 28.4, 2.7], [72.5, 29.7, 2.3], [75.1, 28.6, 2.6], [77, 29.8, 2],
+]
+const POMPOM: readonly Puff[] = [
+  [76.6, 21.2, 2.3], [75.9, 18.7, 1.5], [78.3, 19.6, 1.2], [78.9, 21.8, 1.5], [77.4, 23.5, 1.3], [75, 23, 1.4], [74.4, 20.8, 1.1],
+  [79.4, 20.1, 0.8],
+]
+
+/**
+ * Something fluffy, as overlapping tufts: their joint outline (each tuft a little bigger, in grey), then
+ * each tuft in a soft grey and, over it, in white raised a little, so a shadow stays under every tuft.
+ */
+function Fluff({ puffs }: { puffs: readonly Puff[] }) {
+  return (
+    <g>
+      {puffs.map(([x, y, r], i) => <circle key={`o${i}`} cx={x} cy={y} r={r + 0.75} fill="#c4c4cf" />)}
+      {puffs.map(([x, y, r], i) => <circle key={`s${i}`} cx={x} cy={y} r={r} fill="#e4e4ec" />)}
+      {puffs.map(([x, y, r], i) => <circle key={`w${i}`} cx={x - r * 0.12} cy={y - r * 0.22} r={r * 0.8} fill="#fff" />)}
+    </g>
+  )
+}
+
+/**
+ * A Santa hat for Christmas (see domain/holidays), drawn for the upright head (centre 60,42): a white
+ * fur band over the forehead and a red cap whose top folds over to one side, the pompom hanging from
+ * its tip. Kept compact, clear of the dumbbells pressed over the head.
+ */
+function SantaHat() {
+  return (
+    <g>
+      {/* the cap: wide over the head, its top folding over to the side, the tip hanging down */}
+      <path d="M43.5 28.5 C44.5 17 51 8.5 60 7 C68 5.6 75.5 9 77.6 18.5 L75.2 19.6 C75.6 22.6 76 25.6 76.5 28.5 Z" fill="#d8323f" stroke="#a51f2b" strokeWidth="0.9" strokeLinejoin="round" />
+      {/* the fold: the shadow the hanging flap casts on the cap, and the crease along it */}
+      <path d="M64.5 11.2 C69.6 10.8 73.6 14 75.2 19.6 C75.6 22.6 76 25.6 76.4 28.2 C72.6 22.4 69 16.6 64.5 11.2 Z" fill="#9c1b26" opacity="0.5" />
+      <path d="M63.8 10.4 C69.4 9.8 73.8 13.2 75.2 19.6" fill="none" stroke="#8a1520" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="M62 8.2 C67.4 7.4 72.6 9.8 75.4 15" fill="none" stroke="#f0626d" strokeWidth="1" strokeLinecap="round" opacity="0.6" />
+      <path d="M49 27 C49.6 19 53.6 12.4 60 10" fill="none" stroke="#f0626d" strokeWidth="1.4" strokeLinecap="round" opacity="0.7" />
+      <Fluff puffs={BAND} />
+      <Fluff puffs={POMPOM} />
+    </g>
+  )
+}
+
+// snowflakes: where across the drawing (0..1), size, seconds to fall, and how far into its fall it starts
+const FLAKES: readonly (readonly [x: number, size: number, dur: number, start: number])[] = [
+  [0.04, 1.2, 13, 0.1], [0.11, 2.7, 10.5, 0.62], [0.17, 0.9, 15, 0.35], [0.24, 1.3, 9.5, 0.85], [0.3, 1, 14, 0.5],
+  [0.37, 2.4, 11, 0.2], [0.43, 1.1, 16, 0.75], [0.5, 0.9, 12, 0.05], [0.56, 1.4, 13.5, 0.42], [0.62, 1, 10, 0.92],
+  [0.68, 2.8, 15.5, 0.15], [0.74, 1.2, 11.5, 0.58], [0.8, 0.9, 12.5, 0.3], [0.86, 1.3, 14.5, 0.8], [0.92, 2.5, 10, 0.48],
+  [0.97, 1, 16, 0.68],
+]
+
+/**
+ * Snow falling slowly behind the cat, over the box [x, y, w, h] of the drawing: six-pointed flakes
+ * drifting a little sideways. Still flakes, spread over the box, when motion is reduced.
+ */
+function Snow({ box: [bx, by, bw, bh], still }: { box: readonly [number, number, number, number]; still: boolean }) {
+  return (
+    <g className="cat-snow" aria-hidden="true">
+      {FLAKES.map(([fx, size, dur, start], i) => {
+        const x = bx + fx * bw
+        const d = `M${-size} 0 H${size} M${-size / 2} ${-size * 0.87} L${size / 2} ${size * 0.87} M${-size / 2} ${size * 0.87} L${size / 2} ${-size * 0.87}`
+        if (still) return <path key={i} d={d} transform={`translate(${x} ${by + 4 + start * (bh - 8)})`} />
+        const sway = i % 2 ? 2.5 : -2.5
+        return (
+          <g key={i} transform={`translate(${x} ${by - 4})`}>
+            <path d={d}>
+              <animateTransform attributeName="transform" type="translate" values={`0 0;${sway} ${(bh + 8) / 2};0 ${bh + 8}`} dur={`${dur}s`} begin={`${-start * dur}s`} repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.85;1" dur={`${dur}s`} begin={`${-start * dur}s`} repeatCount="indefinite" />
+            </path>
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+/** What a cat wears on its head today (a holiday's costume), drawn for the upright head. */
+function Costume({ costume }: { costume: CostumeName | undefined }) {
+  return costume === 'santa' ? <SantaHat /> : null
+}
+
 /** The upright head (ears, face) shared by the lifting cat and the settings face. */
-function UprightHead({ coat, clip, happyAt }: { coat: Coat; clip: string; happyAt?: number }) {
+function UprightHead({ coat, clip, happyAt, costume }: { coat: Coat; clip: string; happyAt?: number; costume?: CostumeName }) {
   return (
     <>
       <path d="M43 36 L42.5 14 L56 27 Z M77 36 L77.5 14 L64 27 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
@@ -344,6 +430,7 @@ function UprightHead({ coat, clip, happyAt }: { coat: Coat; clip: string; happyA
       <path d="M58 46 h4 l-2 2.2 Z" fill={coat.nose} />
       <path d="M60 48.2 v1.4 M56.8 50.6 q1.6 1.6 3.2 0 q1.6 1.6 3.2 0" fill="none" stroke={coat.mouth} strokeWidth="1" strokeLinecap="round" />
       <path d="M48 49 l-9 -1 M48 51 l-9 2 M72 49 l9 -1 M72 51 l9 2" stroke={coat.whisker} strokeWidth="0.7" strokeLinecap="round" />
+      <Costume costume={costume} />
     </>
   )
 }
@@ -353,11 +440,14 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
   const coat = COATS[cat]
   const still = prefersReducedMotion()
   const a11y = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true }
+  // a holiday's costume, read when the cat is drawn (it comes and goes by itself on the next drawing)
+  const [costume] = useState(() => costumeOn(new Date()))
 
   if (pose === 'face') {
     return (
-      <svg className={className} viewBox="36 11 48 50" {...a11y}>
-        <UprightHead coat={coat} clip={`${id}head`} />
+      // a hat needs a little more room above the ears
+      <svg className={className} viewBox={costume ? '34 4 52 57' : '36 11 48 50'} {...a11y}>
+        <UprightHead coat={coat} clip={`${id}head`} costume={costume} />
       </svg>
     )
   }
@@ -366,6 +456,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
     const tail = 'M94 88 C90 96 52 97 40 92'
     return (
       <svg className={className} viewBox="14 18 106 82" {...a11y}>
+        {costume === 'santa' && <Snow box={[14, 18, 106, 82]} still={still} />}
         <clipPath id={`${id}body`}>
           <path d="M30 90 C26 66 50 56 70 58 C92 60 100 76 96 90 Z" />
         </clipPath>
@@ -379,8 +470,13 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
         <path d={tail} fill="none" stroke={coat.tail ?? coat.limb} strokeWidth="6.5" strokeLinecap="round" />
         {coat.sleep.tail}
         {/* head resting on the floor */}
-        <path d="M22 70 L21 54 L32 62 Z M44 62 L46 50 L52 63 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
-        <path d="M24.5 66 L24 58 L29.5 63 Z M45.5 62 L46.5 55 L49.5 62 Z" fill={coat.earInner} />
+        {/* (under a costume, the ears are tucked in) */}
+        {!costume && (
+          <>
+            <path d="M22 70 L21 54 L32 62 Z M44 62 L46 50 L52 63 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
+            <path d="M24.5 66 L24 58 L29.5 63 Z M45.5 62 L46.5 55 L49.5 62 Z" fill={coat.earInner} />
+          </>
+        )}
         <ellipse cx="36" cy="76" rx="17" ry="14" fill={coat.fur} />
         <g clipPath={`url(#${id}head)`}>{coat.sleep.head}</g>
         {coat.outline && <ellipse cx="36" cy="76" rx="17" ry="14" fill="none" {...edge(coat)} />}
@@ -388,6 +484,12 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
         {coat.sleep.face}
         <path d="M26 75 q3 2.4 6 0 M40 75 q3 2.4 6 0" fill="none" stroke={coat.lid} strokeWidth="1.3" strokeLinecap="round" />
         <path d="M34.3 79.5 h3.4 l-1.7 1.8 Z" fill={coat.nose} />
+        {/* the costume, pulled over the ears of the head lying down (tilted like it) */}
+        {costume && (
+          <g transform="translate(37.5 76.6) rotate(-4) scale(0.85) translate(-60 -42)">
+            <Costume costume={costume} />
+          </g>
+        )}
         <ellipse cx="48" cy="90" rx="7" ry="3.6" fill={coat.paw} {...edge(coat, 1)} />
         {/* its dumbbells on the floor, waiting (it picks them up when it wakes, see pickUp) */}
         {[99, 112].map((x) => (
@@ -441,6 +543,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
   const introTiming = { begin: '0.01s', dur: `${intro}s`, fill: 'freeze' as const, calcMode: 'spline' as const }
   return (
     <svg className={className} viewBox="10 -2 100 100" {...a11y}>
+      {costume === 'santa' && <Snow box={[10, -2, 100, 100]} still={still} />}
       <defs>
         {/* one dumbbell per arm timing (the same one twice unless alternating) */}
         {(alternate ? sides : [lift]).map((timing, side) => (
@@ -530,7 +633,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
           ))}
         </g>
       ))}
-      <UprightHead coat={coat} clip={`${id}head`} happyAt={snackAt === undefined || still ? undefined : snackAt + SNACK.happy} />
+      <UprightHead coat={coat} clip={`${id}head`} happyAt={snackAt === undefined || still ? undefined : snackAt + SNACK.happy} costume={costume} />
       {snackAt !== undefined && !still && <Snack coat={coat} at={snackAt} />}
           </g>
         </g>

@@ -1435,6 +1435,14 @@ textarea {
   fill: var(--iron-bar);
 }
 
+/* Christmas snow behind the cat: a pale blue that shows on light and dark panels */
+.cat-snow {
+  fill: none;
+  stroke: #a9c0dc;
+  stroke-width: 0.7;
+  stroke-linecap: round;
+}
+
 .inline-icon {
   width: 1.25em;
   height: 1.25em;
