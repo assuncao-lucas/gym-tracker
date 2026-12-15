@@ -9,7 +9,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   // With the keyboard up, the sheet fits in the part of the screen still visible (iOS lays the
-  // keyboard over the page instead of shrinking it), so the list is not hidden under it.
+  // keyboard over the page instead of shrinking it), so the list is not hidden under it; there it
+  // takes all that room and its bottom action bar steps aside (.keyboard-up), back when it closes.
   const backdrop = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const view = window.visualViewport
@@ -19,6 +20,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
       el.style.top = `${view.offsetTop}px`
       el.style.height = `${view.height}px`
       el.style.bottom = 'auto'
+      el.classList.toggle('keyboard-up', window.innerHeight - view.height > 120)
     }
     fit()
     view.addEventListener('resize', fit)

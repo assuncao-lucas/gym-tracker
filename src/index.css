@@ -542,6 +542,17 @@ input[type='checkbox'] {
   animation: slide-up 0.2s ease-out;
 }
 
+/* the keyboard is up: all the room above it for the sheet, and its bottom bar out of the way */
+.sheet-backdrop.keyboard-up .sheet {
+  max-height: 100%;
+  border-radius: 0;
+  animation: none;
+}
+
+.sheet-backdrop.keyboard-up .sticky-actions {
+  display: none;
+}
+
 @keyframes slide-up {
   from {
     transform: translateY(40px);

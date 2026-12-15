@@ -271,7 +271,6 @@ export function RoutineEditor({
           if (!name.trim()) {
             setNameMissing(true)
             nameField.current?.focus()
-            nameField.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
             return
           }
           const cleaned: Record<string, ExerciseTarget> = {}
