@@ -4116,6 +4116,8 @@ textarea {
 .no-workout-cat {
   width: 126px;
   height: 99px;
+  /* the sleep pose leaves room above the cat in its drawing: take some of it back */
+  margin-top: -28px;
 }
 
 /* a routine planned for today, in the catalogue */
