@@ -4135,16 +4135,18 @@ textarea {
 /* The catalogue's two ways to get a routine, side by side above the filters. */
 .routine-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
-  margin: 2px 0 18px;
+  /* room above for the AI badge, which sits across the top border */
+  margin: 8px 0 18px;
 }
 
 .routine-action {
+  position: relative;
   display: grid;
   align-content: start;
-  gap: 4px;
-  padding: 12px;
+  gap: 2px;
+  padding: 10px 12px;
   border: 1.5px solid var(--accent);
   border-radius: 14px;
   background: var(--accent-soft);
@@ -4158,12 +4160,11 @@ textarea {
   transform: scale(0.98);
 }
 
+/* one line where it fits; a long name ("+ Nouveau programme" on a small phone) wraps instead of widening its column */
 .routine-action-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
   font-size: 17px;
+  line-height: 1.25;
+  text-wrap: balance;
   font-weight: 700;
   color: var(--accent);
 }
@@ -4174,9 +4175,13 @@ textarea {
   color: var(--muted);
 }
 
-/* "✨ AI" on Import: the trainer's sheet can be converted by the user's AI */
+/* "✨ AI" on Import, across its top border: the trainer's sheet can be converted by the user's AI */
 .ai-badge {
+  position: absolute;
+  top: -10px;
+  right: 10px;
   padding: 1px 7px;
+  box-shadow: 0 0 0 2px var(--bg);
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-text);

@@ -28,10 +28,8 @@ export function RoutineCatalog({ onStart }: { onStart(routineId: string): void }
       <h3 className="group-title">{t('routines.title')}</h3>
       <div className="routine-actions" data-tour="routines">
         <button className="routine-action" onClick={sheets.openImport}>
-          <span className="routine-action-title">
-            📄 {t('routines.import')}
-            <span className="ai-badge">✨ {t('routines.aiBadge')}</span>
-          </span>
+          <span className="ai-badge">✨ {t('routines.aiBadge')}</span>
+          <span className="routine-action-title">📄 {t('routines.import')}</span>
           <span className="routine-action-hint">{t('routines.importHint')}</span>
         </button>
         <button className="routine-action" onClick={sheets.openNew}>
