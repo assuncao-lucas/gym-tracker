@@ -467,7 +467,7 @@ export const es: Messages = {
   'routines.all': 'Todas',
   'routines.plannedOn': 'programada: {days}',
   'routines.discardEdits': '¿Descartar los cambios de esta rutina?',
-  'week.title': 'Planificar la semana',
+  'week.title': 'Programación de la semana',
   'progress.week.thisWeek': 'Esta semana:',
   'progress.week.lastWeek': 'La semana pasada:',
   'progress.week.workouts.one': '1 entrenamiento',

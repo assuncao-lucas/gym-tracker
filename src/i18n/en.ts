@@ -468,7 +468,7 @@ export const en = {
   'routines.all': 'All',
   'routines.plannedOn': 'planned on {days}',
   'routines.discardEdits': 'Discard the changes to this routine?',
-  'week.title': 'Plan the week',
+  'week.title': 'Weekly schedule',
   'progress.week.thisWeek': 'This week:',
   'progress.week.lastWeek': 'Last week:',
   'progress.week.workouts.one': '1 workout',

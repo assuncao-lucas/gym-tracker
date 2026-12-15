@@ -467,7 +467,7 @@ export const ptBR: Messages = {
   'routines.all': 'Todas',
   'routines.plannedOn': 'programada: {days}',
   'routines.discardEdits': 'Descartar as alterações desta rotina?',
-  'week.title': 'Programar a semana',
+  'week.title': 'Programação da semana',
   'progress.week.thisWeek': 'Esta semana:',
   'progress.week.lastWeek': 'Semana passada:',
   'progress.week.workouts.one': '1 treino',

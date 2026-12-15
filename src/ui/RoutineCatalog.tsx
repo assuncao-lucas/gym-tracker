@@ -8,6 +8,7 @@ import { PencilIcon, TrashIcon } from './icons'
 import { RoutineChips } from './RoutineChips'
 import { RoutinePlan } from './RoutineDetails'
 import { useRoutineSheets } from './routineSheets'
+import { WeekPlanner } from './WeekPlan'
 
 /**
  * The routines, in the Workout tab when no workout runs: import or create one, filter by muscle
@@ -23,7 +24,16 @@ export function RoutineCatalog({ onStart }: { onStart(routineId: string): void }
   const filtered = filterByGroup(routines, exerciseById, group)
   const today = new Set(routinesForDay(routines).map((r) => r.id))
   const sheets = useRoutineSheets(routines, exerciseById, onStart)
+  const [planning, setPlanning] = useState(false)
   return (
+    <>
+    {/* the weekly plan, above the routines it is made of */}
+    {routines.length > 0 && (
+      <button className="button week-plan-button" onClick={() => setPlanning(true)}>
+        📅 {t('week.title')}
+      </button>
+    )}
+    {planning && <WeekPlanner routines={routines} onOpen={sheets.open} onClose={() => setPlanning(false)} />}
     <section className="routine-catalog">
       <h3 className="group-title">{t('routines.title')}</h3>
       <div className="routine-actions" data-tour="routines">
@@ -67,5 +77,6 @@ export function RoutineCatalog({ onStart }: { onStart(routineId: string): void }
       </ul>
       {sheets.sheets}
     </section>
+    </>
   )
 }
