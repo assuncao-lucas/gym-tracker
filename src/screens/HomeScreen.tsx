@@ -4,22 +4,16 @@ import { requestSignUp, useAccount } from '../accountContext'
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import type { Exercise, MuscleGroup, Routine, Workout } from '../domain/types'
-import { filterByGroup, planRuns, routinesForDay, startOfDay, weekdayName } from '../domain/weekdays'
+import type { Routine, Workout } from '../domain/types'
+import { planRuns, routinesForDay, startOfDay, weekdayName } from '../domain/weekdays'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { useSync } from '../syncContext'
 import { Cat } from '../ui/Cat'
-import { Sheet } from '../ui/common'
 import { correctedText, parseCorrection } from '../ui/correction'
 import { HeroNotes } from '../ui/HeroNotes'
-import { PencilIcon, TrashIcon } from '../ui/icons'
 import { InstallNotice } from '../ui/InstallGuide'
-import { DeleteRoutineSheet, RoutineEditor } from '../ui/RoutineEditor'
-import { RoutineChips } from '../ui/RoutineChips'
-import { RoutineDetails, RoutinePlan } from '../ui/RoutineDetails'
-import { RoutineImport, type ImportSource } from '../ui/RoutineImport'
-import { SheetImport } from '../ui/SheetImport'
+import { useRoutineSheets } from '../ui/routineSheets'
 import { UpdateNotice } from '../ui/UpdateNotice'
 import { WeekPlanner } from '../ui/WeekPlan'
 import { WeekProgressLine } from '../ui/WeekProgressLine'
@@ -76,7 +70,7 @@ function useIntro(): boolean {
   return play
 }
 
-/** The app's first tab: the cat, the week's progress, the next step and the routines. */
+/** The app's first tab: the cat, the week's progress and the next step (the routines are in the Workout tab). */
 export function HomeScreen() {
   const prefs = usePrefs()
   const { t } = prefs
@@ -86,21 +80,7 @@ export function HomeScreen() {
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   // undefined while loading, null when no workout is running
   const active = useLiveQuery(async () => (await repo.activeWorkout()) ?? null, [])
-  // null: closed; 'new': creating; a routine: editing it
-  const [editing, setEditing] = useState<Routine | 'new' | null>(null)
-  // the import sheet (template, AI table, file), then the review of what it read
-  const [choosingImport, setChoosingImport] = useState(false)
-  const [importing, setImporting] = useState<ImportSource | null>(null)
-  const [deleting, setDeleting] = useState<Routine | null>(null)
-  // "Start a workout" asks what to start: a free workout or one of the routines
-  const [choosingStart, setChoosingStart] = useState(false)
   const [planning, setPlanning] = useState(false)
-  // the routine opened from a list (its summary, with Start, Edit and Delete)
-  const [viewingId, setViewingId] = useState<string>()
-  const viewing = routines.find((r) => r.id === viewingId)
-  // the muscle group the routine list shows (a routine is under each group it works)
-  const [group, setGroup] = useState<MuscleGroup>()
-  const filtered = filterByGroup(routines, exerciseById, group)
   // today: the workouts already finished (to open their summary), and the planned routines not done yet
   const [dayStart] = useState(() => startOfDay(Date.now()))
   const finishedToday = useLiveQuery(() => repo.finishedSince(dayStart), [dayStart], [])
@@ -114,6 +94,8 @@ export function HomeScreen() {
   const begin = (start: Promise<unknown>) => void start.then(() => nav.openTab('workout'))
   const startRoutine = (id: string) => begin(repo.startRoutine(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit)))
   const startFree = () => begin(repo.startWorkout())
+  // a workout running takes no other start (it would load into it)
+  const sheets = useRoutineSheets(routines, exerciseById, active === null ? startRoutine : undefined)
   const intro = useIntro()
   const account = useAccount()
   const signedOut = account.available && account.user === null && !account.termsNeeded
@@ -141,8 +123,8 @@ export function HomeScreen() {
       ) : routines.length === 0 ? (
         <FirstSteps
           signedOut={signedOut}
-          onImport={() => setChoosingImport(true)}
-          onNew={() => setEditing('new')}
+          onImport={sheets.openImport}
+          onNew={sheets.openNew}
           onFree={startFree}
           onAccount={() => {
             requestSignUp()
@@ -154,107 +136,17 @@ export function HomeScreen() {
           today={today}
           done={doneToday}
           planned={routines.some((r) => planRuns(r, dayStart))}
-          onOpen={(r) => setViewingId(r.id)}
+          onOpen={sheets.open}
           onStart={startRoutine}
-          onChoose={() => setChoosingStart(true)}
+          onChoose={() => nav.openTab('workout')}
           onFree={startFree}
           onOpenWorkout={setSummaryOf}
         />
       )}
 
-      <section>
-        <div className="section-header">
-          <h3 className="group-title">{t('routines.title')}</h3>
-          <div className="header-actions" data-tour="routines">
-            <button className="button small" onClick={() => setChoosingImport(true)}>
-              {t('routines.import')}
-            </button>
-            <button className="button small" onClick={() => setEditing('new')}>
-              + {t('routines.new')}
-            </button>
-          </div>
-        </div>
-        {routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>}
-        <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
-        <ul className="routine-list">
-          {filtered.routines.map((r) => (
-            <li key={r.id} className="card routine-card">
-              <div className="card-header">
-                <h2>
-                  <button className="link-button" onClick={() => setViewingId(r.id)}>
-                    {r.name}
-                  </button>
-                </h2>
-                {/* a workout running takes no other start (it would load into it) */}
-                {active === null && (
-                  <button className="button primary small" onClick={() => startRoutine(r.id)}>
-                    {t('routines.start')}
-                  </button>
-                )}
-              </div>
-              <RoutinePlan routine={r} exerciseById={exerciseById} />
-              <div className="routine-card-footer">
-                <button className="icon-button" onClick={() => setEditing(r)} aria-label={t('routines.edit')}>
-                  <PencilIcon />
-                </button>
-                <button className="icon-button danger-text" onClick={() => setDeleting(r)} aria-label={t('routines.delete')}>
-                  <TrashIcon />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {choosingStart && (
-        <StartChooser
-          routines={routines}
-          today={today}
-          exerciseById={exerciseById}
-          onFree={startFree}
-          onRoutine={startRoutine}
-          onOpen={(r) => setViewingId(r.id)}
-          onImport={() => {
-            setChoosingStart(false)
-            setChoosingImport(true)
-          }}
-          onNewRoutine={() => {
-            setChoosingStart(false)
-            setEditing('new')
-          }}
-          onClose={() => setChoosingStart(false)}
-        />
-      )}
-      {choosingImport && (
-        <SheetImport
-          onClose={() => setChoosingImport(false)}
-          onImport={(source) => {
-            setChoosingImport(false)
-            setImporting(source)
-          }}
-        />
-      )}
-      {importing && <RoutineImport source={importing} onClose={() => setImporting(null)} />}
       {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
-      {planning && <WeekPlanner routines={routines} onOpen={(r) => setViewingId(r.id)} onClose={() => setPlanning(false)} />}
-      {viewing && (
-        <RoutineDetails
-          routine={viewing}
-          exerciseById={exerciseById}
-          onStart={active === null ? () => startRoutine(viewing.id) : undefined}
-          onEdit={() => {
-            setViewingId(undefined)
-            setEditing(viewing)
-          }}
-          onDelete={() => {
-            setViewingId(undefined)
-            setDeleting(viewing)
-          }}
-          onClose={() => setViewingId(undefined)}
-        />
-      )}
-      {editing && <RoutineEditor routine={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
-      {deleting && <DeleteRoutineSheet routine={deleting} onClose={() => setDeleting(null)} onDeleted={() => setDeleting(null)} />}
+      {planning && <WeekPlanner routines={routines} onOpen={sheets.open} onClose={() => setPlanning(false)} />}
+      {sheets.sheets}
     </div>
   )
 }
@@ -434,101 +326,13 @@ function RunningCard({
       {state && (
         <p className="next-running">
           <strong>{routineNames(state.routineIds)}</strong>
-          {state.total > 0 && <span className="muted"> · {t('home.setsDone', { done: state.done, total: state.total })}</span>}
+          {state.total > 0 && <span className="muted"> · {t(state.total === 1 ? 'home.setsDone.one' : 'home.setsDone', { done: state.done, total: state.total })}</span>}
         </p>
       )}
       <button className="button primary large" onClick={onContinue}>
         {t('home.continue')}
       </button>
     </section>
-  )
-}
-
-/** What "Start workout" starts: a free workout (on top, highlighted) or one of the routines. */
-export function StartChooser({
-  routines,
-  today,
-  exerciseById,
-  onFree,
-  onRoutine,
-  onOpen,
-  onImport,
-  onNewRoutine,
-  onClose,
-}: {
-  routines: Routine[]
-  today: Routine[]
-  exerciseById: Map<string, Exercise>
-  onFree(): void
-  onRoutine(id: string): void
-  onOpen(routine: Routine): void
-  onImport(): void
-  onNewRoutine(): void
-  onClose(): void
-}) {
-  const prefs = usePrefs()
-  const { t } = prefs
-  const [day] = useState(() => new Date().getDay())
-  const [group, setGroup] = useState<MuscleGroup>()
-  // today's planned routines first, the others below, by muscle group like the start screen
-  const filtered = filterByGroup(routines.filter((r) => !today.includes(r)), exerciseById, group)
-  const others = filtered.routines
-  const item = (r: Routine) => {
-    const names = r.exerciseIds.map((id) => exerciseById.get(id)).filter((e): e is Exercise => !!e)
-    return (
-      <li key={r.id}>
-      <div className="card start-chooser-routine">
-          <button type="button" className="start-chooser-open" onClick={() => onOpen(r)}>
-            <strong>{r.name}</strong>
-            <span className="muted small">
-              {t(names.length === 1 ? 'startChooser.oneExercise' : 'startChooser.exercises', { count: names.length })}
-              {names.length > 0 && ` · ${names.slice(0, 3).map((e) => prefs.exName(e)).join(', ')}${names.length > 3 ? '…' : ''}`}
-            </span>
-          </button>
-          <button type="button" className="button primary small" onClick={() => onRoutine(r.id)}>
-            {t('routines.start')}
-          </button>
-        </div>
-      </li>
-    )
-  }
-  return (
-    <Sheet title={t('workout.startNew')} onClose={onClose}>
-      <div className="start-chooser">
-        <button className="card first-step start-free" onClick={onFree}>
-          <span className="first-step-icon" aria-hidden="true">🏋️</span>
-          <span>
-            <strong>{t('firstSteps.free')}</strong>
-            <span className="small">{t('firstSteps.freeHint')}</span>
-          </span>
-        </button>
-        {today.length > 0 && (
-          <>
-            <p className="first-steps-title">
-              {t('week.today')}, {weekdayName(prefs.lang, day)}
-            </p>
-            <ul className="start-chooser-list">{today.map(item)}</ul>
-          </>
-        )}
-        {(others.length > 0 || routines.length === 0) && <p className="first-steps-title">{t(today.length > 0 ? 'startChooser.otherRoutines' : 'startChooser.routines')}</p>}
-        <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
-        {routines.length === 0 ? (
-          <>
-            <p className="muted small">{t('startChooser.noRoutines')}</p>
-            <div className="button-row">
-              <button className="button" onClick={onImport}>
-                {t('routines.import')}
-              </button>
-              <button className="button" onClick={onNewRoutine}>
-                + {t('routines.new')}
-              </button>
-            </div>
-          </>
-        ) : (
-          others.length > 0 && <ul className="start-chooser-list">{others.map(item)}</ul>
-        )}
-      </div>
-    </Sheet>
   )
 }
 

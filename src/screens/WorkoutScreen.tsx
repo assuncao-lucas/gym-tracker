@@ -15,8 +15,6 @@ import { ChevronIcon, DumbbellIcon } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { Prescription } from '../ui/Prescription'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
-import { routinesForDay, startOfDay } from '../domain/weekdays'
-import { RoutineDetails } from '../ui/RoutineDetails'
 import { unlockAudio } from '../bell'
 import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, roundDone, roundReady, supersetRounds } from '../domain/superset'
 import { askConfirm } from '../dialog'
@@ -24,7 +22,7 @@ import { blocksOf, doneToTop, exerciseDone, moveBlock } from '../domain/workoutO
 import { useToast } from '../ui/useToast'
 import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
-import { StartChooser } from './HomeScreen'
+import { RoutineCatalog } from '../ui/RoutineCatalog'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -50,56 +48,21 @@ export function WorkoutScreen() {
   )
 }
 
-/** The Workout tab with no workout running: start one here, or go back to the start tab. */
+/** The Workout tab with no workout running: the sleeping cat, a free workout, and the routines to start from. */
 function NoWorkout() {
   const prefs = usePrefs()
   const { t } = prefs
-  const { openTab } = useNav()
-  const routines = useLiveQuery(() => repo.listRoutines(), [], [])
-  const exercises = useLiveQuery(() => repo.listExercises(), [], [])
-  const exerciseById = new Map(exercises.map((e) => [e.id, e]))
-  const [dayStart] = useState(() => startOfDay(Date.now()))
-  const finishedToday = useLiveQuery(() => repo.finishedSince(dayStart), [dayStart], [])
-  const doneRoutineIds = new Set(finishedToday.flatMap((f) => f.routineIds))
-  const today = routinesForDay(routines).filter((r) => !doneRoutineIds.has(r.id))
-  const [choosing, setChoosing] = useState(false)
-  const [viewingId, setViewingId] = useState<string>()
-  const viewing = routines.find((r) => r.id === viewingId)
   const startRoutine = (id: string) => void repo.startRoutine(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
   return (
     <div className="no-workout">
-      <Cat cat={prefs.cat} pose="sleep" className="no-workout-cat" />
-      <p className="no-workout-title">{t('workout.none')}</p>
-      <p className="muted">{t('workout.noneHint')}</p>
-      <button className="button primary large" onClick={() => setChoosing(true)}>
-        {t('home.choose')}
-      </button>
-      <button className="button large" onClick={() => openTab('home')}>
-        {t('workout.toHome')}
-      </button>
-      {choosing && (
-        <StartChooser
-          routines={routines}
-          today={today}
-          exerciseById={exerciseById}
-          onFree={() => void repo.startWorkout()}
-          onRoutine={startRoutine}
-          onOpen={(r) => setViewingId(r.id)}
-          onImport={() => openTab('home')}
-          onNewRoutine={() => openTab('home')}
-          onClose={() => setChoosing(false)}
-        />
-      )}
-      {viewing && (
-        <RoutineDetails
-          routine={viewing}
-          exerciseById={exerciseById}
-          onStart={() => startRoutine(viewing.id)}
-          onEdit={() => openTab('home')}
-          onDelete={() => openTab('home')}
-          onClose={() => setViewingId(undefined)}
-        />
-      )}
+      <div className="no-workout-head">
+        <Cat cat={prefs.cat} pose="sleep" className="no-workout-cat" />
+        <p className="no-workout-title">{t('workout.none')}</p>
+        <button className="button large" onClick={() => void repo.startWorkout()}>
+          🏋️ {t('firstSteps.free')}
+        </button>
+      </div>
+      <RoutineCatalog onStart={startRoutine} />
     </div>
   )
 }

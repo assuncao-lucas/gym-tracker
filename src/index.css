@@ -2695,100 +2695,6 @@ textarea {
   }
 }
 
-/* ---- first steps (nothing recorded yet) ----------------------------------- */
-
-.first-steps {
-  display: grid;
-  gap: 8px;
-}
-
-.first-steps-title {
-  margin: 0;
-  font-weight: 600;
-}
-
-.first-step {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin: 0;
-  text-align: left;
-  font: inherit;
-  color: var(--text);
-  border: 1px solid var(--border);
-  cursor: pointer;
-}
-
-.first-step > span:last-child {
-  display: grid;
-  gap: 2px;
-}
-
-.first-step-icon {
-  font-size: 24px;
-  flex: none;
-}
-
-.first-step:active {
-  transform: scale(0.98);
-}
-
-/* ---- "Start workout": free workout on top, then the routines ---------------- */
-
-.start-chooser {
-  display: grid;
-  gap: 10px;
-}
-
-.start-chooser .first-steps-title {
-  margin-top: 6px;
-}
-
-.start-free {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
-
-.start-free strong {
-  font-size: 18px;
-}
-
-.start-chooser-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.start-chooser-routine {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  margin: 0;
-  text-align: left;
-  font: inherit;
-  color: var(--text);
-  border: 1px solid var(--border);
-  cursor: pointer;
-}
-
-.start-chooser-routine > span:first-child {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.start-chooser-open:active,
-.start-free:active {
-  transform: scale(0.98);
-}
-
 /* ---- routine filter, today's routines and the week plan --------------------- */
 
 .chips {
@@ -3068,20 +2974,6 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 6px;
-}
-
-.start-chooser-open {
-  display: grid;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
 .week-routine-name {
@@ -4118,7 +4010,7 @@ textarea {
   padding: 1px 5px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
   font-size: 10px;
   font-weight: 700;
   line-height: 1.4;
@@ -4188,7 +4080,7 @@ textarea {
 
 .step.current .step-number {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
 }
 
 .step-body {
@@ -4202,23 +4094,37 @@ textarea {
 
 .no-workout {
   display: grid;
+  gap: 20px;
+  padding-top: 8px;
+}
+
+.no-workout-head {
+  display: grid;
   justify-items: center;
   gap: 10px;
-  padding-top: 24px;
   text-align: center;
 }
 
-.no-workout p {
+.no-workout-head p {
   margin: 0;
 }
 
-.no-workout .button {
+.no-workout-head .button {
   width: 100%;
 }
 
 .no-workout-cat {
   width: 140px;
   height: 110px;
+}
+
+/* a routine planned for today, in the catalogue */
+.today-tag {
+  margin-left: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  vertical-align: middle;
 }
 
 .no-workout-title {

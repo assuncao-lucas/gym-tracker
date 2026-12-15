@@ -1,0 +1,70 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { repo } from '../data/instance'
+import type { MuscleGroup } from '../domain/types'
+import { filterByGroup, routinesForDay } from '../domain/weekdays'
+import { usePrefs } from '../prefsContext'
+import { PencilIcon, TrashIcon } from './icons'
+import { RoutineChips } from './RoutineChips'
+import { RoutinePlan } from './RoutineDetails'
+import { useRoutineSheets } from './routineSheets'
+
+/**
+ * The routines, in the Workout tab when no workout runs: import or create one, filter by muscle
+ * group, start one. Those planned for today are tagged.
+ */
+export function RoutineCatalog({ onStart }: { onStart(routineId: string): void }) {
+  const { t } = usePrefs()
+  const routines = useLiveQuery(() => repo.listRoutines(), [], [])
+  const exercises = useLiveQuery(() => repo.listExercises(), [], [])
+  const exerciseById = new Map(exercises.map((e) => [e.id, e]))
+  // the muscle group the list shows (a routine is under each group it works)
+  const [group, setGroup] = useState<MuscleGroup>()
+  const filtered = filterByGroup(routines, exerciseById, group)
+  const today = new Set(routinesForDay(routines).map((r) => r.id))
+  const sheets = useRoutineSheets(routines, exerciseById, onStart)
+  return (
+    <section className="routine-catalog">
+      <div className="section-header">
+        <h3 className="group-title">{t('routines.title')}</h3>
+        <div className="header-actions" data-tour="routines">
+          <button className="button small" onClick={sheets.openImport}>
+            {t('routines.import')}
+          </button>
+          <button className="button small" onClick={sheets.openNew}>
+            + {t('routines.new')}
+          </button>
+        </div>
+      </div>
+      {routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>}
+      <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
+      <ul className="routine-list">
+        {filtered.routines.map((r) => (
+          <li key={r.id} className="card routine-card">
+            <div className="card-header">
+              <h2>
+                <button className="link-button" onClick={() => sheets.open(r)}>
+                  {r.name}
+                </button>
+                {today.has(r.id) && <span className="tag today-tag">{t('week.todayTitle')}</span>}
+              </h2>
+              <button className="button primary small" onClick={() => onStart(r.id)}>
+                {t('routines.start')}
+              </button>
+            </div>
+            <RoutinePlan routine={r} exerciseById={exerciseById} />
+            <div className="routine-card-footer">
+              <button className="icon-button" onClick={() => sheets.edit(r)} aria-label={t('routines.edit')}>
+                <PencilIcon />
+              </button>
+              <button className="icon-button danger-text" onClick={() => sheets.remove(r)} aria-label={t('routines.delete')}>
+                <TrashIcon />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {sheets.sheets}
+    </section>
+  )
+}

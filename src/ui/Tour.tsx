@@ -14,7 +14,6 @@ interface Step {
 const STEPS: readonly Step[] = [
   { text: 'tour.welcome' },
   { target: 'next', text: 'tour.start' },
-  { target: 'routines', text: 'tour.routines' },
   { target: 'tab-workout', text: 'tour.workout' },
   { target: 'tab-history', text: 'tour.history' },
   { target: 'tab-exercises', text: 'tour.exercises' },
