@@ -174,7 +174,7 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
    - deletions;
    - interrupted pushes.
 5. **M6.4 First sync and migration:** link the existing phone data to the account (built-in id re-mapping). Tested with a copy of my real backup in `pump-dev` before pointing the app at `pump`. (done: first sync in v0.6.0; another account and sign-out choices in v0.30.0)
-6. **M6.5 Operations:** the encrypted backup Action, with a restore drill.
+6. **M6.5 Operations:** the encrypted backup Action, with a restore drill. *In the backlog (decided 2026-12-15): see "Backlog: encrypted database backups".*
 7. **M6.6 Multi-user readiness:** the checklist above. Do this only when someone else is going to use it.
 
 **M7 — Rest alarm in other apps (Web Push)**
@@ -300,6 +300,25 @@ A catalogue of ready-made routines, grouped by muscle group (chest, back, legs, 
 
 When accounts can record the user's gender (only if they choose to give it), texts in languages with grammatical gender use the matching form: Portuguese "Pronto/Pronta", French "Prêt/Prête", Spanish "¿Listo/Lista para…?", "Bem-vindo/Bem-vinda" and the like. Without that information, keep the current wording or a neutral phrasing. Implementation idea: translation keys with optional `.f`/`.m` variants picked by a profile field, falling back to the plain key. Requested 2026-12-11.
 
+## Backlog: encrypted database backups (M6.5, decided 2026-12-15, not started)
+
+*Why.* The data is not public: row-level security lets each signed-in account read and write only its own rows, and only I have full access (dashboard). But the free plan has no downloadable backups, so there is one copy of everyone's data. A sync bug, a wrong migration, SQL run on the wrong project, or a project left paused too long would lose it; phones keep only their own data. The backup has to be encrypted because GitHub Actions artifacts of a public repo can be downloaded by anyone signed in to GitHub. Alternatives weighed and set aside: Supabase Pro (US$ 25/month, daily backups), a private repo (Pages then needs a paid GitHub plan), a manual dump now and then (depends on remembering), the in-app export (only each person's own data).
+
+*Design (agreed)*
+- **Workflow `backup.yml`:** every 3 days at night, and "Run workflow" by hand. It reads the server's Postgres version and runs the same version's `pg_dump` (official Docker image), so a Supabase upgrade does not break it. A failure e-mails me (GitHub).
+- **Contents:** the data of every app table plus the accounts (`auth.users`, `auth.identities`: same ids, password hashes only), and the `public` schema as a safety copy (it is also in the migrations). No sessions or tokens.
+- **Encryption:** `age` with a key pair. Only the **public** key (`age1…`) goes in the repo; it can only encrypt. The private key stays with me, in the password manager; Claude never sees it. Not even GitHub can read the backups.
+- **Retention:** 30 days per artifact (about 10 copies; GitHub allows up to 90).
+- **Connection:** the `postgres` user through the **Session pooler** (GitHub runners have no IPv6; the direct connection is IPv6 only), from the secret `PUMP_DB_URL`. A read-only backup user is a later hardening: it would need BYPASSRLS to see the rows.
+- **Restore:** `docs/restore.md` and a script that decrypts a backup and loads it into a project with triggers off during the load (`session_replication_role = replica`, as Supabase's own restore guide does).
+- **Drill:** restore the latest backup into **pump-dev** (emptied first), compare row counts, sign in with my account on the dev app; then empty pump-dev again (it would hold a copy of the real data).
+- **Note:** GitHub turns off scheduled workflows of a public repo after 60 days without commits.
+
+*Steps only I do* (no secret ever goes to Claude)
+1. Install age (`winget install FiloSottile.age`) and run `age-keygen -o pump-backup.key`.
+2. Keep `pump-backup.key` in the password manager; pass on only the `age1…` line.
+3. In GitHub, create the secret `PUMP_DB_URL` with pump's Session pooler connection string (Supabase → Connect). It holds the database password.
+
 ## Later: native iPhone app (to do)
 A web app cannot get the rest bell fully right on iPhone: Safari only lets a page choose the audio session *type*. "Ambient" mixes with music but the silent switch mutes it; "playback" rings in silent mode but stops other apps' music (Spotify does not resume). A native app can use "playback" with *mix with others* or *duck others*. Locked-screen alarms also need a native app.
 - [ ] **Wrap the same React app with Capacitor** (no rewrite; Dexie and Supabase sync stay as they are).
@@ -361,4 +380,4 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.28.2:** a superset in the workout has one stripe along all its cards (in progress, or finished and folded on top), instead of one per card.
 - **v0.29.0:** a superset in the workout is one card, done round by round: its exercises (A, B…) with their past on top, then "Round n" with a row per exercise and one tick that ticks the round off and starts the rest; uneven sets leave extra rounds to the exercise with sets left; "+ Add round"; it folds and moves up as one when done. In a superset an exercise can only be taken out of it (Remove only alone). Joining goes to the top of the superset's card; taking out or splitting keeps the exercise where the superset was on the screen.
 - **v0.30.0:** M6.4. Signing out offers "keep the data on this phone" or "remove it from this phone" (it stays in the account; removing waits until every change is sent, so it is off while offline with changes waiting). Signing in with another account than the phone's data asks right away (and in Settings → Account): "Use this account" (the other account's data leaves the phone, staying in its account; changes of it not sent are warned about, with Export backup) or Sign out; accounts are never mixed. The owner's e-mail is kept to show whose data it is (masked). Workout: a "How to" card (once, then from the title bar) with the rules in bullets; sets are done in order (a set opens, to fill in and tick off, once the one above is done; a tap on a closed one says which to finish), and a superset's rounds likewise; a set and its drops are one set with one check (fixes an exercise counted done with empty drops); "↳ + drop?" is small, under the set's number, and hidden once the set is done. Week planner: Clear under the repeat choice; Close and Save at the bottom.
-- **Next:** M6.5 (encrypted database backups). M7 is on hold until the native app.
+- **Next:** M6.5 (encrypted database backups) is in the backlog, designed but not started. M7 is on hold until the native app.
