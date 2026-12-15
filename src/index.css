@@ -4042,6 +4042,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  font-size: 15px;
 }
 
 /* the week plan's Clear: under the repeat choice, centred (Close and Save are at the bottom) */

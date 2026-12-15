@@ -34,6 +34,7 @@ import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, ro
 import { askConfirm } from '../dialog'
 import { blocksOf, doneToTop, exerciseDone, moveBlock } from '../domain/workoutOrder'
 import { useToast } from '../ui/useToast'
+import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -577,6 +578,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     localStorage.setItem(HELP_SEEN_KEY, '1')
     setHelp(false)
   }
+  // while the how-to card is open, the cat panel stays folded (it comes back when the card closes)
+  useEffect(() => {
+    setWorkoutHelpOpen(help)
+    return () => setWorkoutHelpOpen(false)
+  }, [help])
   // the title bar's slot (App), where "How to" sits, level with the title
   const headerSlot = useHeaderSlot()
   useEffect(() => {
@@ -860,9 +866,8 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           <ul>
             <li>{t('workout.help.order')}</li>
             <li>{t('workout.help.edit')}</li>
-            <li>{t('workout.help.drops')}</li>
-            <li>{t('workout.help.superset')}</li>
             <li>{t('workout.help.rest')}</li>
+            <li>{t('workout.help.move')}</li>
           </ul>
           <button className="button primary" onClick={closeHelp}>
             {t('workout.help.ok')}

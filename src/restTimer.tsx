@@ -6,6 +6,7 @@ import { Burst } from './ui/Burst'
 import { SNACK } from './ui/snack'
 import { Cat } from './ui/Cat'
 import { ChevronIcon } from './ui/icons'
+import { useWorkoutHelpOpen } from './ui/workoutHelp'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
 
@@ -137,6 +138,8 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
   const catOn = catStage === 'on'
   const [minimizedIn, setMinimizedIn] = useState(() => localStorage.getItem(MINIMIZED_KEY))
   const minimized = catOn && !!workout && minimizedIn === workout.id
+  // the workout's how-to card is open: the panel stays folded meanwhile, whatever the setting
+  const helpOpen = useWorkoutHelpOpen()
   const minimize = (on: boolean) => {
     if (on && workout) localStorage.setItem(MINIMIZED_KEY, workout.id)
     else localStorage.removeItem(MINIMIZED_KEY)
@@ -162,9 +165,9 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
     return () => clearTimeout(hide)
   }, [finished, stop, endAt])
 
-  const withCat = catOn && !minimized
+  const withCat = catOn && !minimized && !helpOpen
   // the cat panel folds down to the line (⌄ 🐱), and opens up again (⌃ 🐱)
-  const toggle = catOn && workout && (
+  const toggle = catOn && workout && !helpOpen && (
     <button
       className="button small panel-toggle"
       onClick={() => minimize(withCat)}
