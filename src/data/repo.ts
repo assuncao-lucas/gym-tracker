@@ -6,7 +6,7 @@ import { recentProgressions, summarizeSessions, weekProgress, type Progression, 
 import { addDays, plannedInWeek, startOfWeek } from '../domain/weekdays'
 import { planFor, plannedDrops, plannedReps } from '../domain/routineImport'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
-import { planChanges, type PlanChange } from '../domain/planUpdate'
+import { planChanges, targetFromSets, type PlanChange } from '../domain/planUpdate'
 import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
 import { newId, withoutPending, type GymDB } from './db'
 
@@ -203,13 +203,18 @@ export class Repo {
   }
 
   /**
-   * A workout as a routine to save: all its exercises in order (each once) and its supersets, with
-   * those that had no set done (kept, but pointed out). Also whether every exercise came from a
-   * saved routine (then saving it again would only copy that routine).
+   * A workout as a routine to save: all its exercises in order (each once) and its supersets, each
+   * prescribed as it was done (sets, reps, loads, drops), with those that had no set done (kept,
+   * but pointed out). Also whether every exercise came from a saved routine (then saving it again
+   * would only copy that routine).
    */
-  async routineDraftFromWorkout(
-    workoutId: string,
-  ): Promise<{ exerciseIds: string[]; supersets: string[][]; notDone: string[]; fromRoutines: boolean }> {
+  async routineDraftFromWorkout(workoutId: string): Promise<{
+    exerciseIds: string[]
+    supersets: string[][]
+    targets: Record<string, ExerciseTarget>
+    notDone: string[]
+    fromRoutines: boolean
+  }> {
     const [wes, sets] = await Promise.all([this.workoutExercises(workoutId), this.workoutSets(workoutId)])
     const doneExercises = new Set(sets.filter(isDone).map((s) => s.exerciseId))
     const seen = new Set<string>()
@@ -218,6 +223,12 @@ export class Repo {
     return {
       exerciseIds,
       supersets: groupsFromLinks(exerciseIds, linksFromSupersetIds(unique)),
+      targets: Object.fromEntries(
+        unique.flatMap((we) => {
+          const target = targetFromSets(sets.filter((s) => s.workoutExerciseId === we.id), we.target)
+          return target ? [[we.exerciseId, target]] : []
+        }),
+      ),
       notDone: exerciseIds.filter((id) => !doneExercises.has(id)),
       fromRoutines: wes.length > 0 && wes.every((we) => we.routineId !== undefined),
     }

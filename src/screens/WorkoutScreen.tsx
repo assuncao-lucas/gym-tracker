@@ -16,7 +16,7 @@ import { Cat } from '../ui/Cat'
 import { Prescription } from '../ui/Prescription'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { unlockAudio } from '../bell'
-import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, roundDone, roundReady, supersetRounds } from '../domain/superset'
+import { restSecondsAfter, restsAfter, roundDone, roundReady, supersetRounds } from '../domain/superset'
 import { askConfirm } from '../dialog'
 import { blocksOf, doneToTop, exerciseDone, moveBlock } from '../domain/workoutOrder'
 import { useToast } from '../ui/useToast'
@@ -26,7 +26,7 @@ import { RoutineCatalog } from '../ui/RoutineCatalog'
 import { loadCollapsed, loadRoutineFolded, onFoldAll, saveCollapsed, startRoutineFolded } from '../ui/collapsed'
 import { TodayHeading, TodayRows } from '../ui/TodayRows'
 import { useTodayPlan } from '../ui/useTodayPlan'
-import { RoutineEditor } from '../ui/RoutineEditor'
+import { RoutineEditor, type RoutineDraft } from '../ui/RoutineEditor'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -215,7 +215,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   const [picking, setPicking] = useState(false)
   // the exercise just added: once its card is there, the screen goes down to it
   const [added, setAdded] = useState<string>()
-  const [savingRoutine, setSavingRoutine] = useState(false)
+  const [savingRoutine, setSavingRoutine] = useState<RoutineDraft>()
   const loadedExercises = useLiveQuery(() => repo.workoutExercises(workout.id), [workout.id])
   const loadedSets = useLiveQuery(() => repo.workoutSets(workout.id), [workout.id])
   const workoutExercises = loadedExercises ?? NO_EXERCISES
@@ -223,7 +223,6 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
-  const links = linksFromSupersetIds(workoutExercises)
   const blocks = blocksOf(workoutExercises)
   const indexOf = new Map(workoutExercises.map((we, i) => [we.id, i]))
   const ready = loadedExercises !== undefined && loadedSets !== undefined && exercises.length > 0
@@ -672,7 +671,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         </button>
       )}
       {workoutExercises.length > 0 && (
-        <button className="button" onClick={() => setSavingRoutine(true)}>
+        <button className="button" onClick={async () => setSavingRoutine({ ...(await repo.routineDraftFromWorkout(workout.id)), notDone: undefined })}>
           📋 {t('routines.saveFromWorkout')}
         </button>
       )}
@@ -703,16 +702,8 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         />
       )}
       {savingRoutine && (
-        <RoutineEditor
-          draft={{
-            exerciseIds: workoutExercises.map((we) => we.exerciseId),
-            supersets: groupsFromLinks(
-              workoutExercises.map((we) => we.exerciseId),
-              links,
-            ),
-          }}
-          onClose={() => setSavingRoutine(false)}
-        />
+        // mid-workout, exercises not done yet are no news: no warning about them
+        <RoutineEditor draft={savingRoutine} onClose={() => setSavingRoutine(undefined)} />
       )}
     </div>
   )

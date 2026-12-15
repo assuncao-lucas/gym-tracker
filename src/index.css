@@ -2730,9 +2730,14 @@ textarea {
   margin-bottom: 8px;
 }
 
+/* a plain card like the others; only a workout running is tinted, to stand out */
 .today-card {
   display: grid;
   gap: 8px;
+  border: 1px solid var(--border);
+}
+
+.today-card.running-card {
   border: 1.5px solid var(--accent);
   background: var(--accent-soft);
 }
@@ -4398,4 +4403,12 @@ textarea {
   min-height: 36px;
   padding: 6px 12px;
   font-size: 14px;
+}
+
+/* a history card's footer: Save as routine, edit and delete, apart from the exercises */
+.routine-card-footer.history-footer {
+  align-items: center;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }

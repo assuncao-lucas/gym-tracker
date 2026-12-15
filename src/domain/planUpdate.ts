@@ -1,5 +1,5 @@
 import { planFor } from './routineImport'
-import { isDone, type Routine, type SetEntry, type WorkoutExercise } from './types'
+import { isDone, type ExerciseTarget, type Routine, type SetEntry, type WorkoutExercise } from './types'
 
 /** A routine's planned loads or reps for one exercise, and what they would become after a workout. */
 export interface PlanChange {
@@ -52,4 +52,47 @@ export function planChanges(
     }
   }
   return changes
+}
+
+/** One number for every set when they are all the same, else one per set; none when all are 0. */
+function compactPlan(values: readonly number[]): number[] | undefined {
+  if (!values.some((n) => n > 0)) return undefined
+  return values.every((n) => n === values[0]) ? [values[0]] : [...values]
+}
+
+/**
+ * The prescription a workout's sets make for an exercise saved as a routine: as many sets as were
+ * done, their reps and loads, and the drop sets (after each set, or after the last one, when they
+ * fall that way). Undefined when no set was done. The exercise's own prescription, if it had one,
+ * keeps its rest and notes.
+ */
+export function targetFromSets(sets: readonly SetEntry[], base?: ExerciseTarget): ExerciseTarget | undefined {
+  const done = sets.filter((s) => !s.deletedAt && isDone(s)).sort((a, b) => a.order - b.order)
+  // each set done with the drop sets that followed it
+  const rounds: { set: SetEntry; drops: number }[] = []
+  for (const s of done) {
+    if (s.drop && rounds.length) rounds[rounds.length - 1].drops++
+    else if (!s.drop) rounds.push({ set: s, drops: 0 })
+  }
+  if (rounds.length === 0) return undefined
+  const target: ExerciseTarget = {
+    ...(base?.restSeconds !== undefined && { restSeconds: base.restSeconds }),
+    ...(base?.notes && { notes: base.notes }),
+    sets: rounds.length,
+  }
+  const repsPlan = compactPlan(rounds.map((r) => r.set.reps))
+  const weightsPlan = compactPlan(rounds.map((r) => r.set.weightKg))
+  if (repsPlan) target.repsPlan = repsPlan
+  if (weightsPlan) target.weightsPlan = weightsPlan
+  const drops = rounds.map((r) => r.drops)
+  const last = drops[drops.length - 1]
+  if (rounds.length > 1 && last > 0 && drops.every((d) => d === last)) {
+    target.drops = last
+    target.dropsOn = 'each'
+  } else if (last > 0 && drops.slice(0, -1).every((d) => d === 0)) {
+    target.drops = last
+  } else {
+    target.drops = 0
+  }
+  return target
 }

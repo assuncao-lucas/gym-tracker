@@ -190,7 +190,7 @@ function HistoryCard({
             )
           })}
       </ul>
-      <div className="routine-card-footer">
+      <div className="routine-card-footer history-footer">
         <span className="history-save-routine">
           <SaveWorkoutAsRoutine workoutId={w.id} />
         </span>

@@ -16,6 +16,8 @@ import { askConfirm } from '../dialog'
 export interface RoutineDraft {
   exerciseIds: string[]
   supersets: string[][]
+  /** Each exercise's sets, reps and loads as done in the workout. */
+  targets?: Record<string, ExerciseTarget>
   /** Exercises of the workout with no set done: kept, with a word of warning. */
   notDone?: string[]
 }
@@ -51,7 +53,7 @@ export function RoutineEditor({
     items[items.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [picking, ids])
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [targets, setTargets] = useState<Record<string, ExerciseTarget>>(routine?.targets ?? {})
+  const [targets, setTargets] = useState<Record<string, ExerciseTarget>>(routine?.targets ?? draft?.targets ?? {})
   // the exercise whose prescription is open for editing
   const [open, setOpen] = useState<string | null>(null)
   const [groups, setGroups] = useState<string[][]>(routine?.supersets ?? draft?.supersets ?? [])
