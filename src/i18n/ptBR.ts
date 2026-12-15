@@ -38,7 +38,6 @@ export const ptBR: Messages = {
   'superset.label': 'Supersérie',
   'superset.link': 'Acoplar em supersérie',
   'superset.unlink': 'Separar supersérie',
-  'superset.leave': 'Tirar da supersérie',
   'workout.lastBest': 'Melhor série da última vez: {set}',
   'workout.record': 'Recorde: {set}',
   'workout.heaviest': 'maior carga: {set}',

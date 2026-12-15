@@ -38,7 +38,6 @@ export const en = {
   'superset.label': 'Superset',
   'superset.link': 'Join in a superset',
   'superset.unlink': 'Split superset',
-  'superset.leave': 'Take out of superset',
   'workout.lastBest': 'Best set last time: {set}',
   'workout.record': 'Record: {set}',
   'workout.heaviest': 'heaviest: {set}',

@@ -38,7 +38,6 @@ export const fr: Messages = {
   'superset.label': 'Superset',
   'superset.link': 'Grouper en superset',
   'superset.unlink': 'Séparer le superset',
-  'superset.leave': 'Sortir du superset',
   'workout.lastBest': 'Meilleure série la dernière fois : {set}',
   'workout.record': 'Record : {set}',
   'workout.heaviest': 'charge max. : {set}',

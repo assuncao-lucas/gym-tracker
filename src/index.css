@@ -3832,19 +3832,6 @@ textarea {
 }
 
 /* in a superset an exercise only leaves it (in the accent, as a text action like "Remove") */
-.button.leave-superset {
-  flex: none;
-  max-width: 96px;
-  padding: 4px 6px;
-  background: none;
-  border-color: transparent;
-  color: var(--accent);
-  font-size: 13px;
-  line-height: 1.2;
-  white-space: normal;
-  text-align: right;
-}
-
 /* Swap an exercise (the machine is taken): a plain word, like Remove, so the name keeps its room */
 .button.swap-exercise {
   flex: none;

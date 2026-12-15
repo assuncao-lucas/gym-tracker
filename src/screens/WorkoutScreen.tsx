@@ -461,14 +461,9 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     following.current = { id: firstId, spot: 70, until: Date.now() + 1500 }
     void repo.linkWithNext(lastId, true)
   }
-  // Where a card is on the screen now (kept below the header): an exercise taken out of a superset
-  // goes to where the superset was, so the person sees it there
+  // Where a card is on the screen now (kept below the header): a superset separated stays where it was
   const spotOf = (slotId: string) =>
     Math.max(70, document.querySelector(`.exercise-slot[data-id="${slotId}"]`)?.getBoundingClientRect().top ?? 70)
-  const leave = (id: string, slotId: string) => {
-    following.current = { id, spot: spotOf(slotId), until: Date.now() + 1500 }
-    void repo.leaveSuperset(id)
-  }
   // Join a block with the next exercise. Joining a finished exercise (or one with a finished one)
   // makes no sense.
   const joinButton = (block: readonly WorkoutExercise[]) => {
@@ -618,7 +613,6 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
                       members={members}
                       workoutExercises={workoutExercises}
                       slotId={id}
-                      onLeave={leave}
                       onSplit={splitAfter}
                       done={done}
                       collapsed={collapsed.has(id)}
@@ -1048,7 +1042,6 @@ function SupersetCard({
   collapsed,
   onToggle,
   dragHandle,
-  onLeave,
   onSplit,
 }: {
   members: Member[]
@@ -1060,8 +1053,6 @@ function SupersetCard({
   collapsed: boolean
   onToggle(): void
   dragHandle?: DragHandle
-  /** Takes an exercise out of the superset. */
-  onLeave(workoutExerciseId: string, slotId: string): void
   /** Separates the superset between this exercise and the next. */
   onSplit(workoutExerciseId: string, slotId: string): void
 }) {
@@ -1121,14 +1112,12 @@ function SupersetCard({
       </div>
       {members.map((m, j) => (
         <Fragment key={m.workoutExercise.id}>
-        {/* between two exercises: the line where the superset can be separated (two at a time) */}
+        {/* between two exercises: the line where the superset can be separated (two at a time), folded or not, as in the routine editor */}
         {j > 0 && (
           <div className="superset-divider">
-            {!collapsed && !done && (
-              <button className="superset-link linked" aria-pressed onClick={() => onSplit(members[j - 1].workoutExercise.id, slotId)}>
-                {t('superset.unlink')}
-              </button>
-            )}
+            <button className="superset-link linked" aria-pressed onClick={() => onSplit(members[j - 1].workoutExercise.id, slotId)}>
+              {t('superset.unlink')}
+            </button>
           </div>
         )}
         <div className="superset-member">
@@ -1141,13 +1130,8 @@ function SupersetCard({
                 {names[j]}
               </button>
             </h3>
-            {/* in a superset, an exercise only leaves it; out of it, it can be removed from the workout */}
+            {/* in a superset, an exercise is separated from it on a divider; on its own, it can be removed */}
             {!collapsed && !done && <SwapButton member={m} workoutExercises={workoutExercises} />}
-            {!collapsed && !done && (
-              <button className="button small leave-superset" onClick={() => onLeave(m.workoutExercise.id, slotId)}>
-                {t('superset.leave')}
-              </button>
-            )}
           </div>
           {!collapsed && <PastLines target={m.workoutExercise.target} past={past[j]} />}
         </div>
