@@ -23,6 +23,7 @@ import { useToast } from '../ui/useToast'
 import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
 import { RoutineCatalog } from '../ui/RoutineCatalog'
+import { useRoutineSheets } from '../ui/routineSheets'
 import { loadCollapsed, loadRoutineFolded, onFoldAll, saveCollapsed, startRoutineFolded } from '../ui/collapsed'
 import { TodayHeading, TodayRows } from '../ui/TodayRows'
 import { useTodayPlan } from '../ui/useTodayPlan'
@@ -84,10 +85,17 @@ function NoWorkout() {
   )
 }
 
-/** A reminder of the weekly plan: today's routines, each ticked off once done or with Start; nothing on a free day. */
+/**
+ * A reminder of the weekly plan: today's routines, each ticked off once done or with Start; nothing
+ * on a free day. As on the start screen, a done one opens its summary and one to do its routine.
+ */
 function PlannedToday({ onStart }: { onStart(routineId: string): void }) {
   const { t } = usePrefs()
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
+  const exercises = useLiveQuery(() => repo.listExercises(), [], [])
+  const exerciseById = new Map(exercises.map((e) => [e.id, e]))
+  const sheets = useRoutineSheets(routines, exerciseById, onStart)
+  const [summaryOf, setSummaryOf] = useState<string>()
   const routineNames = (ids: readonly string[]) =>
     ids.map((id) => routines.find((r) => r.id === id)?.name).filter(Boolean).join(' + ') || t('firstSteps.free')
   const plan = useTodayPlan(routines, routineNames)
@@ -95,7 +103,9 @@ function PlannedToday({ onStart }: { onStart(routineId: string): void }) {
   return (
     <section className="card today-card" aria-label={t('week.today')}>
       <TodayHeading label={t('week.todayTitle')} plan={plan} />
-      <TodayRows rows={plan.rows} plan={plan} onStart={onStart} />
+      <TodayRows rows={plan.rows} plan={plan} onStart={onStart} onOpen={sheets.open} onSummary={setSummaryOf} />
+      {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
+      {sheets.sheets}
     </section>
   )
 }
