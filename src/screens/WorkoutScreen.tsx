@@ -59,11 +59,12 @@ function NoWorkout() {
       <div className="no-workout-head">
         <Cat cat={prefs.cat} pose="sleep" className="no-workout-cat" />
         <p className="no-workout-title">{t('workout.none')}</p>
-        <button className="button large" onClick={() => void repo.startWorkout()}>
-          🏋️ {t('firstSteps.free')}
-        </button>
       </div>
+      {/* what the weekly plan has for today comes first, a free workout second */}
       <PlannedToday onStart={startRoutine} />
+      <button className="button large" onClick={() => void repo.startWorkout()}>
+        🏋️ {t('firstSteps.free')}
+      </button>
       <RoutineCatalog onStart={startRoutine} />
     </div>
   )
