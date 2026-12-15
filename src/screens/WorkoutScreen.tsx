@@ -23,6 +23,7 @@ import { useToast } from '../ui/useToast'
 import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
 import { RoutineCatalog } from '../ui/RoutineCatalog'
+import { routinesForDay, startOfDay, weekdayName } from '../domain/weekdays'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -62,8 +63,35 @@ function NoWorkout() {
           🏋️ {t('firstSteps.free')}
         </button>
       </div>
+      <PlannedToday onStart={startRoutine} />
       <RoutineCatalog onStart={startRoutine} />
     </div>
+  )
+}
+
+/** A reminder of the weekly plan: today's routines not done yet, each with Start; nothing on a free day. */
+function PlannedToday({ onStart }: { onStart(routineId: string): void }) {
+  const { t, lang } = usePrefs()
+  const [dayStart] = useState(() => startOfDay(Date.now()))
+  const routines = useLiveQuery(() => repo.listRoutines(), [], [])
+  const finishedToday = useLiveQuery(() => repo.finishedSince(dayStart), [dayStart], [])
+  const done = new Set(finishedToday.flatMap((f) => f.routineIds))
+  const today = routinesForDay(routines, dayStart).filter((r) => !done.has(r.id))
+  if (today.length === 0) return null
+  return (
+    <section className="card today-card" aria-label={t('week.today')}>
+      <p className="today-title">
+        {t('week.today')}, {weekdayName(lang, new Date(dayStart).getDay())}
+      </p>
+      {today.map((r) => (
+        <div key={r.id} className="today-routine">
+          <span className="today-routine-name">{r.name}</span>
+          <button className="button primary small" onClick={() => onStart(r.id)}>
+            {t('routines.start')}
+          </button>
+        </div>
+      ))}
+    </section>
   )
 }
 
