@@ -55,6 +55,8 @@ export function RoutineEditor({
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   const [name, setName] = useState(routine?.name ?? '')
+  const [nameMissing, setNameMissing] = useState(false)
+  const nameField = useRef<HTMLInputElement>(null)
   const [ids, setIds] = useState<string[]>(routine?.exerciseIds ?? draft?.exerciseIds ?? [])
   const [picking, setPicking] = useState(false)
   // the exercise being swapped for another
@@ -252,7 +254,8 @@ export function RoutineEditor({
     )
   }
 
-  const canSave = name.trim() !== '' && visible.length > 0
+  // Save stays on without a name: tapping it says what is missing, by the name field
+  const canSave = visible.length > 0
 
   if (routine && confirmingDelete) {
     return <DeleteRoutineSheet routine={routine} onClose={() => setConfirmingDelete(false)} onDeleted={onClose} />
@@ -265,6 +268,12 @@ export function RoutineEditor({
         onSubmit={async (e) => {
           e.preventDefault()
           if (!canSave) return
+          if (!name.trim()) {
+            setNameMissing(true)
+            nameField.current?.focus()
+            nameField.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            return
+          }
           const cleaned: Record<string, ExerciseTarget> = {}
           for (const id of visible) {
             const target = targets[id] && cleanTarget(targets[id])
@@ -288,9 +297,15 @@ export function RoutineEditor({
             value={name}
             placeholder={t('routines.namePlaceholder')}
             enterKeyHint="done"
-            onChange={(e) => setName(e.target.value)}
+            ref={nameField}
+            aria-invalid={nameMissing || undefined}
+            onChange={(e) => {
+              setName(e.target.value)
+              setNameMissing(false)
+            }}
           />
         </label>
+        {nameMissing && <p className="error small">{t('exerciseForm.nameRequired')}</p>}
 
         {visible.length > 1 && <p className="muted small routine-drag-hint">{t('routines.dragHint')}</p>}
         {/* as in a workout: a card per exercise (one for a superset, with a stripe), joined or split between cards */}
