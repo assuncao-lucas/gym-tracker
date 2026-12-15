@@ -529,7 +529,15 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           </button>
         </section>
       )}
-      {workoutExercises.length === 0 && <p className="muted center">{t('workout.empty')}</p>}
+      {workoutExercises.length === 0 && (
+        <>
+          <p className="muted center">{t('workout.empty')}</p>
+          {/* an empty workout: adding an exercise comes first, loading a routine is the other way */}
+          <button className="button large" onClick={() => setPicking(true)}>
+            + {t('workout.addExercise')}
+          </button>
+        </>
+      )}
       {workoutExercises.length === 0 && routines.length > 0 && (
         <label className="load-routine">
           {t('workout.loadRoutine')}
@@ -620,9 +628,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         </div>
       )}
 
-      <button className="button large" onClick={() => setPicking(true)}>
-        + {t('workout.addExercise')}
-      </button>
+      {workoutExercises.length > 0 && (
+        <button className="button large" onClick={() => setPicking(true)}>
+          + {t('workout.addExercise')}
+        </button>
+      )}
       {workoutExercises.length > 0 && (
         <button className="button" onClick={() => setSavingRoutine(true)}>
           {t('routines.saveFromWorkout')}
