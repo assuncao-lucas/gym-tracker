@@ -1972,6 +1972,8 @@ textarea {
   --ink: #3d4a5c;
   /* the paper stays light in dark mode, so write with the light-mode accent */
   --pen: var(--accent-l);
+  /* one handwritten line: the ruled lines follow it */
+  --line: 26px;
   position: relative;
   padding: 16px 14px 10px 22px;
   min-width: 128px;
@@ -1979,15 +1981,15 @@ textarea {
   /* ruled lines, and a red margin line */
   background-image:
     linear-gradient(90deg, transparent 13px, #e8a3a3 13px, #e8a3a3 14.5px, transparent 14.5px),
-    repeating-linear-gradient(transparent 0 25px, var(--rule) 25px 26px);
-  background-position: 0 0, 0 13px;
+    repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line));
+  background-position: 0 0, 0 calc(var(--line) / 2);
   border-radius: 3px;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
   transform: rotate(3deg);
   font-family: 'Pump Hand', cursive;
   font-weight: 700;
   font-size: 19px;
-  line-height: 26px;
+  line-height: var(--line);
   color: var(--ink);
 }
 
@@ -2166,6 +2168,24 @@ textarea {
 
 .hero-notes.stacked .hero-notes-ex {
   font-size: 0.85em;
+  /* a long name takes two lines, then is cut */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* on the start screen the sheet is a little smaller than in a workout's summary */
+.hero .hero-notes {
+  --line: 23px;
+  padding: 14px 12px 8px 22px;
+  font-size: 17px;
+}
+
+.hero .hero-notes.stacked {
+  width: 172px;
 }
 
 .hero-notes.stacked .hero-notes-loads {
@@ -2175,6 +2195,9 @@ textarea {
 @media (max-width: 380px) {
   .hero-notes.stacked {
     width: 170px;
+  }
+  .hero .hero-notes.stacked {
+    width: 156px;
   }
   .hero-art {
     gap: 6px;
@@ -2189,6 +2212,9 @@ textarea {
   .hero-notes {
     font-size: 17px;
     padding-left: 20px;
+  }
+  .hero .hero-notes {
+    font-size: 16px;
   }
 }
 

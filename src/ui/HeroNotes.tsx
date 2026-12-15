@@ -6,6 +6,7 @@ import type { Exercise } from '../domain/types'
 import type { Progression } from '../domain/progress'
 import type { MessageKey } from '../i18n/en'
 import { usePrefs } from '../prefsContext'
+import { shortName } from './notesName'
 
 /**
  * Shown until the user's own loads have gone up: kg, and lb for lb users. Records as load×reps, like
@@ -13,9 +14,11 @@ import { usePrefs } from '../prefsContext'
  */
 const EXAMPLE: { label: MessageKey; kg: string[]; lb: string[] }[] = [
   { label: 'hero.notes.bench', kg: ['60×10', '65×8', '70×6'], lb: ['135×10', '145×8', '155×6'] },
-  { label: 'hero.notes.squat', kg: ['80×8', '90×8'], lb: ['175×8', '195×8'] },
   { label: 'hero.notes.row', kg: ['50×10', '50×12'], lb: ['110×10', '110×12'] },
 ]
+
+/** The start screen's sheet is small: at most this many exercises. */
+const MAX_ROWS = 2
 
 /** When the sheet starts changing, after the start line's own correction (seconds). */
 const START = 1.7
@@ -51,14 +54,14 @@ export function HeroNotes() {
 
   const names = new Map(exercises.map((e) => [e.id, prefs.exName(e)]))
   const rows = progressions.length
-    ? progressions.map((p) => ({
+    ? progressions.slice(0, MAX_ROWS).map((p) => ({
         key: p.exerciseId,
         label: names.get(p.exerciseId) ?? '',
         loads: p.values.map((v) => prefs.num(toDisplayWeight(v.weightKg, unit), 1) + (v.reps ? `×${v.reps}` : '')),
       }))
     : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: unit === 'lb' ? row.lb : row.kg }))
 
-  return <NotesSheet rows={rows} unit={unit} start={START} />
+  return <NotesSheet rows={rows.slice(0, MAX_ROWS)} unit={unit} start={START} />
 }
 
 export interface NotesRow {
@@ -90,7 +93,7 @@ export function NotesSheet({ rows, unit, start, title }: { rows: NotesRow[]; uni
       <ul>
         {rows.map((row, r) => (
           <li key={row.key}>
-            <span className="hero-notes-ex">{row.label}</span>
+            <span className="hero-notes-ex">{shortName(row.label)}</span>
             <span className="hero-notes-loads">
               {row.loads.map((load, i) => {
                 // row r's i-th change: strike the old load, then write the new one
