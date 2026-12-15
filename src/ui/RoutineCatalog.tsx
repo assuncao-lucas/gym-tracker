@@ -25,16 +25,19 @@ export function RoutineCatalog({ onStart }: { onStart(routineId: string): void }
   const sheets = useRoutineSheets(routines, exerciseById, onStart)
   return (
     <section className="routine-catalog">
-      <div className="section-header">
-        <h3 className="group-title">{t('routines.title')}</h3>
-        <div className="header-actions" data-tour="routines">
-          <button className="button small" onClick={sheets.openImport}>
-            {t('routines.import')}
-          </button>
-          <button className="button small" onClick={sheets.openNew}>
-            + {t('routines.new')}
-          </button>
-        </div>
+      <h3 className="group-title">{t('routines.title')}</h3>
+      <div className="routine-actions" data-tour="routines">
+        <button className="routine-action" onClick={sheets.openImport}>
+          <span className="routine-action-title">
+            📄 {t('routines.import')}
+            <span className="ai-badge">✨ {t('routines.aiBadge')}</span>
+          </span>
+          <span className="routine-action-hint">{t('routines.importHint')}</span>
+        </button>
+        <button className="routine-action" onClick={sheets.openNew}>
+          <span className="routine-action-title">+ {t('routines.new')}</span>
+          <span className="routine-action-hint">{t('routines.newHint')}</span>
+        </button>
       </div>
       {routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>}
       <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
