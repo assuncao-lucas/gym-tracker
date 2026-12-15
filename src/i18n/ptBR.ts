@@ -36,7 +36,7 @@ export const ptBR: Messages = {
   'workout.drop': 'drop',
   'workout.addDropMini': '+ drop?',
   'superset.label': 'Supersérie',
-  'superset.link': 'Juntar em supersérie',
+  'superset.link': 'Acoplar em supersérie',
   'superset.unlink': 'Separar supersérie',
   'superset.leave': 'Tirar da supersérie',
   'workout.lastBest': 'Melhor série da última vez: {set}',

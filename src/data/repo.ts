@@ -863,7 +863,7 @@ export class Repo {
           if (set.drop) continue
           const reps = planFor(target?.repsPlan, main)
           const weightKg = planFor(target?.weightsPlan, main)
-          if (reps && !weightKg) set.weightKg = weightForOtherReps(set.weightKg, set.reps, reps)
+          if (reps && !weightKg) set.weightKg = weightForOtherReps(set.weightKg, set.reps, reps, stepKg)
           set.reps = reps || set.reps
           set.weightKg = weightKg || set.weightKg
           main++
