@@ -11,6 +11,18 @@ import { cleanTarget } from '../domain/routineImport'
 import { TargetFields } from './TargetFields'
 import { groupsFromLinks, linksFromGroups, supersetPlaces } from '../domain/superset'
 import { askConfirm } from '../dialog'
+import { moveBlock } from '../domain/workoutOrder'
+
+/** How long a finger rests on an exercise before it can be dragged (as in a workout). */
+const HOLD_MS = 400
+
+/** A block (an exercise, or a superset) being dragged: from and to (block indices), how far it moved, its height. */
+interface Drag {
+  from: number
+  to: number
+  dy: number
+  height: number
+}
 
 /** A new routine's starting content: a workout's exercises and supersets, to change before saving. */
 export interface RoutineDraft {
@@ -72,6 +84,104 @@ export function RoutineEditor({
     next[index] = !next[index]
     setGroups(groupsFromLinks(visible, next))
   }
+  // blocks: an exercise on its own, or a superset's run; each exercise's block
+  const blockList: number[][] = []
+  visible.forEach((_, i) => (i > 0 && links[i - 1] ? blockList[blockList.length - 1].push(i) : blockList.push([i])))
+  const blockOf = blockList.flatMap((b, k) => b.map(() => k))
+
+  // Hold an exercise, then drag it (with its superset) to another place, as in a workout
+  const itemEls = useRef<(HTMLLIElement | null)[]>([])
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const beginDrag = (from: number, clientY: number): { move(clientY: number): void; end(): void } | null => {
+    const els = itemEls.current
+    const scroller = els[0]?.closest<HTMLElement>('.sheet-body')
+    const rects = blockList.map((b) => {
+      const first = els[b[0]]?.getBoundingClientRect()
+      const last = els[b[b.length - 1]]?.getBoundingClientRect()
+      return first && last ? { top: first.top, bottom: last.bottom } : undefined
+    })
+    if (!scroller || rects.some((r) => !r)) return null
+    const scrolled = () => scroller.scrollTop
+    const s0 = scrolled()
+    const mids = rects.map((r) => (r!.top + r!.bottom) / 2 + s0)
+    const top = rects[from]!.top + s0
+    const height = rects[from]!.bottom - rects[from]!.top
+    const start = clientY + s0
+    let pointerY = clientY
+    let current: Drag = { from, to: from, dy: 0, height }
+    let frame = 0
+    const update = () => {
+      const dy = pointerY + scrolled() - start
+      // a block above goes below once the dragged top passes its middle; one below, once the dragged bottom does
+      const to = mids.filter((m, j) => (j < from ? m < top + dy : j > from && m < top + dy + height)).length
+      current = { from, to, dy, height }
+      setDrag(current)
+    }
+    // near the top or bottom of the sheet, the list scrolls along
+    const scroll = () => {
+      const box = scroller.getBoundingClientRect()
+      const step = pointerY < box.top + 60 ? -10 : pointerY > box.bottom - 60 ? 10 : 0
+      if (step) {
+        scroller.scrollTop += step
+        update()
+      }
+      frame = requestAnimationFrame(scroll)
+    }
+    frame = requestAnimationFrame(scroll)
+    setDrag(current)
+    return {
+      move(y) {
+        pointerY = y
+        update()
+      },
+      end() {
+        cancelAnimationFrame(frame)
+        if (current.to !== current.from) setIds(moveBlock(blockList.map((b) => b.map((i) => ({ id: visible[i] }))), current.from, current.to))
+        setDrag(null)
+      },
+    }
+  }
+  const holdToDrag = (index: number, e: React.TouchEvent<HTMLElement>) => {
+    if (drag || e.touches.length !== 1 || blockList.length < 2) return
+    if ((e.target as Element).closest('input, select, textarea, button, a, label')) return
+    const startX = e.touches[0].clientX
+    const startY = e.touches[0].clientY
+    let session: ReturnType<typeof beginDrag> = null
+    const hold = setTimeout(() => {
+      session = beginDrag(blockOf[index], startY)
+      if (session) navigator.vibrate?.(15)
+    }, HOLD_MS)
+    const move = (ev: TouchEvent) => {
+      const touch = ev.touches[0]
+      if (session) {
+        ev.preventDefault() // the sheet does not scroll under the finger while dragging
+        session.move(touch.clientY)
+      } else if (Math.hypot(touch.clientX - startX, touch.clientY - startY) > 8) {
+        stop() // a swipe: scrolling, not dragging
+      }
+    }
+    const stop = () => {
+      clearTimeout(hold)
+      window.removeEventListener('touchmove', move)
+      window.removeEventListener('touchend', end)
+      window.removeEventListener('touchcancel', end)
+    }
+    const end = () => {
+      stop()
+      session?.end()
+    }
+    window.addEventListener('touchmove', move, { passive: false })
+    window.addEventListener('touchend', end)
+    window.addEventListener('touchcancel', end)
+  }
+  const shiftOf = (k: number): number => {
+    if (!drag) return 0
+    if (k === drag.from) return drag.dy
+    if (drag.from < drag.to && k > drag.from && k <= drag.to) return -drag.height
+    if (drag.to < drag.from && k >= drag.to && k < drag.from) return drag.height
+    return 0
+  }
+
   const move = (index: number, by: number) => {
     const next = [...visible]
     const [item] = next.splice(index, 1)
@@ -134,13 +244,25 @@ export function RoutineEditor({
           />
         </label>
 
+        {visible.length > 1 && <p className="muted small routine-drag-hint">{t('routines.dragHint')}</p>}
         <ol className="list routine-exercises">
           {visible.map((id, i) => (
             <li
               key={id}
-              className={['routine-exercise', places[i] && 'superset', places[i]?.first && 'superset-first', places[i]?.last && 'superset-last']
+              ref={(el) => {
+                itemEls.current[i] = el
+              }}
+              className={[
+                'routine-exercise',
+                places[i] && 'superset',
+                places[i]?.first && 'superset-first',
+                places[i]?.last && 'superset-last',
+                drag && (blockOf[i] === drag.from ? 'dragging' : 'making-room'),
+              ]
                 .filter(Boolean)
                 .join(' ')}
+              style={drag ? { transform: `translateY(${shiftOf(blockOf[i])}px)` } : undefined}
+              onTouchStart={(e) => holdToDrag(i, e)}
             >
               <div className="routine-exercise-row">
               <span className="routine-exercise-name">

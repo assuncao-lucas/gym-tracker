@@ -691,6 +691,12 @@ describe('Repo planned reps and loads', () => {
     await repo.saveRoutine({ id: routine.id, name: 'P', exerciseIds: [bench], targets: { [bench]: { sets: 2, weightsPlan: [0, 55] } } })
     const w2 = await repo.startRoutine(routine.id)
     expect((await repo.workoutSets(w2.id)).map((s) => [s.weightKg, s.reps])).toEqual([[50, 10], [55, 10]])
+    await repo.deleteWorkout(w2.id)
+
+    // planned reps other than last time's, with no planned load: last time's load at the same effort (Epley, rounded down)
+    await repo.saveRoutine({ id: routine.id, name: 'P', exerciseIds: [bench], targets: { [bench]: { sets: 2, repsPlan: [6, 10] } } })
+    const w3 = await repo.startRoutine(routine.id)
+    expect((await repo.workoutSets(w3.id)).map((s) => [s.weightKg, s.reps])).toEqual([[55, 6], [50, 10]])
   })
 })
 

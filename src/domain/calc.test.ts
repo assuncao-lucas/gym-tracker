@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  weightForOtherReps,
   estimatedOneRepMax,
   fromDisplayWeight,
   parseDecimal,
@@ -80,5 +81,21 @@ describe('roundToStep', () => {
     expect(roundToStep(83.3, 2.5)).toBe(82.5)
     expect(roundToStep(83.8, 2.5)).toBe(85)
     expect(roundToStep(183, 5)).toBe(185)
+  })
+})
+
+describe('weightForOtherReps', () => {
+  it('keeps the estimated 1RM, rounded down to a plate step', () => {
+    expect(weightForOtherReps(40, 8, 10, 2.5)).toBe(37.5) // 1RM 50.7 → 38 for 10
+    expect(weightForOtherReps(100, 5, 3, 2.5)).toBe(105) // 1RM 116.7 → 106.1 for 3
+    expect(weightForOtherReps(40, 10, 8, 2.5)).toBe(40) // 42.1 rounds down to 40
+  })
+
+  it('leaves the load alone for the same reps, high reps, or nothing to move', () => {
+    expect(weightForOtherReps(40, 10, 10, 2.5)).toBe(40)
+    expect(weightForOtherReps(40, 10, 20, 2.5)).toBe(40)
+    expect(weightForOtherReps(40, 20, 10, 2.5)).toBe(40)
+    expect(weightForOtherReps(0, 10, 8, 2.5)).toBe(0)
+    expect(weightForOtherReps(2, 5, 12, 2.5)).toBe(2) // would round to nothing
   })
 })

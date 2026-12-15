@@ -453,16 +453,6 @@ input[type='checkbox'] {
   gap: 8px;
 }
 
-.workout-header .header-actions .button {
-  white-space: nowrap;
-}
-
-.workout-header .finish-button {
-  flex: 1;
-  min-width: 0;
-  /* wraps rather than overflowing on a narrow phone with a long label */
-  white-space: normal;
-}
 
 .sets {
   width: 100%;
@@ -3127,7 +3117,7 @@ textarea {
 }
 
 .sticky-actions {
-  z-index: 1;
+  z-index: 5; /* above an exercise being dragged in the routine editor */
   border-top: 1px solid var(--border);
 }
 
@@ -4411,4 +4401,26 @@ textarea {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
+}
+
+/* Routine editor: hold an exercise and drag it to another place, as in a workout */
+.routine-exercise-row {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.routine-exercise.making-room {
+  transition: transform 0.15s ease;
+}
+
+.routine-exercise.dragging {
+  position: relative;
+  z-index: 4;
+  background: var(--surface);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.18);
+}
+
+.routine-drag-hint {
+  margin: 0 0 -4px;
 }

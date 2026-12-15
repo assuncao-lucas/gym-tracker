@@ -60,6 +60,21 @@ export function weightForReps(oneRepMaxKg: number, reps: number): number {
   return oneRepMaxKg / (1 + reps / 30)
 }
 
+/** Above this many reps the Epley estimate is too loose to move a load by. */
+export const EPLEY_MAX_REPS = 15
+
+/**
+ * The load for a different number of reps at the same effort: the same estimated 1RM (Epley),
+ * rounded down to a plate step (on the safe side). Unchanged when the reps are the same, when
+ * either count is beyond EPLEY_MAX_REPS, or when rounding would leave nothing.
+ */
+export function weightForOtherReps(weightKg: number, fromReps: number, toReps: number, stepKg: number): number {
+  if (weightKg <= 0 || fromReps <= 0 || toReps <= 0 || fromReps === toReps) return weightKg
+  if (fromReps > EPLEY_MAX_REPS || toReps > EPLEY_MAX_REPS) return weightKg
+  const kg = Math.floor(weightForReps(estimatedOneRepMax(weightKg, fromReps), toReps) / stepKg + 1e-9) * stepKg
+  return kg > 0 ? kg : weightKg
+}
+
 /** Rounds to the nearest multiple of `step` (e.g. 2.5 kg, the smallest usual plate pair). */
 export function roundToStep(value: number, step: number): number {
   return Math.round(value / step) * step

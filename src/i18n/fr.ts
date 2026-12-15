@@ -443,6 +443,7 @@ export const fr: Messages = {
   'summary.saveRoutineHint': 'Cette séance vous a plu ? Enregistrez-la comme programme pour la refaire quand vous voulez.',
   'routines.savedFromWorkout': 'Programme « {name} » enregistré. Il se trouve dans l’onglet Séance, sous Choisir un programme.',
   'routines.saveFromWorkoutHint': 'Un programme est une séance enregistrée, à refaire quand vous voulez. Les exercices de cette séance sont déjà ci-dessous : réordonnez, retirez ou ajoutez ce qu’il faut, et donnez-lui un nom. Ensuite, choisissez-le dans l’onglet Séance pour commencer, avec les charges et répétitions de la dernière fois déjà remplies.',
+  'routines.dragHint': 'Maintenez un exercice et faites-le glisser pour changer l’ordre.',
   'routines.notDoneTag': 'non fait',
   'routines.notDoneWarning.one': 'Un exercice n’a eu aucune série faite pendant cette séance. Il est inclus quand même ; retirez-le si vous n’en voulez pas.',
   'routines.notDoneWarning': 'Certains exercices n’ont eu aucune série faite pendant cette séance. Ils sont inclus quand même ; retirez-les si vous n’en voulez pas.',

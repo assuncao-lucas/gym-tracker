@@ -443,6 +443,7 @@ export const es: Messages = {
   'summary.saveRoutineHint': '¿Te gustó este entreno? Guárdalo como rutina para repetirlo cuando quieras.',
   'routines.savedFromWorkout': 'Rutina “{name}” guardada. Está en la pestaña Entreno, en Elegir rutina.',
   'routines.saveFromWorkoutHint': 'Una rutina es un entreno guardado para repetir cuando quieras. Los ejercicios de este entreno ya están abajo: reordena, quita o añade lo que necesites y ponle un nombre. Después, solo elígela en la pestaña Entreno para empezar, con los pesos y repeticiones de la última vez ya rellenados.',
+  'routines.dragHint': 'Mantén pulsado un ejercicio y arrástralo para cambiar el orden.',
   'routines.notDoneTag': 'no hecho',
   'routines.notDoneWarning.one': 'Un ejercicio no tuvo series hechas en este entreno. Se incluyó igualmente; quítalo si no lo quieres.',
   'routines.notDoneWarning': 'Algunos ejercicios no tuvieron series hechas en este entreno. Se incluyeron igualmente; quítalos si no los quieres.',

@@ -444,6 +444,7 @@ export const en = {
   'summary.saveRoutineHint': 'Liked this workout? Save it as a routine to repeat it whenever you want.',
   'routines.savedFromWorkout': 'Routine “{name}” saved. Find it in the Workout tab, under Choose a routine.',
   'routines.saveFromWorkoutHint': "A routine is a saved workout you can repeat whenever you want. This workout's exercises are already below: reorder, remove or add what you need, and give it a name. Then just pick it in the Workout tab to start, with last time's weights and reps already filled in.",
+  'routines.dragHint': 'Hold an exercise and drag it to change the order.',
   'routines.notDoneTag': 'not done',
   'routines.notDoneWarning.one': "One exercise had no sets done in this workout. It's included anyway; remove it if you don't want it.",
   'routines.notDoneWarning': "Some exercises had no sets done in this workout. They're included anyway; remove them if you don't want them.",

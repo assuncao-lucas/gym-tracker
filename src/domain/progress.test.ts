@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  recordHints,
   markPersonalRecords,
   recordTargets,
   metricValue,
@@ -186,5 +187,31 @@ describe('weekProgress', () => {
       ['b', 7, [[60, 5]]],
     ])
     expect(weekProgress(new Map([['fresh', fresh], ['lighter', lighter]]), [day(6), day(7)], from, to)).toEqual({ workouts: 2, records: 0, jump: undefined })
+  })
+})
+
+describe('recordHints', () => {
+  const best = estimatedOneRepMax(40, 10) // 53.3
+
+  it('first beats the record at the reps the sets have, then with more reps', () => {
+    expect(recordHints(best, [8, 8, 12], 40, 2.5)).toEqual([
+      { weightKg: 42.5, reps: 8 },
+      { weightKg: 40, reps: 12 },
+      { weightKg: 40, reps: 11 },
+    ])
+    for (const h of recordHints(best, [6, 8, 12], 40, 2.5)) expect(estimatedOneRepMax(h.weightKg, h.reps)).toBeGreaterThan(best)
+  })
+
+  it('without reps in the sets, or always the same, suggests more reps', () => {
+    expect(recordHints(best, [], 40, 2.5)).toEqual([
+      { weightKg: 40, reps: 11 },
+      { weightKg: 42.5, reps: 8 },
+      { weightKg: 45, reps: 6 },
+    ])
+    expect(recordHints(best, [10, 10, 0], 40, 2.5)).toEqual([
+      { weightKg: 42.5, reps: 10 },
+      { weightKg: 40, reps: 11 },
+      { weightKg: 42.5, reps: 8 },
+    ])
   })
 })

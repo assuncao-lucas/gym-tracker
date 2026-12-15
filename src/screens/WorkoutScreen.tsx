@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import { markPersonalRecords, personalRecords, recordTargets, summarizeSession, summarizeSessions, type PersonalRecords, type PrKind } from '../domain/progress'
+import { markPersonalRecords, personalRecords, recordHints, summarizeSession, summarizeSessions, type PersonalRecords, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -533,13 +533,6 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
             <TrashLabel>{t('workout.discard')}</TrashLabel>
           </button>
         </div>
-        <div className="header-actions">
-          {/* Rest is in the bar at the bottom, always there during the workout */}
-          {/* "Finish workout", not just "Finish": it ends the whole workout, and asks first */}
-          <button className="button primary finish-button" onClick={() => void finish()}>
-            {t('workout.finish')}
-          </button>
-        </div>
       </div>
 
       {headerSlot &&
@@ -675,6 +668,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           📋 {t('routines.saveFromWorkout')}
         </button>
       )}
+      {/* "Finish workout" only here, at the end of the list (it ends the whole workout, and asks first) */}
       {workoutExercises.length > 0 && (
         <button className="button primary large" onClick={() => void finish()}>
           {t('workout.finish')}
@@ -759,11 +753,7 @@ function useExercisePast(members: Member[]): PastInfo[] {
     return (loaded ?? []).map(([previous, sessions]) => {
       const records = personalRecords(summarizeSessions(sessions))
       const lastBest = previous.length ? summarizeSession({ workoutId: '', date: 0, sets: previous })?.bestE1rmSet : undefined
-      // more reps at the record's weight, or a plate step or two heavier with fewer reps
-      const best = records.bestE1rm
-      const base = best?.set.weightKg ?? 0
-      const hint = best && previous.length ? recordTargets(best.valueKg, [base, base + step, base + 2 * step], 15) : []
-      return { previous, records, lastBest, hint }
+      return { previous, records, lastBest, step }
     })
   }, [loaded, unit])
   const info: PastInfo[] = members.map((m, j) => {
@@ -773,7 +763,16 @@ function useExercisePast(members: Member[]): PastInfo[] {
       previous: p?.previous,
       records,
       lastBest: p?.lastBest,
-      hint: p?.hint ?? [],
+      // a new record at the reps the sets have, then more reps at the record's weight (or a step or two heavier)
+      hint:
+        p && records.bestE1rm && p.previous.length
+          ? recordHints(
+              records.bestE1rm.valueKg,
+              m.sets.filter((s) => !s.drop).map((s) => s.reps),
+              records.bestE1rm.set.weightKg,
+              p.step,
+            )
+          : [],
       prMarks: markPersonalRecords(
         m.sets.map((s) => (isDone(s) ? s : { ...s, reps: 0 })),
         records,

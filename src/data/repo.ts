@@ -6,6 +6,7 @@ import { recentProgressions, summarizeSessions, weekProgress, type Progression, 
 import { addDays, plannedInWeek, startOfWeek } from '../domain/weekdays'
 import { planFor, plannedDrops, plannedReps } from '../domain/routineImport'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
+import { weightForOtherReps } from '../domain/calc'
 import { planChanges, targetFromSets, type PlanChange } from '../domain/planUpdate'
 import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
 import { newId, withoutPending, type GymDB } from './db'
@@ -855,11 +856,16 @@ export class Repo {
           return [{ weightKg: round.set.weightKg, reps: round.set.reps }, ...drops]
         }).flat()
         // the routine's planned reps and loads win over last time's numbers
+        // (planned reps other than last time's, with no planned load, move last time's load to the
+        // same effort at the new reps)
         let main = 0
         for (const set of plan) {
           if (set.drop) continue
-          set.reps = planFor(target?.repsPlan, main) || set.reps
-          set.weightKg = planFor(target?.weightsPlan, main) || set.weightKg
+          const reps = planFor(target?.repsPlan, main)
+          const weightKg = planFor(target?.weightsPlan, main)
+          if (reps && !weightKg) set.weightKg = weightForOtherReps(set.weightKg, set.reps, reps, stepKg)
+          set.reps = reps || set.reps
+          set.weightKg = weightKg || set.weightKg
           main++
         }
         if (byPrescription && prescribedDrops > 0) {
