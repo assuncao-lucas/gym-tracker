@@ -3,19 +3,16 @@ import { weekdayName } from '../domain/weekdays'
 import { usePrefs } from '../prefsContext'
 import type { TodayPlan, TodayRow } from './useTodayPlan'
 
-/** Today's card heading: the weekday, and how much of the plan is done ("1 of 2 done"). */
+/** Today's card heading: the weekday, and how many workouts are planned and done today ("Planned: 1 | Done: 2"). */
 export function TodayHeading({ label, plan, count = true }: { label: string; plan: TodayPlan; count?: boolean }) {
   const { t, lang } = usePrefs()
-  const allDone = plan.planned > 0 && plan.plannedDone === plan.planned
   return (
     <p className="today-title today-heading">
       <span>
         {label}, {weekdayName(lang, new Date(plan.dayStart).getDay())}
       </span>
-      {count && plan.planned > 0 && (
-        <span className={allDone ? 'today-count all-done' : 'today-count'}>
-          {t('week.progress', { done: plan.plannedDone, total: plan.planned })}
-        </span>
+      {count && (plan.planned > 0 || plan.done > 0) && (
+        <span className="today-count">{t('week.progress', { planned: plan.planned, done: plan.done })}</span>
       )}
     </p>
   )

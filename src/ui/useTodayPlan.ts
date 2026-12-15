@@ -20,6 +20,8 @@ export interface TodayPlan {
   /** How many routines today's plan has, and how many of them are done. */
   planned: number
   plannedDone: number
+  /** How many workouts were finished today, planned or not. */
+  done: number
   /** The planned routines not done yet. */
   pending: Routine[]
   dayStart: number
@@ -45,6 +47,7 @@ export function useTodayPlan(routines: readonly Routine[], names: (routineIds: r
     rows: [...plannedRows, ...extras],
     planned: plannedRows.length,
     plannedDone: plannedRows.filter((r) => r.done).length,
+    done: finished.length,
     pending: plannedRows.filter((r) => !r.done).map((r) => r.routine!),
     dayStart,
   }

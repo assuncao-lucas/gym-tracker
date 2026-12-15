@@ -88,12 +88,14 @@ function NoWorkout() {
 function PlannedToday({ onStart }: { onStart(routineId: string): void }) {
   const { t } = usePrefs()
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
-  const plan = useTodayPlan(routines, () => '')
+  const routineNames = (ids: readonly string[]) =>
+    ids.map((id) => routines.find((r) => r.id === id)?.name).filter(Boolean).join(' + ') || t('firstSteps.free')
+  const plan = useTodayPlan(routines, routineNames)
   if (plan.planned === 0) return null
   return (
     <section className="card today-card" aria-label={t('week.today')}>
-      <TodayHeading label={t('week.today')} plan={plan} />
-      <TodayRows rows={plan.rows.filter((r) => r.routine)} plan={plan} onStart={onStart} />
+      <TodayHeading label={t('week.todayTitle')} plan={plan} />
+      <TodayRows rows={plan.rows} plan={plan} onStart={onStart} />
     </section>
   )
 }

@@ -16,6 +16,8 @@ import { askConfirm } from '../dialog'
 export interface RoutineDraft {
   exerciseIds: string[]
   supersets: string[][]
+  /** Exercises of the workout with no set done: kept, with a word of warning. */
+  notDone?: string[]
 }
 
 /**
@@ -113,7 +115,12 @@ export function RoutineEditor({
           onClose()
         }}
       >
-        {draft && <p className="muted small">{t('routines.saveFromWorkoutHint')}</p>}
+        {draft && <p className="routine-draft-hint">{t('routines.saveFromWorkoutHint')}</p>}
+        {draft?.notDone && visible.some((id) => draft.notDone!.includes(id)) && (
+          <p className="routine-draft-warning">
+            ⚠️ {t(visible.filter((id) => draft.notDone!.includes(id)).length === 1 ? 'routines.notDoneWarning.one' : 'routines.notDoneWarning')}
+          </p>
+        )}
         <label>
           {t('routines.name')}
           <input
@@ -134,7 +141,10 @@ export function RoutineEditor({
                 .join(' ')}
             >
               <div className="routine-exercise-row">
-              <span className="routine-exercise-name">{prefs.exName(exerciseById.get(id)!)}</span>
+              <span className="routine-exercise-name">
+                {prefs.exName(exerciseById.get(id)!)}
+                {draft?.notDone?.includes(id) && <span className="tag not-done-tag">{t('routines.notDoneTag')}</span>}
+              </span>
               <button type="button" className="icon-button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('routines.moveUp')}>
                 ↑
               </button>

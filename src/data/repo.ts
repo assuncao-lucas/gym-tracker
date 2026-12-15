@@ -203,20 +203,22 @@ export class Repo {
   }
 
   /**
-   * A workout as a routine to save: its exercises in order (those with a set done, when any has
-   * one; each once) and its supersets. Also whether every exercise came from a saved routine (then
-   * saving it again would only copy that routine).
+   * A workout as a routine to save: all its exercises in order (each once) and its supersets, with
+   * those that had no set done (kept, but pointed out). Also whether every exercise came from a
+   * saved routine (then saving it again would only copy that routine).
    */
-  async routineDraftFromWorkout(workoutId: string): Promise<{ exerciseIds: string[]; supersets: string[][]; fromRoutines: boolean }> {
+  async routineDraftFromWorkout(
+    workoutId: string,
+  ): Promise<{ exerciseIds: string[]; supersets: string[][]; notDone: string[]; fromRoutines: boolean }> {
     const [wes, sets] = await Promise.all([this.workoutExercises(workoutId), this.workoutSets(workoutId)])
-    const withSets = new Set(sets.filter(isDone).map((s) => s.workoutExerciseId))
-    const kept = withSets.size > 0 ? wes.filter((we) => withSets.has(we.id)) : wes
+    const doneExercises = new Set(sets.filter(isDone).map((s) => s.exerciseId))
     const seen = new Set<string>()
-    const unique = kept.filter((we) => !seen.has(we.exerciseId) && !!seen.add(we.exerciseId))
+    const unique = wes.filter((we) => !seen.has(we.exerciseId) && !!seen.add(we.exerciseId))
     const exerciseIds = unique.map((we) => we.exerciseId)
     return {
       exerciseIds,
       supersets: groupsFromLinks(exerciseIds, linksFromSupersetIds(unique)),
+      notDone: exerciseIds.filter((id) => !doneExercises.has(id)),
       fromRoutines: wes.length > 0 && wes.every((we) => we.routineId !== undefined),
     }
   }
