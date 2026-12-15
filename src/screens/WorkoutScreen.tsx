@@ -481,19 +481,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
       </button>
     )
   }
-  // Separate a superset into its exercises (not once it is all done).
-  const splitButton = (block: readonly WorkoutExercise[]) => {
-    if (block.length < 2 || block.every((we) => doneIds.has(we.id))) return null
-    // the first exercise, now on its own, stays where the superset was on the screen
-    const split = async () => {
-      following.current = { id: block[0].id, spot: spotOf(block[0].id), until: Date.now() + 1500 }
-      for (const we of block.slice(0, -1)) await repo.linkWithNext(we.id, false)
-    }
-    return (
-      <button className="superset-link linked" aria-pressed onClick={() => void split()}>
-        {t('superset.unlink')}
-      </button>
-    )
+  // Separate a superset between two of its exercises (from the divider between them, in the card):
+  // the part above stays where the superset was on the screen
+  const splitAfter = (workoutExerciseId: string, slotId: string) => {
+    following.current = { id: slotId, spot: spotOf(slotId), until: Date.now() + 1500 }
+    void repo.linkWithNext(workoutExerciseId, false)
   }
   const shiftOf = (k: number): number => {
     if (!drag) return 0
@@ -627,6 +619,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
                       workoutExercises={workoutExercises}
                       slotId={id}
                       onLeave={leave}
+                      onSplit={splitAfter}
                       done={done}
                       collapsed={collapsed.has(id)}
                       onToggle={() => toggle(id)}
@@ -647,7 +640,6 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
               </div>
             )
           })()}
-          {splitButton(block)}
           {joinButton(block)}
         </div>
         </Fragment>
@@ -1057,6 +1049,7 @@ function SupersetCard({
   onToggle,
   dragHandle,
   onLeave,
+  onSplit,
 }: {
   members: Member[]
   workoutExercises: WorkoutExercise[]
@@ -1069,6 +1062,8 @@ function SupersetCard({
   dragHandle?: DragHandle
   /** Takes an exercise out of the superset. */
   onLeave(workoutExerciseId: string, slotId: string): void
+  /** Separates the superset between this exercise and the next. */
+  onSplit(workoutExerciseId: string, slotId: string): void
 }) {
   const prefs = usePrefs()
   const { t, unit, restAuto } = prefs
@@ -1125,7 +1120,18 @@ function SupersetCard({
         <CollapseToggle collapsed={collapsed} name={title} onToggle={onToggle} />
       </div>
       {members.map((m, j) => (
-        <div key={m.workoutExercise.id} className="superset-member">
+        <Fragment key={m.workoutExercise.id}>
+        {/* between two exercises: the line where the superset can be separated (two at a time) */}
+        {j > 0 && (
+          <div className="superset-divider">
+            {!collapsed && !done && (
+              <button className="superset-link linked" aria-pressed onClick={() => onSplit(members[j - 1].workoutExercise.id, slotId)}>
+                {t('superset.unlink')}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="superset-member">
           <div className="superset-member-head">
             <span className="member-letter" aria-hidden="true">
               {LETTERS[j]}
@@ -1145,6 +1151,7 @@ function SupersetCard({
           </div>
           {!collapsed && <PastLines target={m.workoutExercise.target} past={past[j]} />}
         </div>
+        </Fragment>
       ))}
       {collapsed ? (
         roundsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.roundsDone', { done: roundsDone, total: roundsPlanned })}</p>

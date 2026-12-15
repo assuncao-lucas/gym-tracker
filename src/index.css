@@ -3758,9 +3758,24 @@ textarea {
   gap: 4px;
 }
 
-.superset-member + .superset-member {
-  padding-top: 8px;
+/* the line between two exercises of a superset, with the button that separates them there */
+.superset-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 1px;
+  margin: 2px 0;
+}
+
+.superset-divider::before,
+.superset-divider::after {
+  content: '';
+  flex: 1;
   border-top: 1px solid var(--border);
+}
+
+.superset-divider .superset-link {
+  margin: 0;
 }
 
 .superset-member-head {
@@ -4424,12 +4439,6 @@ textarea {
 
 .routine-card.superset {
   padding-left: 18px;
-}
-
-.routine-member.next {
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
 }
 
 .routine-card .routine-exercise-row {

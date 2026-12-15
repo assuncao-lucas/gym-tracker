@@ -1,6 +1,6 @@
 import { ChevronIcon, TrashLabel } from './icons'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { repo } from '../data/instance'
 import type { ExerciseTarget, Routine } from '../domain/types'
 import { usePrefs } from '../prefsContext'
@@ -203,12 +203,6 @@ export function RoutineEditor({
     return 0
   }
 
-  // a superset's exercises go apart; a block joins the next exercise
-  const split = (block: number[]) => {
-    const next = [...links]
-    for (const i of block.slice(0, -1)) next[i] = false
-    setGroups(groupsFromLinks(visible, next))
-  }
 
   if (picking) {
     return (
@@ -286,7 +280,16 @@ export function RoutineEditor({
                       const id = visible[i]
                       const name = prefs.exName(exerciseById.get(id)!)
                       return (
-                        <div key={id} className={m > 0 ? 'routine-member next' : 'routine-member'}>
+                        <Fragment key={id}>
+                        {/* between two exercises: the line where the superset can be separated (two at a time) */}
+                        {m > 0 && (
+                          <div className="superset-divider">
+                            <button type="button" className="superset-link linked" aria-pressed onClick={() => toggleLink(block[m - 1])}>
+                              {t('superset.unlink')}
+                            </button>
+                          </div>
+                        )}
+                        <div className="routine-member">
                           <div className="routine-exercise-row">
                             {m === 0 && blockList.length > 1 ? (
                               <button
@@ -323,15 +326,11 @@ export function RoutineEditor({
                             <TargetFields label={name} exerciseId={id} target={targets[id] ?? {}} onChange={(target) => setTargets({ ...targets, [id]: target })} />
                           )}
                         </div>
+                        </Fragment>
                       )
                     })}
                   </section>
                 </div>
-                {block.length > 1 && (
-                  <button type="button" className="superset-link linked" aria-pressed onClick={() => split(block)}>
-                    {t('superset.unlink')}
-                  </button>
-                )}
                 {lastIndex < visible.length - 1 && (
                   <button type="button" className="superset-link" aria-pressed={false} onClick={() => toggleLink(lastIndex)}>
                     {t('superset.link')}
