@@ -4,7 +4,7 @@ import type { Row } from '../domain/syncRows'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import { newId, openDatabase, PENDING } from './db'
 import { Repo } from './repo'
-import { PAGE_SIZE, SyncEngine, SyncError, type Remote } from './sync'
+import { clearLocalData, PAGE_SIZE, readSyncState, SyncEngine, SyncError, type Remote } from './sync'
 
 /** An in-memory server with the rules of supabase/migrations: newest updated_at wins, a pull cursor. */
 class FakeServer {
@@ -203,6 +203,35 @@ describe('SyncEngine', () => {
     const asOther = new SyncEngine(a.repo.db, server.remote('user-2'), 'user-2')
     expect(await asOther.run()).toBe('otherAccount')
     expect(server.rows('workouts').every((r) => r.user_id === USER)).toBe(true)
+  })
+
+  it('keeps the owner’s e-mail, to tell another account whose data this is', async () => {
+    const a = device()
+    await new SyncEngine(a.repo.db, server.remote(USER), USER, 'me@example.com').run()
+    expect(await readSyncState(a.repo.db)).toMatchObject({ owner: USER, ownerEmail: 'me@example.com' })
+    // another account does not overwrite it
+    await new SyncEngine(a.repo.db, server.remote('user-2'), 'user-2', 'other@example.com').run()
+    expect((await readSyncState(a.repo.db)).ownerEmail).toBe('me@example.com')
+  })
+
+  it('another account replaces the phone’s data once it is cleared, never mixing them', async () => {
+    const a = device()
+    await logWorkout(a.repo)
+    await a.sync.run()
+    await clearLocalData(a.repo.db)
+    expect(await a.repo.db.workouts.count()).toBe(0)
+    expect(await a.repo.db.sets.count()).toBe(0)
+    expect(await readSyncState(a.repo.db)).toEqual({ lastSyncAt: undefined, owner: undefined, ownerEmail: undefined })
+    // the built-in exercises are back, as on a new phone
+    expect((await a.repo.listExercises()).length).toBeGreaterThan(0)
+    const asOther = new SyncEngine(a.repo.db, server.remote('user-2'), 'user-2')
+    expect(await asOther.run()).toBe('synced')
+    expect(server.rows('workouts').every((r) => r.user_id === USER)).toBe(true)
+    expect(await a.repo.db.workouts.count()).toBe(0)
+    // the first account's data is still in the cloud, and comes back on a phone signed in with it
+    const b = device()
+    await b.sync.run()
+    expect(await b.repo.db.workouts.count()).toBe(1)
   })
 
   it('pulls and pushes in pages', async () => {

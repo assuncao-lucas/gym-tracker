@@ -15,6 +15,7 @@ import { Tour } from './ui/Tour'
 import { TOUR_DONE_KEY, TourContext } from './tourContext'
 import { takeUpdateResult } from './update'
 import { DialogHost } from './ui/DialogHost'
+import { setHeaderSlot } from './ui/headerSlot'
 
 const TABS = [
   { id: 'workout', label: 'tab.workout', Screen: WorkoutScreen },
@@ -87,6 +88,8 @@ export default function App() {
           <>
             <header className="app-header">
               <h1>{t(current.label)}</h1>
+              {/* a screen may put an action here, level with its title */}
+              <div className="header-slot" ref={setHeaderSlot} />
             </header>
             <main className="app-main">
               <current.Screen />

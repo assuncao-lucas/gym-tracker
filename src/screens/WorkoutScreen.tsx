@@ -2,6 +2,8 @@ import { UpdateNotice } from '../ui/UpdateNotice'
 import { InstallNotice } from '../ui/InstallGuide'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
@@ -410,6 +412,8 @@ function BackupReminder() {
 }
 
 const COLLAPSED_KEY = 'gym-tracker.collapsed'
+/** The how-to card was closed (it shows once; the ? in the workout header brings it back). */
+const HELP_SEEN_KEY = 'gym-tracker.workoutHelpSeen'
 const SCROLL_KEY = 'gym-tracker.workoutScroll'
 const NO_EXERCISES: WorkoutExercise[] = []
 const NO_SETS: SetEntry[] = []
@@ -495,6 +499,9 @@ function useScrollMemory(workoutId: string, ready: boolean) {
   }, [workoutId, ready])
 }
 
+/** Tells something for a moment at the top of the workout (set by the workout screen). */
+let notify: (text: string) => void = () => {}
+
 /** The last set ticked: its exercise and where that card was on the screen at the tap. */
 let lastTick: { id: string; spot: number; at: number } | null = null
 
@@ -565,6 +572,19 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     setCollapsed(next)
   }
   const [toast, showToast] = useToast()
+  const [help, setHelp] = useState(() => !localStorage.getItem(HELP_SEEN_KEY))
+  const closeHelp = () => {
+    localStorage.setItem(HELP_SEEN_KEY, '1')
+    setHelp(false)
+  }
+  // the title bar's slot (App), where "How to" sits, level with the title
+  const headerSlot = useHeaderSlot()
+  useEffect(() => {
+    notify = showToast
+    return () => {
+      notify = () => {}
+    }
+  }, [showToast])
 
   // An exercise just finished folds up with a notice; with the setting on, its block (when the
   // whole superset is done) moves up after the ones already done. The screen follows it there.
@@ -824,6 +844,31 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
         </div>
       </div>
 
+      {headerSlot &&
+        createPortal(
+          <button className="help-button" aria-label={t('workout.help.title')} aria-expanded={help} onClick={() => (help ? closeHelp() : setHelp(true))}>
+            <span className="help-icon" aria-hidden="true">
+              i
+            </span>
+            {t('workout.help.button')}
+          </button>,
+          headerSlot,
+        )}
+      {help && (
+        <section className="card workout-help" aria-label={t('workout.help.title')}>
+          <h2>{t('workout.help.title')}</h2>
+          <ul>
+            <li>{t('workout.help.order')}</li>
+            <li>{t('workout.help.edit')}</li>
+            <li>{t('workout.help.drops')}</li>
+            <li>{t('workout.help.superset')}</li>
+            <li>{t('workout.help.rest')}</li>
+          </ul>
+          <button className="button primary" onClick={closeHelp}>
+            {t('workout.help.ok')}
+          </button>
+        </section>
+      )}
       {workoutExercises.length === 0 && <p className="muted center">{t('workout.empty')}</p>}
       {workoutExercises.length === 0 && routines.length > 0 && (
         <label className="load-routine">
@@ -1208,12 +1253,13 @@ function ExerciseCard({
   const { openExercise } = useNav()
   const name = prefs.exName(exercise)
 
-  const setsDone = sets.filter(isDone).length
-  const setsPlanned = sets.filter((s) => !s.pending || s.reps > 0).length
   const stepKg = fromDisplayWeight(WEIGHT_STEP[unit], unit)
-  // a drop set shows the number of the set it follows
-  const numbers: number[] = []
-  for (const s of sets) numbers.push((numbers.at(-1) ?? 0) + (s.drop ? 0 : 1))
+  // a set and its drops are one set: done together, with one check (as a superset's round)
+  const groups = supersetRounds([{ id: workoutExercise.id, sets }]).map((r) => r.parts[0].sets)
+  const groupDone = (g: SetEntry[]) => g.every((x) => !x.pending)
+  // counted as sets: a set with its drops is one
+  const setsDone = groups.filter((g) => groupDone(g) && g.some(isDone)).length
+  const setsPlanned = groups.filter((g) => g.some((x) => !x.pending || x.reps > 0)).length
 
   return (
     <section className={collapsed ? 'card collapsed' : 'card'}>
@@ -1251,31 +1297,18 @@ function ExerciseCard({
                 </tr>
               </thead>
               <tbody>
-                {sets.map((s, i) => (
-                  <Fragment key={s.id}>
-                    <SetRow
-                      set={s}
-                      index={numbers[i]}
-                      pr={past.prMarks[i]}
-                      locked={s.pending ? sets.slice(0, i).some((above) => above.pending) : sets.slice(i + 1).some((below) => !below.pending)}
-                      rests={() => restsAfter(s, workoutSets, workoutExercises)}
-                      restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
-                    />
-                    {/* after a set and its drops: where another drop would go */}
-                    {!sets[i + 1]?.drop && numbers[i] > 0 && (
-                      <tr className="add-drop-row">
-                        <td colSpan={5}>
-                          <button
-                            className="add-drop"
-                            onClick={() => void repo.addDropAfter(s.id, stepKg)}
-                            aria-label={t('workout.addDropAfter', { n: numbers[i] })}
-                          >
-                            ↳ {t('workout.addDropPrompt')}
-                          </button>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                {groups.map((group, k) => (
+                  <SetGroupRows
+                    key={group[0].id}
+                    group={group}
+                    n={k + 1}
+                    prMarks={group.map((x) => past.prMarks[sets.indexOf(x)] ?? [])}
+                    waitsFor={groupDone(group) ? undefined : groups.findIndex((g) => !groupDone(g)) < k ? groups.findIndex((g) => !groupDone(g)) + 1 : undefined}
+                    undoLocked={groupDone(group) && groups.slice(k + 1).some((g) => g.some((x) => !x.pending))}
+                    rests={() => restsAfter(group[group.length - 1], workoutSets, workoutExercises)}
+                    restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
+                    stepKg={stepKg}
+                  />
                 ))}
               </tbody>
             </table>
@@ -1331,12 +1364,18 @@ function SupersetCard({
   const roundsPlanned = rounds.filter((r) => r.parts.some((p) => p.sets.some((s) => !s.pending || s.reps > 0))).length
 
   // rounds go in order: one waits for those above it, and a done one stays while one below is started
-  const locked = (k: number) =>
-    roundDone(rounds[k]) ? rounds.slice(k + 1).some((r) => r.parts.some((p) => p.sets.some((s) => !s.pending))) : rounds.slice(0, k).some((r) => !roundDone(r))
+  const undoLocked = (k: number) => roundDone(rounds[k]) && rounds.slice(k + 1).some((r) => r.parts.some((p) => p.sets.some((s) => !s.pending)))
+  // a round not done opens (to fill in and tick off) once the ones above are done: else the first to do
+  const waitsFor = (k: number) => (roundDone(rounds[k]) ? undefined : rounds.slice(0, k).find((r) => !roundDone(r))?.n)
   const toggleRound = (k: number) => {
     const round = rounds[k]
     const wasDone = roundDone(round)
-    if (locked(k) || (!wasDone && !roundReady(round))) return
+    const before = waitsFor(k)
+    if (before !== undefined) {
+      notify(t('workout.finishRoundFirst', { n: before }))
+      return
+    }
+    if (undoLocked(k) || (!wasDone && !roundReady(round))) return
     // where the card is at the tap, before anything moves: the screen keeps it there if it finishes
     lastTick = { id: slotId, spot: screenSpot(slotId), at: Date.now() }
     const sets = round.parts.flatMap((p) => p.sets).filter((s) => (wasDone ? !s.pending : s.pending))
@@ -1406,9 +1445,10 @@ function SupersetCard({
               {rounds.map((round, k) => {
                 const isDoneRound = roundDone(round)
                 const roundLabel = t('workout.round', { n: round.n })
-                // the round's check spans its rows (each set, and a "+ drop?" line after each exercise)
-                const rowCount = round.parts.reduce((n, p) => n + p.sets.length + 1, 0)
-                const isLocked = locked(k)
+                // the round's check spans its rows (each set and drop)
+                const rowCount = round.parts.reduce((n, p) => n + p.sets.length, 0)
+                const before = waitsFor(k)
+                const tellBefore = before !== undefined ? () => notify(t('workout.finishRoundFirst', { n: before })) : undefined
                 return (
                   <tbody key={round.n} className={isDoneRound ? 'round round-done' : 'round'}>
                     <tr className="round-head">
@@ -1433,16 +1473,28 @@ function SupersetCard({
                                   <span className="member-letter small">{LETTERS[j]}</span>
                                 )}
                                 <PrTag pr={past[j].prMarks[all.indexOf(s)] ?? []} />
+                                {!isDoneRound && i === part.sets.length - 1 && (
+                                  <button
+                                    className="add-drop-mini"
+                                    onClick={() => void repo.addDropAfter(main.id, stepKg)}
+                                    aria-label={t('workout.addDropAfterRound', { n: round.n, name: names[j] })}
+                                  >
+                                    ↳ {t('workout.addDropMini')}
+                                  </button>
+                                )}
                               </td>
-                              <SetFields set={s} label={`${roundLabel} · ${names[j]}${s.drop ? ` · ${t('workout.drop')}` : ''}`} />
+                              <SetFields set={s} label={`${roundLabel} · ${names[j]}${s.drop ? ` · ${t('workout.drop')}` : ''}`} locked={tellBefore} />
                               {p === 0 && i === 0 && (
                                 <td rowSpan={rowCount} className="round-check">
                                   <button
-                                    className={isDoneRound ? 'check-button checked' : 'check-button'}
+                                    className={isDoneRound ? 'check-button checked' : tellBefore ? 'check-button locked' : 'check-button'}
                                     aria-pressed={isDoneRound}
                                     aria-label={`${roundLabel}: ${t('workout.done')}`}
-                                    title={isLocked ? t(isDoneRound ? 'workout.undoRoundInOrder' : 'workout.roundInOrder') : undefined}
-                                    disabled={isLocked || (!isDoneRound && !roundReady(round))}
+                                    aria-disabled={tellBefore ? true : undefined}
+                                    title={
+                                      tellBefore ? t('workout.finishRoundFirst', { n: before! }) : undoLocked(k) ? t('workout.undoRoundInOrder') : undefined
+                                    }
+                                    disabled={undoLocked(k) || (!tellBefore && !isDoneRound && !roundReady(round))}
                                     onClick={() => toggleRound(k)}
                                   >
                                     ✓
@@ -1456,18 +1508,6 @@ function SupersetCard({
                               </td>
                             </tr>
                           ))}
-                          <tr className="add-drop-row">
-                            <td colSpan={3}>
-                              <button
-                                className="add-drop"
-                                onClick={() => void repo.addDropAfter(main.id, stepKg)}
-                                aria-label={t('workout.addDropAfterRound', { n: round.n, name: names[j] })}
-                              >
-                                ↳ {t('workout.addDropPrompt')}
-                              </button>
-                            </td>
-                            <td />
-                          </tr>
                         </Fragment>
                       )
                     })}
@@ -1496,7 +1536,7 @@ function PrTag({ pr }: { pr: PrKind[] }) {
 }
 
 /** A set's weight and reps, filled in as it is done. */
-function SetFields({ set, label }: { set: SetEntry; label: string }) {
+function SetFields({ set, label, locked }: { set: SetEntry; label: string; locked?: () => void }) {
   const prefs = usePrefs()
   const { t, unit } = prefs
   return (
@@ -1508,6 +1548,7 @@ function SetFields({ set, label }: { set: SetEntry; label: string }) {
           format={(v) => prefs.num(v)}
           onCommit={(v) => void repo.updateSet(set.id, { weightKg: fromDisplayWeight(v, unit) })}
           live
+          locked={locked}
         />
       </td>
       <td>
@@ -1518,78 +1559,112 @@ function SetFields({ set, label }: { set: SetEntry; label: string }) {
           format={(v) => String(v)}
           onCommit={(v) => void repo.updateSet(set.id, { reps: v })}
           live
+          locked={locked}
         />
       </td>
     </>
   )
 }
 
-function SetRow({
-  set,
-  index,
-  pr,
-  locked,
+/**
+ * A set and its drops: one set, filled in and ticked off together (one check along them all), then
+ * where another drop would go.
+ */
+function SetGroupRows({
+  group,
+  n,
+  prMarks,
+  waitsFor,
+  undoLocked,
   rests,
   restSeconds,
+  stepKg,
 }: {
-  set: SetEntry
-  /** The set's number; a drop set shows the number of the set it follows. */
-  index: number
-  pr: PrKind[]
+  /** The set, then its drops. */
+  group: SetEntry[]
+  /** The set's number. */
+  n: number
+  prMarks: PrKind[][]
   /**
-   * Sets of an exercise are ticked off in order: a pending set waits for the ones above it, and a
-   * done set cannot be unticked while one below it is done.
+   * Sets are done in order: one opens (to fill in and tick off) once the ones above are done; until
+   * then, the number of the first one still to do.
    */
-  locked: boolean
-  /** Whether ticking this set off starts the rest (not before a drop). */
+  waitsFor?: number
+  /** A done set cannot be unticked while one below it is done. */
+  undoLocked: boolean
+  /** Whether ticking it off starts the rest. */
   rests(): boolean
   restSeconds?: number
+  stepKg: number
 }) {
   const prefs = usePrefs()
   const { t, restAuto } = prefs
   const timer = useRestTimer()
-  const done = !set.pending
-  const label = `${t('workout.set')} ${index}${set.drop ? ` · ${t('workout.drop')}` : ''}`
+  const done = group.every((x) => !x.pending)
+  const ready = group.every((x) => x.reps > 0)
+  const setLabel = `${t('workout.set')} ${n}`
+  const tellBefore = waitsFor !== undefined ? () => notify(t('workout.finishSetFirst', { n: waitsFor })) : undefined
+  const main = group.find((x) => !x.drop) ?? group[0]
 
   const toggle = () => {
-    // Ticking off a set with no reps makes no sense; leave it planned. And it goes in order (locked).
-    if (locked || (!done && set.reps <= 0)) return
+    if (tellBefore) return tellBefore()
+    // Ticking off a set with no reps makes no sense; leave it planned. And it goes in order.
+    if (undoLocked || (!done && !ready)) return
     // where the card is at the tap, before anything moves: the screen keeps it there if it finishes
-    lastTick = { id: set.workoutExerciseId, spot: screenSpot(set.workoutExerciseId), at: Date.now() }
-    void repo.setDone(set.id, !done)
+    lastTick = { id: main.workoutExerciseId, spot: screenSpot(main.workoutExerciseId), at: Date.now() }
+    void repo.setManyDone(
+      group.filter((x) => (done ? !x.pending : x.pending)).map((x) => x.id),
+      !done,
+    )
     if (!done && restAuto && rests()) timer.start(restSeconds) // the routine's rest, else the default
   }
 
   return (
-    <tr className={[done && 'set-done', set.drop && 'set-drop'].filter(Boolean).join(' ') || undefined}>
-      <td className="set-index">
-        {set.drop ? (
-          <span className="drop-mark" title={t('workout.drop')}>
-            ↘<span className="drop-label">{t('workout.drop')}</span>
-          </span>
-        ) : (
-          index
-        )}
-        <PrTag pr={pr} />
-      </td>
-      <SetFields set={set} label={label} />
-      <td>
-        <button
-          className={done ? 'check-button checked' : 'check-button'}
-          aria-pressed={done}
-          aria-label={`${label}: ${t('workout.done')}`}
-          title={locked ? t(done ? 'workout.undoInOrder' : 'workout.doneInOrder') : undefined}
-          disabled={locked || (!done && set.reps <= 0)}
-          onClick={toggle}
-        >
-          ✓
-        </button>
-      </td>
-      <td>
-        <button className="icon-button small-icon" aria-label={t('workout.deleteSet')} onClick={() => void repo.deleteSet(set.id)}>
-          ✕
-        </button>
-      </td>
-    </tr>
+    <>
+      {group.map((set, i) => {
+        const label = `${setLabel}${set.drop ? ` · ${t('workout.drop')}` : ''}`
+        return (
+          <tr key={set.id} className={[!set.pending && 'set-done', set.drop && 'set-drop'].filter(Boolean).join(' ') || undefined}>
+            <td className="set-index">
+              {set.drop ? (
+                <span className="drop-mark" title={t('workout.drop')}>
+                  ↘<span className="drop-label">{t('workout.drop')}</span>
+                </span>
+              ) : (
+                n
+              )}
+              <PrTag pr={prMarks[i]} />
+              {/* where another drop would go: small, rarely used (not once the set is done; untick it first) */}
+              {!done && i === group.length - 1 && (
+                <button className="add-drop-mini" onClick={() => void repo.addDropAfter(main.id, stepKg)} aria-label={t('workout.addDropAfter', { n })}>
+                  ↳ {t('workout.addDropMini')}
+                </button>
+              )}
+            </td>
+            <SetFields set={set} label={label} locked={tellBefore} />
+            {i === 0 && (
+              <td rowSpan={group.length} className="group-check">
+                <button
+                  className={done ? 'check-button checked' : tellBefore ? 'check-button locked' : 'check-button'}
+                  aria-pressed={done}
+                  aria-label={`${setLabel}: ${t('workout.done')}`}
+                  aria-disabled={tellBefore ? true : undefined}
+                  title={tellBefore ? t('workout.finishSetFirst', { n: waitsFor! }) : undoLocked ? t('workout.undoInOrder') : undefined}
+                  disabled={undoLocked || (!tellBefore && !done && !ready)}
+                  onClick={toggle}
+                >
+                  ✓
+                </button>
+              </td>
+            )}
+            <td>
+              <button className="icon-button small-icon" aria-label={t('workout.deleteSet')} onClick={() => void repo.deleteSet(set.id)}>
+                ✕
+              </button>
+            </td>
+          </tr>
+        )
+      })}
+    </>
   )
 }

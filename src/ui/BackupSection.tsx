@@ -72,6 +72,39 @@ const ERROR_KEYS: Record<BackupError['code'], MessageKey> = {
   invalid: 'backup.error.invalid',
 }
 
+/** Exports a backup of this phone's data (as Settings → Backup does), e.g. before it is removed. */
+export function ExportBackupButton({ className = 'button' }: { className?: string }) {
+  const prefs = usePrefs()
+  const { t } = prefs
+  // Loaded ahead of the tap: iOS only opens the share sheet straight from a user gesture.
+  const data = useLiveQuery(() => repo.exportData(), [])
+  const [message, setMessage] = useState<{ text: string; error?: boolean }>()
+  const save = async () => {
+    if (!data) return
+    const now = Date.now()
+    try {
+      if (await saveFile(`pump-backup-${fileDate(now)}.json`, 'application/json', JSON.stringify(makeBackup(data, now, __APP_VERSION__)))) {
+        prefs.markBackedUp(now)
+        setMessage({ text: t('backup.saved') })
+      }
+    } catch (e) {
+      setMessage({ text: t('backup.error.save', { message: (e as Error).message }), error: true })
+    }
+  }
+  return (
+    <>
+      <button className={className} disabled={!data} onClick={() => void save()}>
+        {t('backup.export')}
+      </button>
+      {message && (
+        <p className={message.error ? 'error small' : 'success small'} role="status">
+          {message.text}
+        </p>
+      )}
+    </>
+  )
+}
+
 export function BackupSection() {
   const prefs = usePrefs()
   const { t, lastBackupAt } = prefs

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAccount } from './accountContext'
 import { PENDING, SYNCED_TABLES } from './data/db'
 import { repo } from './data/instance'
-import { readSyncState, SyncEngine, SyncError, supabaseRemote } from './data/sync'
+import { clearLocalData, readSyncState, SyncEngine, SyncError, supabaseRemote } from './data/sync'
 import { supabase } from './data/supabase'
 import { SyncContext, type Sync, type SyncStatus } from './syncContext'
 
@@ -23,6 +23,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const { user } = useAccount()
   const [status, setStatus] = useState<SyncStatus>({ state: 'off' })
   const syncNowRef = useRef<() => void>(() => {})
+  const sendAllRef = useRef<() => Promise<boolean>>(async () => false)
 
   const pending = useLiveQuery(async () => {
     let n = 0
@@ -32,7 +33,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase || !user) return
-    const engine = new SyncEngine(repo.db, supabaseRemote(supabase, user.id), user.id)
+    const engine = new SyncEngine(repo.db, supabaseRemote(supabase, user.id), user.id, user.email)
     let stopped = false
     let running = false
     let queued: 'full' | 'push' | null = null
@@ -58,7 +59,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         const result = await engine.run({ pull: kind === 'full' })
         failures = 0
         const { lastSyncAt } = await readSyncState(repo.db)
-        if (!stopped) setStatus(result === 'otherAccount' ? { state: 'otherAccount' } : { state: 'idle', lastSyncAt })
+        const { ownerEmail } = await readSyncState(repo.db)
+        if (!stopped) setStatus(result === 'otherAccount' ? { state: 'otherAccount', ownerEmail } : { state: 'idle', lastSyncAt })
       } catch (e) {
         const error = e instanceof SyncError ? e.kind : 'unknown'
         console.warn('sync failed', e)
@@ -83,6 +85,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     }
     const every = setInterval(() => document.visibilityState === 'visible' && full(), PULL_EVERY_MS)
     syncNowRef.current = full
+    sendAllRef.current = async () => {
+      // after the run under way, if any (it may be sending them already)
+      for (let i = 0; running && i < 50; i++) await new Promise((r) => setTimeout(r, 200))
+      await run('push')
+      return (await engine.pendingCount()) === 0
+    }
 
     full()
     document.addEventListener('visibilitychange', onVisible)
@@ -97,12 +105,23 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', full)
       Dexie.on('storagemutated').unsubscribe(onChange)
       syncNowRef.current = () => {}
+      sendAllRef.current = async () => false
     }
   }, [user])
 
   const active = supabase !== null && !!user
   const sync = useMemo<Sync>(
-    () => ({ status: active ? status : { state: 'off' }, pending: pending ?? 0, syncNow: () => syncNowRef.current() }),
+    () => ({
+      status: active ? status : { state: 'off' },
+      pending: pending ?? 0,
+      syncNow: () => syncNowRef.current(),
+      sendAll: () => sendAllRef.current(),
+      async switchToThisAccount() {
+        // the other account's data leaves the phone; the next sync is this account's first here
+        await clearLocalData(repo.db)
+        syncNowRef.current()
+      },
+    }),
     [active, status, pending],
   )
   return <SyncContext.Provider value={sync}>{children}</SyncContext.Provider>

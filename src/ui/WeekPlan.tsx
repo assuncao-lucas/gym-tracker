@@ -37,8 +37,8 @@ const daysOf = (routines: readonly Routine[]) => Object.fromEntries(routines.map
 
 /**
  * The week plan: which routines on each day of the week, repeated every week (or until a date).
- * A draft until Save; Clear (asked first) empties the saved plan. Clear and Save stay at the
- * bottom while the days scroll.
+ * A draft until Save; Clear (asked first, below the repeat choice) empties the saved plan. Close
+ * and Save stay at the bottom while the days scroll.
  */
 export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]; onOpen(routine: Routine): void; onClose(): void }) {
   const prefs = usePrefs()
@@ -64,7 +64,7 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
   const changed = JSON.stringify([days, anyPlanned ? until : undefined]) !== JSON.stringify([saved.days, saved.until])
   const ended = until !== undefined && startOfDay(now) > until
 
-  // after Save: "Plan saved" for a moment in place of the buttons; the sheet stays open (✕ closes it)
+  // after Save: "Plan saved" for a moment in place of the buttons; the sheet stays open (Close or ✕ closes it)
   const [justSaved, setJustSaved] = useState(false)
   useEffect(() => {
     if (!justSaved) return
@@ -185,6 +185,9 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
           {ended && <p className="error small">{t('week.ended', { date: prefs.date(until) })}</p>}
           {!anyPlanned && <p className="muted small">{t('week.empty')}</p>}
         </fieldset>
+        <button type="button" className="button danger-text week-clear" disabled={!routines.some((r) => (saved.days[r.id] ?? []).length > 0)} onClick={() => void clear()}>
+          {t('week.clear')}
+        </button>
       </div>
       {justSaved ? (
         <div className="sheet-actions">
@@ -194,8 +197,8 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
         </div>
       ) : (
         <div className="sheet-actions">
-          <button type="button" className="button danger-text" disabled={!routines.some((r) => (saved.days[r.id] ?? []).length > 0)} onClick={() => void clear()}>
-            {t('week.clear')}
+          <button type="button" className="button" onClick={() => void close()}>
+            {t('common.close')}
           </button>
           <button type="button" className="button primary" disabled={!changed} onClick={() => void save()}>
             {t('week.save')}

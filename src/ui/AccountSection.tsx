@@ -6,6 +6,7 @@ import { missingPasswordRules, PASSWORD_MIN_LENGTH, PASSWORD_RULES } from '../do
 import { AdminAccounts } from './AdminAccounts'
 import { TermsPrompt, TermsSheet } from './Terms'
 import { askConfirm, showAlert } from '../dialog'
+import { OtherAccountChoices, SignOutSheet } from './AccountData'
 
 /** Settings → Account: sign in or create an account (e-mail and password), or sign out. */
 export function AccountSection() {
@@ -27,6 +28,7 @@ export function AccountSection() {
   const [message, setMessage] = useState<{ error?: AccountError; info?: 'confirm' } | null>(null)
   const [accepted, setAccepted] = useState(false)
   const [reading, setReading] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
 
   if (!account.available) return null
 
@@ -71,24 +73,23 @@ export function AccountSection() {
         <h3>{t('account.title')}</h3>
         <p>{t('account.signedInAs', { email: account.user.email })}</p>
         <SyncStatusLine />
+        {sync.status.state === 'otherAccount' ? (
+          <OtherAccountChoices />
+        ) : (
         <div className="account-actions">
           <button
             className="button"
-            disabled={sync.status.state === 'syncing' || sync.status.state === 'otherAccount'}
+            disabled={sync.status.state === 'syncing'}
             onClick={sync.syncNow}
           >
             {t('sync.now')}
           </button>
-          <button
-            className="button"
-            onClick={async () => {
-              const warning = sync.pending > 0 ? `${t('sync.signOutPending', { count: sync.pending })}\n\n` : ''
-              if (await askConfirm(warning + t('account.confirmSignOut'), { confirmLabel: t('account.signOut') })) void account.signOut()
-            }}
-          >
+          <button className="button" onClick={() => setSigningOut(true)}>
             {t('account.signOut')}
           </button>
         </div>
+        )}
+        {signingOut && <SignOutSheet onClose={() => setSigningOut(false)} />}
         {!account.isAdmin && deleteButton}
       </section>
       {account.isAdmin && <AdminAccounts />}
@@ -283,9 +284,8 @@ function SyncStatusLine() {
       text = t('sync.syncing')
       break
     case 'otherAccount':
-      text = t('sync.otherAccount')
-      error = true
-      break
+      // whose data it is, and the choices, come right below
+      return null
     case 'error':
       text = status.error === 'network' ? t('sync.offline') : t('sync.failed')
       error = status.error !== 'network'

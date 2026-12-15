@@ -159,6 +159,10 @@ h3 {
 /* ---- layout ------------------------------------------------------------- */
 
 .app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   position: sticky;
   top: 0;
   z-index: 5;
@@ -3918,4 +3922,122 @@ textarea {
   line-height: 1.2;
   white-space: normal;
   text-align: right;
+}
+
+/* signing out (keep or remove the data) and another account's data on the phone */
+.sign-out-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.sign-out-choice .button {
+  white-space: normal;
+}
+
+.other-account {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.other-account-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+/* how to do the workout: a card on top, brought back by the ? in the header */
+.help-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 10px 3px 4px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.help-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.card.workout-help {
+  gap: 8px;
+  background: var(--accent-soft);
+}
+
+.card.workout-help h2 {
+  font-size: 17px;
+}
+
+/* a set (or round) that opens once the ones above are done: faded, and a tap tells why */
+.number-field.locked {
+  opacity: 0.45;
+}
+
+.check-button.locked {
+  opacity: 0.4;
+}
+
+/* one check along a set and its drops */
+.sets .group-check {
+  vertical-align: middle;
+}
+
+/* adding a drop: rarely used (it usually comes in the routine), so small, under the set's number */
+.add-drop-mini {
+  display: block;
+  margin: 4px auto 0;
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1.5px dashed var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.add-drop-mini:active {
+  background: var(--accent-soft);
+}
+
+.set-drop .add-drop-mini {
+  margin-right: 0;
+}
+
+.workout-help ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* the week plan's Clear: under the repeat choice, centred (Close and Save are at the bottom) */
+.week-clear {
+  justify-self: center;
+  margin-top: 4px;
 }

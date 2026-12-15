@@ -12,7 +12,7 @@ import {
   type SyncTable,
 } from '../domain/syncRows'
 import type { Table } from 'dexie'
-import { PENDING, syncTransaction, withoutPending, type GymDB } from './db'
+import { addMissingBuiltins, PENDING, SYNCED_TABLES, syncTransaction, withoutPending, type GymDB } from './db'
 
 /** The server, reduced to what sync needs (Supabase in the app, an in-memory fake in tests). */
 export interface Remote {
@@ -44,11 +44,14 @@ export class SyncEngine {
   private readonly db: GymDB
   private readonly remote: Remote
   private readonly userId: string
+  /** The account's e-mail, kept with the owner: another account signing in is told whose data it is. */
+  private readonly email?: string
 
-  constructor(db: GymDB, remote: Remote, userId: string) {
+  constructor(db: GymDB, remote: Remote, userId: string, email?: string) {
     this.db = db
     this.remote = remote
     this.userId = userId
+    this.email = email
   }
 
   /** A synced table, typed loosely: sync handles all five the same way. */
@@ -71,6 +74,7 @@ export class SyncEngine {
     if (pull) for (const table of SYNC_TABLE_NAMES) await this.pullTable(table)
     for (const table of SYNC_TABLE_NAMES) await this.pushTable(table)
     if (first) await this.setState('owner', this.userId)
+    if (this.email && (await this.state<string>('ownerEmail')) !== this.email) await this.setState('ownerEmail', this.email)
     await this.setState('lastSyncAt', Date.now())
     return 'synced'
   }
@@ -192,9 +196,27 @@ export class SyncEngine {
 }
 
 /** When this phone last synced, the account its data belongs to (read without an engine). */
-export async function readSyncState(db: GymDB): Promise<{ lastSyncAt?: number; owner?: string }> {
-  const [last, owner] = await Promise.all([db.syncState.get('lastSyncAt'), db.syncState.get('owner')])
-  return { lastSyncAt: last?.value as number | undefined, owner: owner?.value as string | undefined }
+export async function readSyncState(db: GymDB): Promise<{ lastSyncAt?: number; owner?: string; ownerEmail?: string }> {
+  const [last, owner, ownerEmail] = await Promise.all([db.syncState.get('lastSyncAt'), db.syncState.get('owner'), db.syncState.get('ownerEmail')])
+  return {
+    lastSyncAt: last?.value as number | undefined,
+    owner: owner?.value as string | undefined,
+    ownerEmail: ownerEmail?.value as string | undefined,
+  }
+}
+
+/**
+ * Removes the data from this phone (it stays in its account): workouts, routines, exercises and
+ * which account they belong to. The phone is then as newly installed, with the built-in exercises;
+ * the next account to sign in starts from its own data. Only once signed out, or once the account
+ * signed in has chosen to replace another account's data: nothing here is sent anywhere.
+ */
+export async function clearLocalData(db: GymDB): Promise<void> {
+  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.syncState], async () => {
+    for (const t of SYNCED_TABLES) await db.table(t).clear()
+    await db.syncState.clear()
+  })
+  await addMissingBuiltins(db)
 }
 
 /** Forgets which account the data on this phone belongs to, and where pulls stopped. */

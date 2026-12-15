@@ -35,6 +35,7 @@ export function NumberField({
   ariaLabel,
   live,
   placeholder = '0',
+  locked,
 }: {
   value: number
   format(value: number): string
@@ -45,6 +46,8 @@ export function NumberField({
   live?: boolean
   /** Shown when the value is 0 (empty). */
   placeholder?: string
+  /** Not editable yet: a tap tells why (e.g. the set above is not done) instead of typing. */
+  locked?: () => void
 }) {
   const shown = value === 0 ? '' : format(value)
   const [text, setText] = useState(shown)
@@ -95,7 +98,9 @@ export function NumberField({
 
   return (
     <input
-      className="number-field"
+      className={locked ? 'number-field locked' : 'number-field'}
+      readOnly={!!locked}
+      aria-disabled={locked ? true : undefined}
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
       enterKeyHint="done"
@@ -103,6 +108,11 @@ export function NumberField({
       aria-label={ariaLabel}
       value={text}
       onFocus={(e) => {
+        if (locked) {
+          e.target.blur()
+          locked()
+          return
+        }
         focused.current = true
         e.target.select()
       }}
