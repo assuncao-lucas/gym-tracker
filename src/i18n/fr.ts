@@ -445,6 +445,7 @@ export const fr: Messages = {
   'routines.start': 'Lancer',
   'routines.saveFromWorkout': 'Enregistrer comme programme',
   'summary.saveRoutineHint': 'Cette séance vous a plu ? Enregistrez-la comme programme pour la refaire quand vous voulez.',
+  'routines.savedShort': 'Programme enregistré',
   'routines.savedFromWorkout': 'Programme « {name} » enregistré. Il se trouve dans l’onglet Séance, sous Choisir un programme.',
   'routines.saveFromWorkoutHint': 'Un programme est une séance enregistrée, à refaire quand vous voulez. Les exercices de cette séance sont déjà ci-dessous : réordonnez, retirez ou ajoutez ce qu’il faut, et donnez-lui un nom. Ensuite, choisissez-le dans l’onglet Séance pour commencer, avec les charges et répétitions de la dernière fois déjà remplies.',
   'routines.dragHint': 'Maintenez un exercice et faites-le glisser pour changer l’ordre.',

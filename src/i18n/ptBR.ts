@@ -445,6 +445,7 @@ export const ptBR: Messages = {
   'routines.start': 'Iniciar',
   'routines.saveFromWorkout': 'Salvar como rotina',
   'summary.saveRoutineHint': 'Gostou deste treino? Salve como rotina para repeti-lo quando quiser.',
+  'routines.savedShort': 'Rotina salva',
   'routines.savedFromWorkout': 'Rotina “{name}” salva. Ela fica na aba Treino, em Escolher rotina.',
   'routines.saveFromWorkoutHint': 'Uma rotina é um treino salvo para repetir quando quiser. Os exercícios deste treino já estão abaixo: reordene, tire ou adicione o que precisar e dê um nome. Depois, é só escolhê-la na aba Treino para começar, com as cargas e repetições da última vez já preenchidas.',
   'routines.dragHint': 'Segure um exercício e arraste para mudar a ordem.',
