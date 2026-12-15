@@ -531,7 +531,8 @@ input[type='checkbox'] {
 .sheet {
   width: 100%;
   max-width: 640px;
-  max-height: 90dvh;
+  /* of the backdrop, which is the part of the screen above the keyboard when it is up */
+  max-height: 90%;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -3318,7 +3319,7 @@ textarea {
   background: var(--accent-soft);
 }
 
-.import-option input {
+.import-option > input[type="radio"] {
   width: 18px;
   height: 18px;
   margin: 1px 0 0;
@@ -4445,4 +4446,11 @@ textarea {
 
 .routine-drag-hint {
   margin: 0 0 -4px;
+}
+
+/* importing: the name a new exercise is created with, editable */
+.import-new-name {
+  display: grid;
+  gap: 4px;
+  width: 100%;
 }

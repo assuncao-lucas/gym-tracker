@@ -12,6 +12,7 @@ import { TargetFields } from './TargetFields'
 import { groupsFromLinks, linksFromGroups } from '../domain/superset'
 import { askConfirm } from '../dialog'
 import { moveBlock } from '../domain/workoutOrder'
+import { SwapExerciseSheet } from './SwapExerciseSheet'
 
 /** How long a finger rests on an exercise before it can be dragged (as in a workout). */
 const HOLD_MS = 400
@@ -56,6 +57,8 @@ export function RoutineEditor({
   const [name, setName] = useState(routine?.name ?? '')
   const [ids, setIds] = useState<string[]>(routine?.exerciseIds ?? draft?.exerciseIds ?? [])
   const [picking, setPicking] = useState(false)
+  // the exercise being swapped for another
+  const [swapping, setSwapping] = useState<string>()
   // exercises just added: the list scrolls down to them, at its end
   const scrollToEnd = useRef(false)
   useEffect(() => {
@@ -204,6 +207,36 @@ export function RoutineEditor({
   }
 
 
+  // Another exercise in its place, with its prescription (but not its loads: another machine, other loads)
+  const swap = async (from: string, to: string) => {
+    if (to !== from && ids.includes(to)) {
+      const toName = exerciseById.get(to) ? prefs.exName(exerciseById.get(to)!) : ''
+      if (!(await askConfirm(t('swap.alreadyInRoutine', { name: toName }), { confirmLabel: t('swap.button') }))) return
+    }
+    const target = targets[from]
+    const { weightsPlan: _loads, ...kept } = target ?? {}
+    setIds(ids.flatMap((id) => (id === from ? [to] : id === to ? [] : [id])))
+    setGroups(groups.map((g) => g.flatMap((id) => (id === from ? [to] : id === to ? [] : [id]))).filter((g) => g.length > 1))
+    if (target) {
+      const { [from]: _old, ...rest } = targets
+      setTargets({ ...rest, [to]: kept })
+    }
+    setSwapping(undefined)
+  }
+
+  if (swapping && exerciseById.get(swapping)) {
+    return (
+      <SwapExerciseSheet
+        exercise={exerciseById.get(swapping)!}
+        inWorkout={new Set(visible)}
+        hasDone={false}
+        inRoutine
+        onPick={(to) => swap(swapping, to)}
+        onClose={() => setSwapping(undefined)}
+      />
+    )
+  }
+
   if (picking) {
     return (
       <ExercisePicker
@@ -309,6 +342,9 @@ export function RoutineEditor({
                               {name}
                               {draft?.notDone?.includes(id) && <span className="tag not-done-tag">{t('routines.notDoneTag')}</span>}
                             </span>
+                            <button type="button" className="button small swap-exercise" onClick={() => setSwapping(id)}>
+                              {t('swap.button')}
+                            </button>
                             <button type="button" className="button small danger-text" onClick={() => setIds(visible.filter((x) => x !== id))}>
                               <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
                             </button>

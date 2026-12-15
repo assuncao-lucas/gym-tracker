@@ -24,6 +24,8 @@ interface Row {
   target: ExerciseTarget
   /** The user chose to create it even though similar exercises exist. */
   keepNew?: boolean
+  /** The name to create it with, when the user changed the sheet's (e.g. into something more formal). */
+  newName?: string
   /** Found in the catalogue under its own name: no similar ones to offer. */
   matched?: boolean
 }
@@ -152,6 +154,22 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
     setSaving(false)
   }
   const inSuperset = new Set(state.supersets.flatMap((run) => run.slice(1)))
+  // a new exercise takes the sheet's name, which can be changed (into something more formal)
+  const newNameField = (row: Row, i: number) => (
+    // not a label: it may sit inside the label of the "create new" choice
+    <span className="import-new-name">
+      <span className="muted small" id={`import-name-${i}`}>
+        {t('routineImport.newName')}
+      </span>
+      <input
+        type="text"
+        aria-labelledby={`import-name-${i}`}
+        value={row.newName ?? row.name}
+        enterKeyHint="done"
+        onChange={(e) => update(i, { newName: e.target.value })}
+      />
+    </span>
+  )
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -165,7 +183,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
             name: state.name,
             items: state.rows.map((r) =>
               r.choice === NEW
-                ? { newExercise: { name: r.name, muscleGroup: r.group }, target: cleanTarget(r.target) ?? {} }
+                ? { newExercise: { name: r.newName?.trim() || r.name, muscleGroup: r.group }, target: cleanTarget(r.target) ?? {} }
                 : { exerciseId: r.choice, target: cleanTarget(r.target) ?? {} },
             ),
             supersets: state.supersets,
@@ -209,6 +227,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
                         <span>
                           <span className="muted small">{t('routineImport.createNewLabel')}</span> <strong>{row.name}</strong>
                         </span>
+                        {row.choice === NEW && row.keepNew && newNameField(row, i)}
                         {row.choice === NEW && row.keepNew && (
                           <select
                             aria-label={`${row.name}: ${t('exerciseForm.muscleGroup')}`}
@@ -249,6 +268,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
                     ))}
                   </select>
                 )}
+                {row.choice === NEW && !choosing && newNameField(row, i)}
                 {row.choice === NEW && !choosing && (
                   <select
                     aria-label={`${row.name}: ${t('exerciseForm.muscleGroup')}`}

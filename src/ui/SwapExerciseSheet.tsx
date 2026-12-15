@@ -9,14 +9,16 @@ import { ExerciseForm } from './ExerciseForm'
 import { groupByMuscle, matchesSearch, nameFromSearch } from './exerciseList'
 
 /**
- * Picks the exercise to do instead of `exercise` in the workout (the machine is taken): similar
- * names first, then the same muscle group, then the rest; or a new exercise. Exercises already in
- * the workout are shaded and tagged, and can still be picked.
+ * Picks the exercise to do instead of `exercise` in the workout (the machine is taken), or in a
+ * routine being edited: similar names first, then the same muscle group, then the rest; or a new
+ * exercise. Exercises already in the workout (or routine) are shaded and tagged, and can still be
+ * picked in a workout.
  */
 export function SwapExerciseSheet({
   exercise,
   inWorkout,
   hasDone,
+  inRoutine,
   onPick,
   onClose,
 }: {
@@ -24,6 +26,8 @@ export function SwapExerciseSheet({
   inWorkout: ReadonlySet<string>
   /** Some of its sets are done: they stay with it, the others move. */
   hasDone: boolean
+  /** Swapping in a routine being edited, not in a workout. */
+  inRoutine?: boolean
   /** `created`: just made with "Create and swap", so already confirmed. */
   onPick(exerciseId: string, created?: boolean): void | Promise<void>
   onClose(): void
@@ -77,7 +81,7 @@ export function SwapExerciseSheet({
       <li key={e.id}>
         <button className={added ? 'list-row in-workout' : 'list-row'} onClick={() => void onPick(e.id)}>
           <span>{prefs.exName(e)}</span>
-          {added && <span className="tag">{t('picker.inWorkout')}</span>}
+          {added && <span className="tag">{t(inRoutine ? 'picker.inRoutine' : 'picker.inWorkout')}</span>}
         </button>
       </li>
     )
@@ -85,9 +89,18 @@ export function SwapExerciseSheet({
 
   return (
     <Sheet title={t('swap.title')} onClose={onClose}>
-      <p className="muted">{t('swap.pick', { name })}</p>
+      <p className="muted">{t(inRoutine ? 'swap.pickRoutine' : 'swap.pick', { name })}</p>
       {hasDone && <p className="muted small">{t('swap.doneStay', { name })}</p>}
-      <input className="search" type="search" placeholder={t('common.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input
+        className="search"
+        type="search"
+        placeholder={t('common.search')}
+        enterKeyHint="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        // Search hides the keyboard, so the results can be read
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
       <button className="button primary create-row" onClick={() => setCreating(true)}>
         + {searching && !exactMatch ? t('picker.createNamed', { name: query.trim() }) : t('picker.create')}
       </button>

@@ -8,8 +8,28 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+  // With the keyboard up, the sheet fits in the part of the screen still visible (iOS lays the
+  // keyboard over the page instead of shrinking it), so the list is not hidden under it.
+  const backdrop = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const view = window.visualViewport
+    const el = backdrop.current
+    if (!view || !el) return
+    const fit = () => {
+      el.style.top = `${view.offsetTop}px`
+      el.style.height = `${view.height}px`
+      el.style.bottom = 'auto'
+    }
+    fit()
+    view.addEventListener('resize', fit)
+    view.addEventListener('scroll', fit)
+    return () => {
+      view.removeEventListener('resize', fit)
+      view.removeEventListener('scroll', fit)
+    }
+  }, [])
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" ref={backdrop} onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-header">
           <h2>{title}</h2>
@@ -17,7 +37,16 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
             ✕
           </button>
         </div>
-        <div className="sheet-body">{children}</div>
+        <div
+          className="sheet-body"
+          // scrolling a list while searching puts the keyboard away, so the whole list can be read
+          onTouchMove={(e) => {
+            const field = document.activeElement
+            if (field instanceof HTMLInputElement && field.type === 'search' && !(e.target as Element).closest('input')) field.blur()
+          }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   )
