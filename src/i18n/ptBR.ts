@@ -494,7 +494,6 @@ export const ptBR: Messages = {
   'home.choose': 'Iniciar treino',
   'home.otherRoutine': 'Outra rotina',
   'home.another': 'Iniciar outro treino',
-  'home.planHint': 'Programe a semana para ver aqui o treino do dia',
   'home.running': 'Em andamento',
   'home.minutes': '{min} min',
   'home.setsDone': '{done} de {total} séries',

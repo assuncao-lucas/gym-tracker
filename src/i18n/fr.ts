@@ -494,7 +494,6 @@ export const fr: Messages = {
   'home.choose': 'Lancer une séance',
   'home.otherRoutine': 'Un autre programme',
   'home.another': 'Lancer une autre séance',
-  'home.planHint': 'Planifiez la semaine pour voir ici la séance du jour',
   'home.running': 'En cours',
   'home.minutes': '{min} min',
   'home.setsDone': '{done}/{total} séries',

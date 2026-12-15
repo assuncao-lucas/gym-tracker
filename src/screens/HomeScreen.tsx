@@ -131,6 +131,11 @@ export function HomeScreen() {
         <HeroLine text={t('workout.heroLine')} />
         <WeekProgressLine />
       </div>
+      {routines.length > 0 && (
+        <button className="button week-plan-button" onClick={() => setPlanning(true)}>
+          📅 {t('week.title')}
+        </button>
+      )}
       {active === undefined ? null : active ? (
         <RunningCard workout={active} routineNames={routineNames} onContinue={() => nav.openTab('workout')} />
       ) : routines.length === 0 ? (
@@ -153,17 +158,11 @@ export function HomeScreen() {
           onStart={startRoutine}
           onChoose={() => setChoosingStart(true)}
           onFree={startFree}
-          onPlan={() => setPlanning(true)}
           onOpenWorkout={setSummaryOf}
         />
       )}
 
       <section>
-        {routines.length > 0 && (
-          <button className="button week-plan-button" onClick={() => setPlanning(true)}>
-            📅 {t('week.title')}
-          </button>
-        )}
         <div className="section-header">
           <h3 className="group-title">{t('routines.title')}</h3>
           <div className="header-actions" data-tour="routines">
@@ -336,7 +335,6 @@ function NextCard({
   onStart,
   onChoose,
   onFree,
-  onPlan,
   onOpenWorkout,
 }: {
   today: Routine[]
@@ -346,7 +344,6 @@ function NextCard({
   onStart(id: string): void
   onChoose(): void
   onFree(): void
-  onPlan(): void
   onOpenWorkout(id: string): void
 }) {
   const prefs = usePrefs()
@@ -406,11 +403,6 @@ function NextCard({
         <button className="link-button" onClick={onFree}>
           {t('firstSteps.free')}
         </button>
-        {!planned && (
-          <button className="link-button" onClick={onPlan}>
-            {t('home.planHint')}
-          </button>
-        )}
       </div>
     </section>
   )

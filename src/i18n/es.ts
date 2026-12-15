@@ -494,7 +494,6 @@ export const es: Messages = {
   'home.choose': 'Empezar entreno',
   'home.otherRoutine': 'Otra rutina',
   'home.another': 'Empezar otro entreno',
-  'home.planHint': 'Planifica la semana para ver aquí el entreno del día',
   'home.running': 'En curso',
   'home.minutes': '{min} min',
   'home.setsDone': '{done} de {total} series',

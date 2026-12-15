@@ -495,7 +495,6 @@ export const en = {
   'home.choose': 'Start a workout',
   'home.otherRoutine': 'Another routine',
   'home.another': 'Start another workout',
-  'home.planHint': "Plan your week to see the day's workout here",
   'home.running': 'In progress',
   'home.minutes': '{min} min',
   'home.setsDone': '{done} of {total} sets',
