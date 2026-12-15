@@ -194,3 +194,42 @@ export function recentProgressions(
   }
   return result.sort((a, b) => b.lastRaiseAt - a.lastRaiseAt).slice(0, max)
 }
+
+/** What a week of training achieved, for the start screen's summary line. */
+export interface WeekProgress {
+  /** Finished workouts started in the week. */
+  workouts: number
+  /** Exercise sessions in the week that set a record (as recordWorkoutIds: never the first one). */
+  records: number
+  /** The largest rise of an exercise's top load: its best this week over its last session before the week. */
+  jump?: { exerciseId: string; kg: number }
+}
+
+/**
+ * The progress of the week [from, to): workouts, records and the largest load rise. `workoutStarts`
+ * are the start times of all finished workouts; the summaries are every exercise's sessions.
+ */
+export function weekProgress(
+  summariesByExercise: ReadonlyMap<string, readonly SessionSummary[]>,
+  workoutStarts: readonly number[],
+  from: number,
+  to: number,
+): WeekProgress {
+  const inWeek = (ms: number) => ms >= from && ms < to
+  let records = 0
+  let jump: WeekProgress['jump']
+  for (const [exerciseId, unsorted] of summariesByExercise) {
+    const summaries = [...unsorted].sort((a, b) => a.date - b.date)
+    for (let i = 1; i < summaries.length; i++) {
+      if (!inWeek(summaries[i].date)) continue
+      const marks = markPersonalRecords(summaries[i].sets, personalRecords(summaries.slice(0, i)))
+      if (marks.some((k) => k.length > 0)) records++
+    }
+    const before = summaries.filter((s) => s.date < from).at(-1)
+    const week = summaries.filter((s) => inWeek(s.date))
+    if (!before || !week.length) continue
+    const kg = Math.max(...week.map((s) => s.topWeightKg)) - before.topWeightKg
+    if (kg > 1e-9 && (!jump || kg > jump.kg)) jump = { exerciseId, kg }
+  }
+  return { workouts: workoutStarts.filter(inWeek).length, records, jump }
+}

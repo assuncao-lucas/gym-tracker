@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { addMonths, compareMonths, dayKey, monthGrid, type Month } from '../domain/calendar'
 import { usePrefs } from '../prefsContext'
+import { weekStartFor } from '../domain/weekdays'
 
 export interface TrainedDay {
   workouts: number
@@ -34,7 +35,7 @@ export function MonthCalendar({
 }) {
   const prefs = usePrefs()
   const { t, lang } = prefs
-  const weekStart = lang === 'fr' || lang === 'es' ? 1 : 0
+  const weekStart = weekStartFor(lang)
   const { title, weekdays } = useMemo(() => {
     const long = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(new Date(month.year, month.month, 1))
     const narrow = new Intl.DateTimeFormat(lang, { weekday: 'narrow' })

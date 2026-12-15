@@ -2,7 +2,8 @@
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
 import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
-import { recentProgressions, summarizeSessions, type Progression, type Session } from '../domain/progress'
+import { recentProgressions, summarizeSessions, weekProgress, type Progression, type Session, type SessionSummary, type WeekProgress } from '../domain/progress'
+import { addDays, plannedInWeek, startOfWeek } from '../domain/weekdays'
 import { planFor, plannedDrops, plannedReps } from '../domain/routineImport'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
 import { planChanges, type PlanChange } from '../domain/planUpdate'
@@ -453,6 +454,26 @@ export class Repo {
 
   /** The exercises with the most recent records, for the start screen (see recentProgressions). */
   async recentProgressions(): Promise<Progression[]> {
+    return recentProgressions((await this.exerciseSummaries()).summaries)
+  }
+
+  /**
+   * The start screen's summary line: the progress of the week holding `now` (weekProgress) and the
+   * workouts its weekly plans hold. The week before when nothing was done this week yet; undefined
+   * when neither has a workout.
+   */
+  async weekProgress(now: number, weekStart: 0 | 1): Promise<(WeekProgress & { planned: number; lastWeek: boolean }) | undefined> {
+    const [{ summaries, workoutStarts }, routines] = await Promise.all([this.exerciseSummaries(), this.listRoutines()])
+    const thisWeek = startOfWeek(now, weekStart)
+    for (const [from, lastWeek] of [[thisWeek, false], [addDays(thisWeek, -7), true]] as const) {
+      const progress = weekProgress(summaries, workoutStarts, from, addDays(from, 7))
+      if (progress.workouts > 0) return { ...progress, planned: plannedInWeek(routines, from), lastWeek }
+    }
+    return undefined
+  }
+
+  /** Every exercise's sessions over the finished workouts, and those workouts' start times. */
+  private async exerciseSummaries(): Promise<{ summaries: Map<string, SessionSummary[]>; workoutStarts: number[] }> {
     const workouts = new Map(
       (await this.db.workouts.toArray()).filter((w) => alive(w) && w.finishedAt !== undefined).map((w) => [w.id, w]),
     )
@@ -470,7 +491,7 @@ export class Repo {
     const summaries = new Map(
       [...sessions].filter(([id]) => exercises.has(id)).map(([id, byWorkout]) => [id, summarizeSessions([...byWorkout.values()])]),
     )
-    return recentProgressions(summaries)
+    return { summaries, workoutStarts: [...workouts.values()].map((w) => w.startedAt) }
   }
 
   /**

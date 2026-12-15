@@ -18,6 +18,7 @@ import { ExercisePicker } from '../ui/ExercisePicker'
 import { ChevronIcon, DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { HeroNotes } from '../ui/HeroNotes'
+import { WeekProgressLine } from '../ui/WeekProgressLine'
 import { correctedText, parseCorrection } from '../ui/correction'
 import { useSync } from '../syncContext'
 import { DeleteRoutineSheet, RoutineEditor } from '../ui/RoutineEditor'
@@ -154,6 +155,7 @@ function StartScreen() {
           <HeroNotes />
         </div>
         <HeroLine text={t('workout.heroLine')} />
+        <WeekProgressLine />
       </div>
       <TodayCard routines={today} done={doneToday} onOpen={(r) => setViewingId(r.id)} onStart={startRoutine} onOpenWorkout={setSummaryOf} />
       <button className="button primary large" data-tour="start" onClick={() => setChoosingStart(true)}>

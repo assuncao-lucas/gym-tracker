@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise, Routine } from './types'
-import { planRuns, routineGroups, routinesForDay, safeWeekdays, startOfDay, weekdayName } from './weekdays'
+import { addDays, planRuns, plannedInWeek, routineGroups, routinesForDay, safeWeekdays, startOfDay, startOfWeek, weekdayName, weekStartFor } from './weekdays'
 
 const routine = (id: string, extra: Partial<Routine> = {}): Routine =>
   ({ id, name: id, exerciseIds: [], createdAt: 0, updatedAt: 0, ...extra }) as Routine
@@ -42,5 +42,31 @@ describe('routine groups', () => {
       ].map(([id, muscleGroup]) => [id, { id, muscleGroup } as Exercise]),
     )
     expect(routineGroups(routine('r', { exerciseIds: ['x', 'y', 'z', 'gone'] }), byId)).toEqual(['chest', 'other'])
+  })
+})
+
+describe('weeks', () => {
+  it('starts on Sunday or Monday by language', () => {
+    expect(weekStartFor('pt-BR')).toBe(0)
+    expect(weekStartFor('en')).toBe(0)
+    expect(weekStartFor('fr')).toBe(1)
+    expect(weekStartFor('es')).toBe(1)
+    expect(startOfWeek(monday, 1)).toBe(new Date(2026, 11, 14).getTime())
+    expect(startOfWeek(monday, 0)).toBe(new Date(2026, 11, 13).getTime())
+    const sunday = new Date(2026, 11, 20, 23).getTime()
+    expect(startOfWeek(sunday, 1)).toBe(new Date(2026, 11, 14).getTime())
+    expect(startOfWeek(sunday, 0)).toBe(new Date(2026, 11, 20).getTime())
+    expect(addDays(new Date(2026, 11, 28).getTime(), 7)).toBe(new Date(2027, 0, 4).getTime())
+  })
+
+  it('counts the planned workouts of a week, one per routine per day', () => {
+    const week = new Date(2026, 11, 14).getTime()
+    const routines = [
+      routine('a', { weekdays: [1, 3, 5] }),
+      routine('b', { weekdays: [3] }),
+      routine('ended', { weekdays: [2, 4], planUntil: new Date(2026, 11, 15).getTime() }),
+      routine('free'),
+    ]
+    expect(plannedInWeek(routines, week)).toBe(5)
   })
 })

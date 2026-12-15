@@ -55,3 +55,29 @@ export function filterByGroup(routines: readonly Routine[], exerciseById: Readon
   const shown = group && groups.includes(group) ? group : undefined
   return { groups, shown, routines: shown ? routines.filter((r) => groupsOf.get(r.id)!.includes(shown)) : [...routines] }
 }
+
+/** The first day of the week in a language: Monday for French and Spanish, else Sunday (as the calendar shows it). */
+export function weekStartFor(lang: string): 0 | 1 {
+  return lang === 'fr' || lang === 'es' ? 1 : 0
+}
+
+/** The start of the week holding `ms`, local time, in ms; `weekStart` 0 = Sunday, 1 = Monday. */
+export function startOfWeek(ms: number, weekStart: 0 | 1): number {
+  const d = new Date(startOfDay(ms))
+  d.setDate(d.getDate() - ((d.getDay() - weekStart + 7) % 7))
+  return d.getTime()
+}
+
+/** `ms` moved by whole days, local time (so a daylight-saving change keeps it at midnight). */
+export function addDays(ms: number, days: number): number {
+  const d = new Date(ms)
+  d.setDate(d.getDate() + days)
+  return d.getTime()
+}
+
+/** How many workouts the weekly plans hold in the week starting at `weekStartMs`: one per routine per planned day. */
+export function plannedInWeek(routines: readonly Routine[], weekStartMs: number): number {
+  let count = 0
+  for (let i = 0; i < 7; i++) count += routinesForDay(routines, addDays(weekStartMs, i)).length
+  return count
+}

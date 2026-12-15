@@ -4068,3 +4068,28 @@ textarea {
   justify-self: center;
   margin-top: 4px;
 }
+
+/* The start screen's line on the week's training (WeekProgressLine): quiet text that opens the history. */
+.week-progress {
+  align-self: stretch;
+  margin: 2px 0 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.week-progress-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Wrap between the parts, never inside one ("Supino reto com barra +5 kg" stays together). */
+.week-progress-part {
+  white-space: nowrap;
+}

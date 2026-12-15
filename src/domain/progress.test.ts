@@ -8,6 +8,7 @@ import {
   recordWorkoutIds,
   summarizeSession,
   summarizeSessions,
+  weekProgress,
   type Session,
 } from './progress'
 import { estimatedOneRepMax } from './calc'
@@ -155,5 +156,35 @@ describe('recentProgressions', () => {
   it('returns at most three exercises', () => {
     const many = new Map([1, 2, 3, 4].map((n) => [`e${n}`, sessions([10, 10 + n], n * 10)] as const))
     expect(recentProgressions(many).map((p) => p.exerciseId)).toEqual(['e4', 'e3', 'e2'])
+  })
+})
+
+describe('weekProgress', () => {
+  // the week of 5–11 January 2026, Monday first
+  const from = day(5)
+  const to = day(12)
+  const summaries = (list: [string, number, [number, number][]][]) => summarizeSessions(list.map(([id, d, sets]) => session(id, d, sets)))
+
+  it('counts the workouts, the record sessions and the largest load rise of the week', () => {
+    const bench = summaries([
+      ['a', 1, [[60, 8]]],
+      ['b', 6, [[65, 6]]],
+      ['c', 8, [[65, 8]]],
+    ])
+    const squat = summaries([
+      ['a', 2, [[80, 5]]],
+      ['b', 6, [[82.5, 5]]],
+    ])
+    const progress = weekProgress(new Map([['bench', bench], ['squat', squat]]), [day(1), day(2), day(6), day(8), day(12)], from, to)
+    expect(progress).toEqual({ workouts: 2, records: 3, jump: { exerciseId: 'bench', kg: 5 } })
+  })
+
+  it('has no records or jump for a first session or a lighter week', () => {
+    const fresh = summaries([['b', 6, [[50, 10]]]])
+    const lighter = summaries([
+      ['a', 1, [[70, 5]]],
+      ['b', 7, [[60, 5]]],
+    ])
+    expect(weekProgress(new Map([['fresh', fresh], ['lighter', lighter]]), [day(6), day(7)], from, to)).toEqual({ workouts: 2, records: 0, jump: undefined })
   })
 })
