@@ -13,19 +13,19 @@ interface Step {
 
 const STEPS: readonly Step[] = [
   { text: 'tour.welcome' },
-  { target: 'start', text: 'tour.start' },
+  { target: 'next', text: 'tour.start' },
   { target: 'routines', text: 'tour.routines' },
-  { text: 'tour.workout' },
+  { target: 'tab-workout', text: 'tour.workout' },
   { target: 'tab-history', text: 'tour.history' },
   { target: 'tab-exercises', text: 'tour.exercises' },
   { target: 'tab-settings', text: 'tour.settings' },
-  { target: 'first-steps', text: 'tour.end' },
+  { target: 'next', text: 'tour.end' },
 ]
 
 /** Without an account, the tour ends by asking for one (in Settings) so the history is kept safe. */
 const STEPS_NO_ACCOUNT: readonly Step[] = [
   ...STEPS.slice(0, -1),
-  { target: 'first-steps', text: 'tour.startHere' },
+  { target: 'next', text: 'tour.startHere' },
   { target: 'tab-settings', text: 'tour.account' },
 ]
 

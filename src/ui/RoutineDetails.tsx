@@ -48,7 +48,8 @@ export function RoutineDetails({
 }: {
   routine: Routine
   exerciseById: ReadonlyMap<string, Exercise>
-  onStart(): void
+  /** Left out while a workout is running (a start would load into it). */
+  onStart?: () => void
   onEdit(): void
   onDelete(): void
   onClose(): void
@@ -65,9 +66,11 @@ export function RoutineDetails({
           {days.length > 0 && ` · ${t('routines.plannedOn', { days: days.join(', ') })}`}
         </p>
         <RoutinePlan routine={routine} exerciseById={exerciseById} />
-        <button className="button primary large" onClick={onStart}>
-          {t('workout.start')}
-        </button>
+        {onStart && (
+          <button className="button primary large" onClick={onStart}>
+            {t('workout.start')}
+          </button>
+        )}
         <div className="button-row">
           <button className="button" onClick={onEdit}>
             <PencilIcon /> {t('routines.edit')}

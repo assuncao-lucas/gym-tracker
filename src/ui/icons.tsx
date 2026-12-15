@@ -3,6 +3,8 @@ import { DUMBBELL } from './dumbbell'
 
 /** Line icons for the tab bar, drawn in the current text colour so they follow the theme. */
 const PATHS: Record<TabId, React.ReactNode> = {
+  // a house
+  home: <path d="M3.5 11 12 4l8.5 7M6 9.2V20h4.5v-5.5h3V20H18V9.2" />,
   workout: DUMBBELL,
   // a calendar
   history: (

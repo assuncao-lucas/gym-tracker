@@ -143,6 +143,20 @@ export class Repo {
     )
   }
 
+  /** A workout's routines (those it was loaded from) and how many of its sets are done, of all. */
+  async workoutState(workoutId: string): Promise<{ routineIds: string[]; done: number; total: number }> {
+    const [wes, sets] = await Promise.all([
+      this.db.workoutExercises.where({ workoutId }).toArray(),
+      this.db.sets.where({ workoutId }).toArray(),
+    ])
+    const live = sets.filter(alive)
+    return {
+      routineIds: [...new Set(wes.filter(alive).sort(byOrder).map((we) => we.routineId).filter((id): id is string => !!id))],
+      done: live.filter(isDone).length,
+      total: live.length,
+    }
+  }
+
   /** Returns the workout in progress, starting one if there is none. */
   async startWorkout(): Promise<Workout> {
     return this.db.transaction('rw', this.db.workouts, async () => {

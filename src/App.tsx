@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { repo } from './data/instance'
 import type { MessageKey } from './i18n/en'
@@ -8,6 +9,7 @@ import { ExerciseProgressScreen } from './screens/ExerciseProgressScreen'
 import { ExercisesScreen } from './screens/ExercisesScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { HomeScreen } from './screens/HomeScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { TabIcon } from './ui/icons'
 import { TermsGate } from './ui/Terms'
@@ -18,6 +20,7 @@ import { DialogHost } from './ui/DialogHost'
 import { setHeaderSlot } from './ui/headerSlot'
 
 const TABS = [
+  { id: 'home', label: 'tab.home', Screen: HomeScreen },
   { id: 'workout', label: 'tab.workout', Screen: WorkoutScreen },
   { id: 'history', label: 'tab.history', Screen: HistoryScreen },
   { id: 'exercises', label: 'tab.exercises', Screen: ExercisesScreen },
@@ -29,14 +32,14 @@ export default function App() {
   // After an update the app reloads: back to the tab it was on, saying what changed.
   const [updated] = useState(takeUpdateResult)
   const [showUpdated, setShowUpdated] = useState(updated !== null)
-  const [tab, setTab] = useState<TabId>(updated?.tab ?? 'workout')
+  const [tab, setTab] = useState<TabId>(updated?.tab ?? 'home')
   // An exercise's progress page, shown over the current tab; Back returns to the tab.
   const [exerciseId, setExerciseId] = useState<string | null>(null)
   const current = TABS.find((x) => x.id === tab)!
   const [touring, setTouring] = useState(false)
 
   const startTour = useCallback(() => {
-    setTab('workout')
+    setTab('home')
     setExerciseId(null)
     window.scrollTo(0, 0)
     setTouring(true)
@@ -46,6 +49,12 @@ export default function App() {
     setTouring(false)
     window.scrollTo(0, 0)
   }, [])
+
+  // Opening the app with a workout running goes straight back to it.
+  useEffect(() => {
+    if (updated) return
+    void repo.activeWorkout().then((active) => active && setTab('workout'))
+  }, [updated])
 
   useEffect(() => {
     if (!showUpdated) return
@@ -114,7 +123,10 @@ export default function App() {
                 setExerciseId(null)
               }}
             >
-              <TabIcon tab={x.id} />
+              <span className="tab-icon-wrap">
+                <TabIcon tab={x.id} />
+                {x.id === 'workout' && <RunningBadge />}
+              </span>
               {t(x.label)}
             </button>
           ))}
@@ -126,4 +138,18 @@ export default function App() {
       </TourContext.Provider>
     </NavContext.Provider>
   )
+}
+
+/** On the Workout tab while a workout runs: its minutes so far, so a workout left open is noticed. */
+function RunningBadge() {
+  const workout = useLiveQuery(() => repo.activeWorkout(), [])
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!workout) return
+    const tick = setInterval(() => setNow(Date.now()), 15000)
+    return () => clearInterval(tick)
+  }, [workout])
+  if (!workout) return null
+  const minutes = Math.max(0, Math.floor((Math.max(now, workout.startedAt) - workout.startedAt) / 60000))
+  return <span className="tab-badge">{minutes}'</span>
 }

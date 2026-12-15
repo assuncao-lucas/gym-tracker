@@ -1,35 +1,22 @@
-import { UpdateNotice } from '../ui/UpdateNotice'
-import { InstallNotice } from '../ui/InstallGuide'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
-import { workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
 import { markPersonalRecords, personalRecords, recordTargets, summarizeSession, summarizeSessions, type PersonalRecords, type PrKind } from '../domain/progress'
-import { isDone, type Exercise, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
-import { requestSignUp, useAccount } from '../accountContext'
+import { isDone, type Exercise, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { NumberField, Sheet } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
-import { ChevronIcon, DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
+import { ChevronIcon, DumbbellIcon } from '../ui/icons'
 import { Cat } from '../ui/Cat'
-import { HeroNotes } from '../ui/HeroNotes'
-import { WeekProgressLine } from '../ui/WeekProgressLine'
-import { correctedText, parseCorrection } from '../ui/correction'
-import { useSync } from '../syncContext'
-import { DeleteRoutineSheet, RoutineEditor } from '../ui/RoutineEditor'
-import { RoutineImport, type ImportSource } from '../ui/RoutineImport'
-import { SheetImport } from '../ui/SheetImport'
 import { Prescription } from '../ui/Prescription'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
-import { filterByGroup, routinesForDay, startOfDay, weekdayName } from '../domain/weekdays'
-import { RoutineChips } from '../ui/RoutineChips'
-import { RoutineDetails, RoutinePlan } from '../ui/RoutineDetails'
-import { TodayCard, WeekPlanner } from '../ui/WeekPlan'
+import { routinesForDay, startOfDay } from '../domain/weekdays'
+import { RoutineDetails } from '../ui/RoutineDetails'
 import { unlockAudio } from '../bell'
 import { groupsFromLinks, linksFromSupersetIds, restSecondsAfter, restsAfter, roundDone, roundReady, supersetRounds } from '../domain/superset'
 import { askConfirm } from '../dialog'
@@ -37,220 +24,60 @@ import { blocksOf, doneToTop, exerciseDone, moveBlock } from '../domain/workoutO
 import { useToast } from '../ui/useToast'
 import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
+import { StartChooser } from './HomeScreen'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
   const workout = useLiveQuery(async () => (await repo.activeWorkout()) ?? null, [])
   // the workout just finished, whose summary is showing
   const [finished, setFinished] = useState<string>()
+  const { openTab } = useNav()
   if (workout === undefined) return null
   return (
     <>
-      {workout === null ? <StartScreen /> : <ActiveWorkout workout={workout} onFinished={setFinished} />}
-      {finished && <WorkoutSummary workoutId={finished} celebrate onClose={() => setFinished(undefined)} />}
+      {workout === null ? !finished && <NoWorkout /> : <ActiveWorkout workout={workout} onFinished={setFinished} />}
+      {finished && (
+        <WorkoutSummary
+          workoutId={finished}
+          celebrate
+          onClose={() => {
+            setFinished(undefined)
+            openTab('home')
+          }}
+        />
+      )}
     </>
   )
 }
 
-/**
- * The start screen's line, signed with a handwritten ":)". When the language has a handwritten
- * correction ("Bora [treinar|subir carga] hoje?"), the old word is struck through and the new one
- * written over it first.
- */
-function HeroLine({ text }: { text: string }) {
-  const c = parseCorrection(text)
-  const smile = (
-    <span className="hand-smile" aria-hidden="true">
-      :)
-    </span>
-  )
-  if (!c)
-    return (
-      <p className="hero-line">
-        {text}
-        {smile}
-      </p>
-    )
-  return (
-    <p className="hero-line" aria-label={correctedText(text)}>
-      <span aria-hidden="true">
-        {c.before}
-        <span className="pun">
-          <span className="pun-old">{c.old}</span>
-          <span className="pun-fix">{c.fix}</span>
-        </span>
-        {c.after}
-      </span>
-      {smile}
-    </p>
-  )
-}
-
-/** Whether the start screen's handwriting has played since the app was opened. */
-let introPlayed = false
-
-/**
- * Whether the start screen's handwriting plays (the correction, the log sheet): the first time the
- * screen shows after the app is opened; coming back to it later shows it already written. The cat
- * keeps lifting either way.
- */
-function useIntro(): boolean {
-  const [play] = useState(() => !introPlayed)
-  useEffect(() => {
-    introPlayed = true
-    localStorage.removeItem('gym-tracker.introDay') // the once-a-day flag of v0.11.0
-  }, [])
-  return play
-}
-
-/** No workout running: start an empty one, or one from a routine. */
-function StartScreen() {
+/** The Workout tab with no workout running: start one here, or go back to the start tab. */
+function NoWorkout() {
   const prefs = usePrefs()
   const { t } = prefs
+  const { openTab } = useNav()
   const routines = useLiveQuery(() => repo.listRoutines(), [], [])
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
-  // null: closed; 'new': creating; a routine: editing it
-  const [editing, setEditing] = useState<Routine | 'new' | null>(null)
-  // the import sheet (template, AI table, file), then the review of what it read
-  const [choosingImport, setChoosingImport] = useState(false)
-  const [importing, setImporting] = useState<ImportSource | null>(null)
-  const [deleting, setDeleting] = useState<Routine | null>(null)
-  // "Start workout" asks what to start: a free workout or one of the routines
-  const [choosingStart, setChoosingStart] = useState(false)
-  const [planning, setPlanning] = useState(false)
-  // the routine opened from a list (its summary, with Start, Edit and Delete)
-  const [viewingId, setViewingId] = useState<string>()
-  const viewing = routines.find((r) => r.id === viewingId)
-  // the muscle group the routine list shows (a routine is under each group it works)
-  const [group, setGroup] = useState<MuscleGroup>()
-  const filtered = filterByGroup(routines, exerciseById, group)
-  // today: the workouts already finished (to open their summary), and the planned routines not done yet
   const [dayStart] = useState(() => startOfDay(Date.now()))
   const finishedToday = useLiveQuery(() => repo.finishedSince(dayStart), [dayStart], [])
   const doneRoutineIds = new Set(finishedToday.flatMap((f) => f.routineIds))
   const today = routinesForDay(routines).filter((r) => !doneRoutineIds.has(r.id))
-  const doneToday = finishedToday.map((f) => ({
-    id: f.workout.id,
-    label: f.routineIds.map((id) => routines.find((r) => r.id === id)?.name).filter(Boolean).join(' + ') || t('firstSteps.free'),
-    startedAt: f.workout.startedAt,
-  }))
-  const [summaryOf, setSummaryOf] = useState<string>()
+  const [choosing, setChoosing] = useState(false)
+  const [viewingId, setViewingId] = useState<string>()
+  const viewing = routines.find((r) => r.id === viewingId)
   const startRoutine = (id: string) => void repo.startRoutine(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
-  const intro = useIntro()
-  // Nothing recorded yet: show where to start instead of the routines' explanation.
-  const newcomer = useLiveQuery(async () => (await repo.finishedWorkouts()).length === 0, [], false) && routines.length === 0
-  const account = useAccount()
-  const nav = useNav()
-  const signedOut = account.available && account.user === null && !account.termsNeeded
-
   return (
-    <div className="start-screen">
-      <UpdateNotice tab="workout" />
-      <BackupReminder />
-      <InstallNotice />
-      <div className={intro ? 'hero' : 'hero no-intro'}>
-        <div className="hero-art">
-          <Cat cat={prefs.cat} pose="lift" className="hero-cat" plates={1} />
-          <HeroNotes />
-        </div>
-        <HeroLine text={t('workout.heroLine')} />
-        <WeekProgressLine />
-      </div>
-      <TodayCard routines={today} done={doneToday} onOpen={(r) => setViewingId(r.id)} onStart={startRoutine} onOpenWorkout={setSummaryOf} />
-      <button className="button primary large" data-tour="start" onClick={() => setChoosingStart(true)}>
-        {t('workout.startNew')}
+    <div className="no-workout">
+      <Cat cat={prefs.cat} pose="sleep" className="no-workout-cat" />
+      <p className="no-workout-title">{t('workout.none')}</p>
+      <p className="muted">{t('workout.noneHint')}</p>
+      <button className="button primary large" onClick={() => setChoosing(true)}>
+        {t('home.choose')}
       </button>
-
-      <section>
-        {routines.length > 0 && (
-          <button className="button week-plan-button" onClick={() => setPlanning(true)}>
-            📅 {t('week.title')}
-          </button>
-        )}
-        <div className="section-header">
-          <h3 className="group-title">{t('routines.title')}</h3>
-          <div className="header-actions" data-tour="routines">
-            <button className="button small" onClick={() => setChoosingImport(true)}>
-              {t('routines.import')}
-            </button>
-            <button className="button small" onClick={() => setEditing('new')}>
-              + {t('routines.new')}
-            </button>
-          </div>
-        </div>
-        {newcomer ? (
-          <div className="first-steps" data-tour="first-steps">
-            <p className="first-steps-title">{t('firstSteps.title')}</p>
-            {signedOut && (
-              <button
-                className="card first-step"
-                onClick={() => {
-                  requestSignUp()
-                  nav.openTab('settings')
-                }}
-              >
-                <span className="first-step-icon" aria-hidden="true">👤</span>
-                <span>
-                  <strong>{t('firstSteps.account')}</strong>
-                  <span className="muted small">{t('firstSteps.accountHint')}</span>
-                </span>
-              </button>
-            )}
-            <button className="card first-step" onClick={() => setChoosingImport(true)}>
-              <span className="first-step-icon" aria-hidden="true">📄</span>
-              <span>
-                <strong>{t('firstSteps.import')}</strong>
-                <span className="muted small">{t('firstSteps.importHint')}</span>
-              </span>
-            </button>
-            <button className="card first-step" onClick={() => setEditing('new')}>
-              <span className="first-step-icon" aria-hidden="true">📝</span>
-              <span>
-                <strong>{t('firstSteps.routine')}</strong>
-                <span className="muted small">{t('firstSteps.routineHint')}</span>
-              </span>
-            </button>
-            <button className="card first-step" onClick={() => void repo.startWorkout()}>
-              <span className="first-step-icon" aria-hidden="true">🏋️</span>
-              <span>
-                <strong>{t('firstSteps.free')}</strong>
-                <span className="muted small">{t('firstSteps.freeHint')}</span>
-              </span>
-            </button>
-          </div>
-        ) : (
-          routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>
-        )}
-        <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
-        <ul className="routine-list">
-          {filtered.routines.map((r) => (
-            <li key={r.id} className="card routine-card">
-              <div className="card-header">
-                <h2>
-                  <button className="link-button" onClick={() => setViewingId(r.id)}>
-                    {r.name}
-                  </button>
-                </h2>
-                <button className="button primary small" onClick={() => startRoutine(r.id)}>
-                  {t('routines.start')}
-                </button>
-              </div>
-              <RoutinePlan routine={r} exerciseById={exerciseById} />
-              <div className="routine-card-footer">
-                <button className="icon-button" onClick={() => setEditing(r)} aria-label={t('routines.edit')}>
-                  <PencilIcon />
-                </button>
-                <button className="icon-button danger-text" onClick={() => setDeleting(r)} aria-label={t('routines.delete')}>
-                  <TrashIcon />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {choosingStart && (
+      <button className="button large" onClick={() => openTab('home')}>
+        {t('workout.toHome')}
+      </button>
+      {choosing && (
         <StartChooser
           routines={routines}
           today={today}
@@ -258,159 +85,21 @@ function StartScreen() {
           onFree={() => void repo.startWorkout()}
           onRoutine={startRoutine}
           onOpen={(r) => setViewingId(r.id)}
-          onImport={() => {
-            setChoosingStart(false)
-            setChoosingImport(true)
-          }}
-          onNewRoutine={() => {
-            setChoosingStart(false)
-            setEditing('new')
-          }}
-          onClose={() => setChoosingStart(false)}
+          onImport={() => openTab('home')}
+          onNewRoutine={() => openTab('home')}
+          onClose={() => setChoosing(false)}
         />
       )}
-      {choosingImport && (
-        <SheetImport
-          onClose={() => setChoosingImport(false)}
-          onImport={(source) => {
-            setChoosingImport(false)
-            setImporting(source)
-          }}
-        />
-      )}
-      {importing && <RoutineImport source={importing} onClose={() => setImporting(null)} />}
-      {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
-      {planning && <WeekPlanner routines={routines} onOpen={(r) => setViewingId(r.id)} onClose={() => setPlanning(false)} />}
       {viewing && (
         <RoutineDetails
           routine={viewing}
           exerciseById={exerciseById}
           onStart={() => startRoutine(viewing.id)}
-          onEdit={() => {
-            setViewingId(undefined)
-            setEditing(viewing)
-          }}
-          onDelete={() => {
-            setViewingId(undefined)
-            setDeleting(viewing)
-          }}
+          onEdit={() => openTab('home')}
+          onDelete={() => openTab('home')}
           onClose={() => setViewingId(undefined)}
         />
       )}
-      {editing && (
-        <RoutineEditor routine={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
-      )}
-      {deleting && <DeleteRoutineSheet routine={deleting} onClose={() => setDeleting(null)} onDeleted={() => setDeleting(null)} />}
-    </div>
-  )
-}
-
-/** What "Start workout" starts: a free workout (on top, highlighted) or one of the routines. */
-function StartChooser({
-  routines,
-  today,
-  exerciseById,
-  onFree,
-  onRoutine,
-  onOpen,
-  onImport,
-  onNewRoutine,
-  onClose,
-}: {
-  routines: Routine[]
-  today: Routine[]
-  exerciseById: Map<string, Exercise>
-  onFree(): void
-  onRoutine(id: string): void
-  onOpen(routine: Routine): void
-  onImport(): void
-  onNewRoutine(): void
-  onClose(): void
-}) {
-  const prefs = usePrefs()
-  const { t } = prefs
-  const [day] = useState(() => new Date().getDay())
-  const [group, setGroup] = useState<MuscleGroup>()
-  // today's planned routines first, the others below, by muscle group like the start screen
-  const filtered = filterByGroup(routines.filter((r) => !today.includes(r)), exerciseById, group)
-  const others = filtered.routines
-  const item = (r: Routine) => {
-    const names = r.exerciseIds.map((id) => exerciseById.get(id)).filter((e): e is Exercise => !!e)
-    return (
-      <li key={r.id}>
-      <div className="card start-chooser-routine">
-          <button type="button" className="start-chooser-open" onClick={() => onOpen(r)}>
-            <strong>{r.name}</strong>
-            <span className="muted small">
-              {t(names.length === 1 ? 'startChooser.oneExercise' : 'startChooser.exercises', { count: names.length })}
-              {names.length > 0 && ` · ${names.slice(0, 3).map((e) => prefs.exName(e)).join(', ')}${names.length > 3 ? '…' : ''}`}
-            </span>
-          </button>
-          <button type="button" className="button primary small" onClick={() => onRoutine(r.id)}>
-            {t('routines.start')}
-          </button>
-        </div>
-      </li>
-    )
-  }
-  return (
-    <Sheet title={t('workout.startNew')} onClose={onClose}>
-      <div className="start-chooser">
-        <button className="card first-step start-free" onClick={onFree}>
-          <span className="first-step-icon" aria-hidden="true">🏋️</span>
-          <span>
-            <strong>{t('firstSteps.free')}</strong>
-            <span className="small">{t('firstSteps.freeHint')}</span>
-          </span>
-        </button>
-        {today.length > 0 && (
-          <>
-            <p className="first-steps-title">
-              {t('week.today')}, {weekdayName(prefs.lang, day)}
-            </p>
-            <ul className="start-chooser-list">{today.map(item)}</ul>
-          </>
-        )}
-        {(others.length > 0 || routines.length === 0) && <p className="first-steps-title">{t(today.length > 0 ? 'startChooser.otherRoutines' : 'startChooser.routines')}</p>}
-        <RoutineChips groups={filtered.groups} shown={filtered.shown} onChange={setGroup} />
-        {routines.length === 0 ? (
-          <>
-            <p className="muted small">{t('startChooser.noRoutines')}</p>
-            <div className="button-row">
-              <button className="button" onClick={onImport}>
-                {t('routines.import')}
-              </button>
-              <button className="button" onClick={onNewRoutine}>
-                + {t('routines.new')}
-              </button>
-            </div>
-          </>
-        ) : (
-          others.length > 0 && <ul className="start-chooser-list">{others.map(item)}</ul>
-        )}
-      </div>
-    </Sheet>
-  )
-}
-
-/** A nudge to save a backup when finished workouts exist only on this phone. */
-function BackupReminder() {
-  const { t, lastBackupAt } = usePrefs()
-  const { openTab } = useNav()
-  // A workout already synced to the account is as safe as one in a backup file.
-  const { lastSyncAt } = useSync().status
-  const safeUntil = Math.max(lastBackupAt ?? 0, lastSyncAt ?? 0) || undefined
-  const count = useLiveQuery(async () => {
-    const finished = (await repo.finishedWorkouts()).map((w) => w.finishedAt!)
-    return workoutsNeedingBackup(finished, safeUntil, Date.now())
-  }, [safeUntil])
-  if (!count) return null
-  return (
-    <div className="notice" role="status">
-      <p>{t('backup.reminder', { count })}</p>
-      <button className="button small" onClick={() => openTab('settings')}>
-        {t('backup.reminderAction')}
-      </button>
     </div>
   )
 }

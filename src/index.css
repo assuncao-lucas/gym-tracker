@@ -4093,3 +4093,127 @@ textarea {
 .week-progress-part {
   white-space: nowrap;
 }
+
+/* ---- home tab ------------------------------------------------------------ */
+
+.tab-icon-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+/* the minutes of a running workout, on the Workout tab */
+.tab-badge {
+  position: absolute;
+  top: -4px;
+  left: 18px;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.next-card {
+  display: grid;
+  gap: 10px;
+}
+
+.next-routine {
+  justify-self: start;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.next-note,
+.next-running {
+  margin: 0;
+}
+
+.next-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.next-links .link-button {
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.steps-card {
+  border: 1.5px solid var(--accent);
+}
+
+.steps {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 10px;
+  opacity: 0.55;
+}
+
+.step.current {
+  opacity: 1;
+}
+
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.step.current .step-number {
+  background: var(--accent);
+  color: #fff;
+}
+
+.step-body {
+  display: grid;
+  gap: 2px;
+}
+
+.step-body .button-row {
+  margin-top: 8px;
+}
+
+.no-workout {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-top: 24px;
+  text-align: center;
+}
+
+.no-workout p {
+  margin: 0;
+}
+
+.no-workout .button {
+  width: 100%;
+}
+
+.no-workout-cat {
+  width: 140px;
+  height: 110px;
+}
+
+.no-workout-title {
+  font-size: 19px;
+  font-weight: 600;
+}
