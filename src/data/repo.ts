@@ -294,6 +294,82 @@ export class Repo {
     })
   }
 
+  /**
+   * Swaps an exercise of the workout for another one (the machine is taken). With no set done, the
+   * entry just changes exercise: its sets (how many, their reps and drops) and prescription stay, at
+   * the new exercise's loads of last time (empty without any). With sets done, those stay with the
+   * old exercise, for its history and records, and the sets still to do move to a new entry of the
+   * new exercise, right after it, or right after its superset: a superset's rounds pair sets by
+   * position, so the new one goes on its own. The routine is not changed. The new exercise may
+   * already be in the workout (done now, here, as well): it then has two entries. Returns the entry
+   * that now holds the new exercise.
+   */
+  async swapWorkoutExercise(workoutExerciseId: string, exerciseId: string): Promise<WorkoutExercise | undefined> {
+    return this.db.transaction('rw', [this.db.workoutExercises, this.db.sets], async () => {
+      const we = await this.db.workoutExercises.get(workoutExerciseId)
+      if (!alive(we)) return undefined
+      if (we.exerciseId === exerciseId) return we
+      const all = await this.workoutExercises(we.workoutId)
+      const sets = (await this.db.sets.where({ workoutExerciseId }).toArray()).filter(alive).sort(byOrder)
+      // a set and its drops go together (one check)
+      const groups: SetEntry[][] = []
+      for (const s of sets) {
+        const last = groups.at(-1)
+        if (s.drop && last) last.push(s)
+        else groups.push([s])
+      }
+      const done = groups.filter((g) => g.every((s) => !s.pending))
+      const toDo = groups.filter((g) => g.some((s) => s.pending))
+      // the new exercise's loads of last time, set by set, each with its drops
+      const rounds: { set: SetEntry; drops: SetEntry[] }[] = []
+      for (const p of await this.previousSets(exerciseId, we.workoutId)) {
+        if (p.drop && rounds.length) rounds[rounds.length - 1].drops.push(p)
+        else rounds.push({ set: p, drops: [] })
+      }
+      const load = (i: number, k: number) => {
+        const round = rounds[Math.min(i, rounds.length - 1)]
+        return (k === 0 ? round?.set.weightKg : round?.drops[k - 1]?.weightKg) ?? 0
+      }
+      // the prescription stays, without the old exercise's planned loads
+      const target = we.target && (({ weightsPlan: _old, ...rest }) => rest)(we.target)
+      const now = Date.now()
+      const move = async (holder: WorkoutExercise) => {
+        let order = 0
+        for (const [i, group] of toDo.entries()) {
+          for (const [k, s] of group.entries()) {
+            await this.db.sets.update(s.id, { workoutExerciseId: holder.id, exerciseId, weightKg: load(i, k), order: order++, updatedAt: now })
+          }
+        }
+      }
+      if (done.length === 0) {
+        const swapped: WorkoutExercise = { ...we, exerciseId, target, updatedAt: now }
+        await this.db.workoutExercises.put(swapped)
+        await move(swapped)
+        return swapped
+      }
+      const links = linksFromSupersetIds(all)
+      let at = all.findIndex((x) => x.id === we.id)
+      while (links[at]) at++
+      const fresh: WorkoutExercise = {
+        id: newId(),
+        workoutId: we.workoutId,
+        exerciseId,
+        order: 0,
+        ...(target && { target }),
+        ...(we.routineId && { routineId: we.routineId }),
+        updatedAt: now,
+      }
+      const ordered = [...all]
+      ordered.splice(at + 1, 0, fresh)
+      for (const [order, x] of ordered.entries()) {
+        if (x === fresh) await this.db.workoutExercises.add({ ...fresh, order })
+        else if (x.order !== order) await this.db.workoutExercises.update(x.id, { order, updatedAt: now })
+      }
+      await move(fresh)
+      return { ...fresh, order: at + 1 }
+    })
+  }
+
   // ---- sets ---------------------------------------------------------------
 
   /**
@@ -363,16 +439,16 @@ export class Repo {
       const sessions = await this.exerciseSessions(we.exerciseId)
       before.set(we.exerciseId, sessions.filter((s) => s.date < workout.startedAt))
     }
-    return summarizeWorkout(
-      workout,
-      wes.flatMap((we) => {
-        const exercise = byId.get(we.exerciseId)
-        if (!exercise) return []
-        const mine = sets.filter((s) => s.workoutExerciseId === we.id && isDone(s))
-        return [{ exerciseId: we.exerciseId, muscleGroup: exercise.muscleGroup, sets: mine }]
-      }),
-      before,
-    )
+    // an exercise done in two places (swapped in while already in the workout) counts once
+    const entries = new Map<string, { exerciseId: string; muscleGroup: MuscleGroup; sets: SetEntry[] }>()
+    for (const we of wes) {
+      const exercise = byId.get(we.exerciseId)
+      if (!exercise) continue
+      const entry = entries.get(we.exerciseId) ?? { exerciseId: we.exerciseId, muscleGroup: exercise.muscleGroup, sets: [] }
+      entries.set(we.exerciseId, entry)
+      entry.sets.push(...sets.filter((s) => s.workoutExerciseId === we.id && isDone(s)))
+    }
+    return summarizeWorkout(workout, [...entries.values()], before)
   }
 
   /** The exercises with the most recent records, for the start screen (see recentProgressions). */

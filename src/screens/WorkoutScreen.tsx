@@ -35,6 +35,7 @@ import { askConfirm } from '../dialog'
 import { blocksOf, doneToTop, exerciseDone, moveBlock } from '../domain/workoutOrder'
 import { useToast } from '../ui/useToast'
 import { setWorkoutHelpOpen } from '../ui/workoutHelp'
+import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -1223,6 +1224,55 @@ function CollapseToggle({ collapsed, name, onToggle }: { collapsed: boolean; nam
   )
 }
 
+/**
+ * "Swap": another exercise instead of this one, e.g. when the machine is taken (see
+ * Repo.swapWorkoutExercise), once confirmed. With sets done, the new exercise gets a card of its
+ * own, and the screen goes to it.
+ */
+function SwapButton({ member, workoutExercises }: { member: Member; workoutExercises: WorkoutExercise[] }) {
+  const prefs = usePrefs()
+  const { t } = prefs
+  const [open, setOpen] = useState(false)
+  const inWorkout = new Set(workoutExercises.map((we) => we.exerciseId))
+  const hasDone = member.sets.some((s) => !s.pending)
+  return (
+    <>
+      <button className="button small swap-exercise" onClick={() => setOpen(true)}>
+        {t('swap.button')}
+      </button>
+      {open &&
+        // on the page, not in the card: touches in the sheet must not reach the card's hold-to-drag
+        createPortal(
+          <SwapExerciseSheet
+            exercise={member.exercise}
+            inWorkout={inWorkout}
+            hasDone={hasDone}
+            onClose={() => setOpen(false)}
+            onPick={async (exerciseId, created) => {
+              if (!created) {
+                const from = prefs.exName(member.exercise)
+                const picked = (await repo.listExercises()).find((e) => e.id === exerciseId)
+                const to = picked ? prefs.exName(picked) : ''
+                const message = [
+                  t('swap.confirm', { from, to }),
+                  hasDone && t('swap.doneStay', { name: from }),
+                  inWorkout.has(exerciseId) && t('swap.alsoThere', { name: to }),
+                ]
+                  .filter(Boolean)
+                  .join('\n\n')
+                if (!(await askConfirm(message, { confirmLabel: t('swap.button') }))) return
+              }
+              const swapped = await repo.swapWorkoutExercise(member.workoutExercise.id, exerciseId)
+              setOpen(false)
+              if (swapped && swapped.id !== member.workoutExercise.id) setTimeout(() => follow(swapped.id, 120), 350)
+            }}
+          />,
+          document.body,
+        )}
+    </>
+  )
+}
+
 /** Removes an exercise from the workout (asking first when it has sets). */
 async function removeFromWorkout(member: Member, name: string, t: ReturnType<typeof usePrefs>['t']) {
   if (member.sets.length === 0 || (await askConfirm(t('workout.confirmRemoveExercise', { name }), { confirmLabel: t('common.remove') }))) {
@@ -1276,6 +1326,7 @@ function ExerciseCard({
             {name}
           </button>
         </h2>
+        {!collapsed && !done && <SwapButton member={member} workoutExercises={workoutExercises} />}
         {!collapsed && (
           <button className="button small danger-text" onClick={() => void removeFromWorkout(member, name, t)}>
             {t('workout.removeExercise')}
@@ -1421,6 +1472,7 @@ function SupersetCard({
               </button>
             </h3>
             {/* in a superset, an exercise only leaves it; out of it, it can be removed from the workout */}
+            {!collapsed && !done && <SwapButton member={m} workoutExercises={workoutExercises} />}
             {!collapsed && !done && (
               <button className="button small leave-superset" onClick={() => onLeave(m.workoutExercise.id, slotId)}>
                 {t('superset.leave')}

@@ -3932,6 +3932,24 @@ textarea {
   text-align: right;
 }
 
+/* Swap an exercise (the machine is taken): a plain word, like Remove, so the name keeps its room */
+.button.swap-exercise {
+  flex: none;
+  padding: 4px 6px;
+  background: none;
+  border-color: transparent;
+  color: var(--accent);
+}
+
+/* in the swap list, an exercise already in the workout: shaded, and still a choice */
+.list-row.in-workout {
+  opacity: 0.55;
+}
+
+.superset-member-head .button.swap-exercise {
+  font-size: 13px;
+}
+
 /* signing out (keep or remove the data) and another account's data on the phone */
 .sign-out-choice {
   display: flex;

@@ -167,6 +167,119 @@ describe('Repo backup', () => {
   })
 })
 
+describe('Repo.swapWorkoutExercise', () => {
+  /** A finished workout with these sets of an exercise ([weight, reps, drop?]). */
+  async function history(exercise: string, sets: [number, number, boolean?][]) {
+    const w = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(w.id, exercise)
+    for (const [weightKg, reps, drop] of sets) {
+      const s = drop ? await repo.addDropAfter((await repo.workoutSets(w.id)).at(-1)!.id, 2.5) : await repo.addSet(we.id)
+      await repo.updateSet(s!.id, { weightKg, reps })
+      await repo.setDone(s!.id, true)
+    }
+    await repo.finishWorkout(w.id)
+  }
+
+  /** A workout with an exercise and pending sets ([weight, reps]), the first `done` of them ticked. */
+  async function planned(workoutId: string, exercise: string, sets: [number, number][], done = 0) {
+    const we = await repo.addExerciseToWorkout(workoutId, exercise)
+    for (const [i, [weightKg, reps]] of sets.entries()) {
+      const s = await repo.addSet(we.id)
+      await repo.updateSet(s.id, { weightKg, reps })
+      if (i < done) await repo.setDone(s.id, true)
+    }
+    return we
+  }
+
+  const rows = async (workoutId: string) => {
+    const [wes, sets] = await Promise.all([repo.workoutExercises(workoutId), repo.workoutSets(workoutId)])
+    return wes.map((we) => ({
+      exerciseId: we.exerciseId,
+      supersetId: we.supersetId,
+      sets: sets.filter((s) => s.workoutExerciseId === we.id).map((s) => [s.exerciseId === we.exerciseId, s.weightKg, s.reps, !!s.pending]),
+    }))
+  }
+
+  it('with no set done, the entry changes exercise: same sets and reps, at its loads of last time', async () => {
+    const bench = await exerciseId('benchPress')
+    const incline = await exerciseId('inclineBenchPress')
+    await history(incline, [[30, 10], [32.5, 8], [20, 10, true]])
+    const w = await repo.startWorkout()
+    const we = await planned(w.id, bench, [[80, 10], [80, 8], [80, 6]])
+    await repo.workoutExercises(w.id).then((list) => repo.db.workoutExercises.update(list[0].id, { target: { sets: 3, restSeconds: 90, weightsPlan: [80] } }))
+
+    const swapped = await repo.swapWorkoutExercise(we.id, incline)
+    expect(swapped?.id).toBe(we.id)
+    expect(await rows(w.id)).toEqual([
+      { exerciseId: incline, supersetId: undefined, sets: [[true, 30, 10, true], [true, 32.5, 8, true], [true, 32.5, 6, true]] },
+    ])
+    // the prescription stays, without the old exercise's planned loads
+    expect((await repo.workoutExercises(w.id))[0].target).toEqual({ sets: 3, restSeconds: 90 })
+  })
+
+  it('without history, the loads are left empty; an exercise already in the workout gets a second entry', async () => {
+    const bench = await exerciseId('benchPress')
+    const fly = await exerciseId('dumbbellFly')
+    const w = await repo.startWorkout()
+    const we = await planned(w.id, bench, [[80, 10]])
+    await planned(w.id, fly, [[14, 12]])
+    await repo.swapWorkoutExercise(we.id, fly)
+    expect(await rows(w.id)).toEqual([
+      { exerciseId: fly, supersetId: undefined, sets: [[true, 0, 10, true]] },
+      { exerciseId: fly, supersetId: undefined, sets: [[true, 14, 12, true]] },
+    ])
+    // done in both places, it counts once in the summary
+    const sets = await repo.workoutSets(w.id)
+    await repo.updateSet(sets[0].id, { weightKg: 12 })
+    await repo.setManyDone(sets.map((s) => s.id), true)
+    await repo.finishWorkout(w.id)
+    const summary = await repo.workoutSummary(w.id)
+    expect(summary?.exercises).toHaveLength(1)
+    expect(summary?.sets).toBe(2)
+  })
+
+  it('with sets done, those stay; the sets to do move to the new exercise, right after it', async () => {
+    const bench = await exerciseId('benchPress')
+    const incline = await exerciseId('inclineBenchPress')
+    const squat = await exerciseId('squat')
+    await history(incline, [[30, 10]])
+    const w = await repo.startWorkout()
+    const we = await planned(w.id, bench, [[80, 10], [80, 8], [80, 6]], 1)
+    await planned(w.id, squat, [[100, 5]])
+
+    const fresh = await repo.swapWorkoutExercise(we.id, incline)
+    expect(fresh?.id).not.toBe(we.id)
+    expect(await rows(w.id)).toEqual([
+      { exerciseId: bench, supersetId: undefined, sets: [[true, 80, 10, false]] },
+      { exerciseId: incline, supersetId: undefined, sets: [[true, 30, 8, true], [true, 30, 6, true]] },
+      { exerciseId: squat, supersetId: undefined, sets: [[true, 100, 5, true]] },
+    ])
+  })
+
+  it('in a superset with sets done, the new exercise goes on its own, after the superset', async () => {
+    const bench = await exerciseId('benchPress')
+    const fly = await exerciseId('dumbbellFly')
+    const incline = await exerciseId('inclineBenchPress')
+    const squat = await exerciseId('squat')
+    const w = await repo.startWorkout()
+    const a = await planned(w.id, bench, [[80, 10], [80, 8]], 1)
+    await planned(w.id, fly, [[14, 12], [14, 12]], 1)
+    await planned(w.id, squat, [[100, 5]])
+    await repo.linkWithNext(a.id, true)
+    const supersetId = (await repo.workoutExercises(w.id))[0].supersetId
+
+    await repo.swapWorkoutExercise(a.id, incline)
+    const after = await rows(w.id)
+    expect(after.map((r) => [r.exerciseId, r.supersetId])).toEqual([
+      [bench, supersetId],
+      [fly, supersetId],
+      [incline, undefined],
+      [squat, undefined],
+    ])
+    expect(after[2].sets).toEqual([[true, 0, 8, true]])
+  })
+})
+
 describe('Repo planned sets and routines', () => {
   it('only ticked-off sets count: finishing drops the planned ones', async () => {
     const bench = await exerciseId('benchPress')
