@@ -238,6 +238,15 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 
    Then the same setup on `pump` and a release.
 
+## Next (priority): the cats dress up for holidays (user, 2026-12-15)
+
+For Christmas (the coming week), every cat wears a Santa hat; the idea extends to other holidays. It is scheduled: on given dates the cats change by themselves, with no release needed then.
+
+- **What changes:** an accessory drawn over the cat (SVG, like the cats), in every pose (face, lift, sleep) and every place (start screen, workout panel, records, summary, tour, Settings, podium). The coats stay.
+- **Calendar:** a table of holidays with start and end dates (fixed dates, or computed from Easter for the moving ones: Carnival, Easter), checked against the phone's date; the latest release carries the whole year, so nothing has to be published on the day.
+- **Christmas first:** Santa hat; the other holidays and their accessories to decide (ideas: New Year party hat, Carnival mask, Easter bunny ears, Festa Junina straw hat, Halloween witch hat).
+- To decide: the Christmas dates, which other holidays, and whether Settings gets a switch to turn the costumes off.
+
 ## Next: feedback from the first real workout (2026-12-12)
 
 Done in v0.12.1: Finish also at the bottom of the workout; set fields saved while typing and when the
