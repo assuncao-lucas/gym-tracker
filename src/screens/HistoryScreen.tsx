@@ -155,7 +155,7 @@ function HistoryCard({
       </div>
       <p className="muted small">
         {prefs.time(w.startedAt)} · {t('history.duration', { minutes })} · {t('history.sets', { count: sets.length })}{' '}
-        · {t('history.volume', { volume: prefs.weight(volumeKg(sets), 0) })}
+        · {t('history.volume', { volume: prefs.weight(volumeKg(sets)) })}
       </p>
       <ul className="history-exercises">
         {data.workoutExercises

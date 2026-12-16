@@ -18,14 +18,16 @@ export interface SessionSummary extends Session {
   /** Best estimated one-rep max over the sets, and the set that gave it. */
   bestE1rmKg: number
   bestE1rmSet: Lift
+  /** The most weight × reps in one set. */
+  bestSetKg: number
   volumeKg: number
 }
 
-export const METRICS = ['e1rm', 'topWeight', 'volume'] as const
+export const METRICS = ['e1rm', 'topWeight', 'bestSet', 'volume'] as const
 export type Metric = (typeof METRICS)[number]
 
 export function metricValue(s: SessionSummary, metric: Metric): number {
-  return metric === 'e1rm' ? s.bestE1rmKg : metric === 'topWeight' ? s.topWeightKg : s.volumeKg
+  return metric === 'e1rm' ? s.bestE1rmKg : metric === 'topWeight' ? s.topWeightKg : metric === 'bestSet' ? s.bestSetKg : s.volumeKg
 }
 
 /** Returns undefined for a session with no completed sets. */
@@ -45,6 +47,7 @@ export function summarizeSession(session: Session): SessionSummary | undefined {
     topWeightReps: top.reps,
     bestE1rmKg: estimatedOneRepMax(best.weightKg, best.reps),
     bestE1rmSet: best,
+    bestSetKg: Math.max(...sets.map((s) => s.weightKg * s.reps)),
     volumeKg: volumeKg(sets),
   }
 }

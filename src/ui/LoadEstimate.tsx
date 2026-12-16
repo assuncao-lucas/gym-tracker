@@ -39,7 +39,7 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
           <NumberField
             ariaLabel={`${t('estimate.base')} (${unit})`}
             value={toDisplayWeight(baseKg, unit)}
-            format={(v) => prefs.num(v, 1)}
+            format={(v) => prefs.num(v)}
             onCommit={(v) => {
               setManualKg(fromDisplayWeight(v, unit))
               setBase('manual')
@@ -63,7 +63,7 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
               <tr key={reps}>
                 <td>{reps}</td>
                 <td className="num strong">
-                  {prefs.num(roundToStep(toDisplayWeight(weightForReps(baseKg, reps), unit), step), 1)} {unit}
+                  {prefs.num(roundToStep(toDisplayWeight(weightForReps(baseKg, reps), unit), step))} {unit}
                 </td>
                 <td className="num muted">{prefs.num(Math.round((100 * weightForReps(baseKg, reps)) / baseKg), 0)}%</td>
               </tr>
@@ -73,7 +73,7 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
       ) : (
         <p className="muted small">{t('estimate.enter')}</p>
       )}
-      <p className="muted small">{t('estimate.help', { step: `${prefs.num(step, 1)}\u00a0${unit}` })}</p>
+      <p className="muted small">{t('estimate.help', { step: `${prefs.num(step)}\u00a0${unit}` })}</p>
     </section>
   )
 }

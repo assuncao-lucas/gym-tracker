@@ -57,7 +57,7 @@ export function HeroNotes() {
     ? progressions.slice(0, MAX_ROWS).map((p) => ({
         key: p.exerciseId,
         label: names.get(p.exerciseId) ?? '',
-        loads: p.values.map((v) => prefs.num(toDisplayWeight(v.weightKg, unit), 1) + (v.reps ? `×${v.reps}` : '')),
+        loads: p.values.map((v) => prefs.num(toDisplayWeight(v.weightKg, unit)) + (v.reps ? `×${v.reps}` : '')),
       }))
     : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: unit === 'lb' ? row.lb : row.kg }))
 

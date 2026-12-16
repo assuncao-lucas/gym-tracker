@@ -55,13 +55,12 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   const start = rangeStart(range)
   const inRange = summaries.filter((s) => s.date >= start)
   const display = (kg: number) => toDisplayWeight(kg, unit)
-  const decimals = metric === 'volume' ? 0 : 1
   const compact = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
   const shortDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' })
   const monthYear = new Intl.DateTimeFormat(lang, { month: 'short', year: '2-digit' })
   const fullDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' })
   const metricName = t(`progress.metric.${metric}`)
-  const helpKey = metric === 'e1rm' ? 'progress.e1rmHelp' : metric === 'topWeight' ? 'progress.topWeightHelp' : 'progress.volumeHelp'
+  const helpKey = metric === 'e1rm' ? 'progress.e1rmHelp' : metric === 'topWeight' ? 'progress.topWeightHelp' : metric === 'bestSet' ? 'progress.bestSetHelp' : 'progress.volumeHelp'
 
   const addToWorkout = async () => {
     await repo.addExerciseToActiveWorkout(exercise.id)
@@ -118,7 +117,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 {records.bestE1rm && (
                   <div className="stat-tile">
                     <span className="stat-label">{t('progress.pr.e1rm')}</span>
-                    <span className="stat-value">{prefs.weight(records.bestE1rm.valueKg, 1)}</span>
+                    <span className="stat-value">{prefs.weight(records.bestE1rm.valueKg)}</span>
                     <span className="stat-sub">
                       {prefs.weight(records.bestE1rm.set.weightKg)} {t('progress.repsShort', { reps: records.bestE1rm.set.reps })}
                     </span>
@@ -127,7 +126,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 {records.mostVolume && (
                   <div className="stat-tile">
                     <span className="stat-label">{t('progress.pr.volume')}</span>
-                    <span className="stat-value">{prefs.weight(records.mostVolume.volumeKg, 0)}</span>
+                    <span className="stat-value">{prefs.weight(records.mostVolume.volumeKg)}</span>
                     <span className="stat-sub">{shortDate.format(records.mostVolume.date)}</span>
                   </div>
                 )}
@@ -157,8 +156,8 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 <LineChart
                   points={byDay(inRange.map((s) => ({ x: s.date, y: display(metricValue(s, metric)) })))}
                   ariaLabel={`${t('progress.chartTitle', { metric: metricName })} (${unit})`}
-                  formatY={(v) => `${prefs.num(v, decimals)}\u00a0${unit}`}
-                  formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v, 1))}
+                  formatY={(v) => `${prefs.num(v)}\u00a0${unit}`}
+                  formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v))}
                   formatAxisX={(x, span) => (span > 300 * 86400000 ? monthYear : shortDate).format(x)}
                   formatDate={(x) => fullDate.format(x)}
                 />
@@ -195,7 +194,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                           )}
                         </td>
                         <td>{summarizeSets(s.sets, (kg) => prefs.weight(kg))}</td>
-                        <td className="num nowrap">{prefs.num(display(metricValue(s, metric)), decimals)}</td>
+                        <td className="num nowrap">{prefs.num(display(metricValue(s, metric)))}</td>
                       </tr>
                     ))}
                   </tbody>

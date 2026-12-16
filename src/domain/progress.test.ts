@@ -30,6 +30,8 @@ describe('summarizeSession', () => {
     expect(s.bestE1rmSet).toEqual({ weightKg: 90, reps: 5 })
     expect(s.volumeKg).toBe(80 * 8 + 90 * 3 + 90 * 5 + 70 * 12)
     expect(metricValue(s, 'topWeight')).toBe(90)
+    // the best set by weight × reps is not the heaviest one: 70 × 12 beats 90 × 5
+    expect(metricValue(s, 'bestSet')).toBe(840)
   })
 
   it('ignores 0-rep sets and returns undefined when none are left', () => {

@@ -41,7 +41,7 @@ export function WeekProgressLine() {
   const recordsAt = records > 0 ? parts.length : -1
   if (records > 0) parts.push(t(records === 1 ? 'progress.week.records.one' : 'progress.week.records', { count: records }))
   const name = jump && data.names.get(jump.exerciseId)
-  if (jump && name) parts.push(t('progress.week.jump', { name, weight: prefs.weight(jump.kg, 1) }))
+  if (jump && name) parts.push(t('progress.week.jump', { name, weight: prefs.weight(jump.kg) }))
 
   return (
     <button className="week-progress" onClick={() => openTab('history')}>

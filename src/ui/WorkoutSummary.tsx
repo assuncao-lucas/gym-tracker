@@ -74,7 +74,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
   const { summary, names, offerRoutine } = data
   if (!summary) return null
 
-  const load = (kg: number) => prefs.num(toDisplayWeight(kg, unit), 1)
+  const load = (kg: number) => prefs.num(toDisplayWeight(kg, unit))
   const lift = (l: Lift) => `${load(l.weightKg)}×${l.reps}`
   /** The loads for a record: the old and new top weight, or the old and new best set (more reps). */
   const recordLoads = (e: ExerciseOutcome) =>
@@ -133,7 +133,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
           </div>
           <div>
             <dt>{t('summary.volume')}</dt>
-            <dd>{prefs.weight(summary.volumeKg, 0)}</dd>
+            <dd>{prefs.weight(summary.volumeKg)}</dd>
           </div>
         </dl>
 
