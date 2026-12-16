@@ -295,7 +295,7 @@ export const fr: Messages = {
   'workout.finishSetFirst': 'Terminez d’abord la série {n}',
   'workout.finishRoundFirst': 'Terminez d’abord le tour {n}',
   'workout.confirmFinishPending': 'Séries non cochées : {count}. Elles seront ignorées. Terminer la séance quand même ?',
-  'workout.repsHint': 'Record de rép. à cette charge : {set}',
+  'workout.repsHint': 'Pour un record de rép. à cette charge : {set}',
   'workout.recordHint': 'Pour un nouveau record : {targets}',
   'rest.label': 'Repos',
   'rest.done': 'Repos terminé : série suivante !',
