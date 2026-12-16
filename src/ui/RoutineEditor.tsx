@@ -1,4 +1,4 @@
-import { ChevronIcon, TrashLabel } from './icons'
+import { ChevronIcon, SwapLabel, TrashLabel } from './icons'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { repo } from '../data/instance'
@@ -358,7 +358,7 @@ export function RoutineEditor({
                             </span>
                             <span className="exercise-actions">
                               <button type="button" className="button small swap-exercise" onClick={() => setSwapping(id)}>
-                                {t('swap.button')}
+                                <SwapLabel>{t('swap.button')}</SwapLabel>
                               </button>
                               <button type="button" className="button small danger-text" onClick={() => setIds(visible.filter((x) => x !== id))}>
                                 <TrashLabel>{t('workout.removeExercise')}</TrashLabel>

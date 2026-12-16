@@ -402,7 +402,7 @@ export const es: Messages = {
   'settings.catStage': 'Gato en el entreno',
   'catStage.on': 'Activado',
   'catStage.off': 'Desactivado',
-  'catStage.onHint': 'Un panel en la pantalla de entreno: el gato levanta pesas mientras entrenas, duerme en el descanso y despierta para levantar pesas cuando termina. El botón 🐱 lo minimiza el resto del entreno y lo trae de vuelta.',
+  'catStage.onHint': 'Un panel en la pantalla de entreno: el gato levanta pesas mientras entrenas, duerme en el descanso y despierta para levantar pesas cuando termina. Cada entreno empieza con el panel minimizado; se abre en el primer descanso. El botón 🐱 lo minimiza y lo trae de vuelta.',
   'catStage.offHint': 'Sin gato en el entreno: solo el tiempo de entreno y la cuenta del descanso.',
   'settings.workout': 'Entrenamiento',
   'settings.doneToTop': 'Subir los ejercicios terminados',

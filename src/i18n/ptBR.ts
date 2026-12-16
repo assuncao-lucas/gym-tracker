@@ -401,7 +401,7 @@ export const ptBR: Messages = {
   'settings.catStage': 'Gato no treino',
   'catStage.on': 'Ligado',
   'catStage.off': 'Desligado',
-  'catStage.onHint': 'Um painel na tela de treino: o gato levanta peso enquanto você treina, dorme no descanso e acorda para levantar peso quando ele acaba. O botão 🐱 o minimiza pelo resto do treino e o traz de volta.',
+  'catStage.onHint': 'Um painel na tela de treino: o gato levanta peso enquanto você treina, dorme no descanso e acorda para levantar peso quando ele acaba. Cada treino começa com ele minimizado; ele abre no primeiro descanso. O botão 🐱 o minimiza e o traz de volta.',
   'catStage.offHint': 'Sem gato no treino: só o tempo de treino e a contagem do descanso.',
   'settings.workout': 'Treino',
   'settings.doneToTop': 'Levar exercícios concluídos para o topo',

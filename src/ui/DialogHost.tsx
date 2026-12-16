@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useCurrentDialog } from '../dialog'
 import { usePrefs } from '../prefsContext'
-import { TrashLabel } from './icons'
+import { SwapLabel, TrashLabel } from './icons'
 
 /** Shows the confirmations and alerts asked with askConfirm / showAlert, in the app's theme. */
 export function DialogHost() {
@@ -34,7 +34,13 @@ export function DialogHost() {
             </button>
           )}
           <button type="button" ref={ok} className="button primary" onClick={() => dialog.resolve(true)}>
-            {trash ? <TrashLabel>{dialog.confirmLabel}</TrashLabel> : (dialog.confirmLabel ?? t('common.ok'))}
+            {trash ? (
+              <TrashLabel>{dialog.confirmLabel}</TrashLabel>
+            ) : dialog.confirmLabel === t('swap.button') ? (
+              <SwapLabel>{dialog.confirmLabel}</SwapLabel>
+            ) : (
+              (dialog.confirmLabel ?? t('common.ok'))
+            )}
           </button>
         </div>
       </div>

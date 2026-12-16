@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { repo } from '../data/instance'
 import type { MuscleGroup } from '../domain/types'
 import { filterByGroup, routinesForDay } from '../domain/weekdays'
@@ -9,6 +9,7 @@ import { RoutineChips } from './RoutineChips'
 import { RoutinePlan } from './RoutineDetails'
 import { useRoutineSheets } from './routineSheets'
 import { WeekPlanner } from './WeekPlan'
+import { takeRoutinesRequest } from './catalogScroll'
 
 /**
  * The routines, in the Workout tab when no workout runs: import or create one, filter by muscle
@@ -25,6 +26,17 @@ export function RoutineCatalog({ onStart, beforeRoutines }: { onStart(routineId:
   const today = new Set(routinesForDay(routines).map((r) => r.id))
   const sheets = useRoutineSheets(routines, exerciseById, onStart)
   const [planning, setPlanning] = useState(false)
+  // opened from elsewhere to pick a routine: the screen goes down to them, once they are drawn
+  const section = useRef<HTMLElement>(null)
+  const [scrollTo, setScrollTo] = useState(takeRoutinesRequest)
+  useEffect(() => {
+    if (!scrollTo) return
+    const frame = requestAnimationFrame(() => {
+      section.current?.scrollIntoView({ block: 'start' })
+      if (routines.length > 0) setScrollTo(false)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [scrollTo, routines.length])
   return (
     <>
     {/* the weekly plan, above the routines it is made of */}
@@ -35,7 +47,7 @@ export function RoutineCatalog({ onStart, beforeRoutines }: { onStart(routineId:
     )}
     {beforeRoutines}
     {planning && <WeekPlanner routines={routines} onOpen={sheets.open} onClose={() => setPlanning(false)} />}
-    <section className="routine-catalog">
+    <section className="routine-catalog" ref={section}>
       <h3 className="group-title">{t('routines.title')}</h3>
       <div className="routine-actions" data-tour="routines">
         <button className="routine-action" onClick={sheets.openImport}>

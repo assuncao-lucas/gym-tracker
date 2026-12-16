@@ -402,7 +402,7 @@ export const fr: Messages = {
   'settings.catStage': 'Chat pendant la séance',
   'catStage.on': 'Activé',
   'catStage.off': 'Désactivé',
-  'catStage.onHint': 'Un panneau sur l’écran de séance : le chat soulève pendant que tu t’entraînes, dort pendant le repos et se réveille pour soulever quand il est fini. Le bouton 🐱 le réduit pour le reste de la séance et le fait revenir.',
+  'catStage.onHint': 'Un panneau sur l’écran de séance : le chat soulève pendant que tu t’entraînes, dort pendant le repos et se réveille pour soulever quand il est fini. Chaque séance commence avec le panneau réduit ; il s’ouvre au premier repos. Le bouton 🐱 le réduit et le fait revenir.',
   'catStage.offHint': 'Pas de chat pendant la séance : seulement la durée de la séance et le décompte du repos.',
   'settings.workout': 'Séance',
   'settings.doneToTop': 'Monter les exercices terminés en haut',

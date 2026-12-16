@@ -11,7 +11,7 @@ import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { NumberField } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
-import { ChevronIcon, DumbbellIcon, TrashLabel } from '../ui/icons'
+import { ChevronIcon, DumbbellIcon, SwapLabel, TrashLabel } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { Prescription } from '../ui/Prescription'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
@@ -903,7 +903,7 @@ function SwapButton({ member, workoutExercises }: { member: Member; workoutExerc
   return (
     <>
       <button className="button small swap-exercise" onClick={() => setOpen(true)}>
-        {t('swap.button')}
+        <SwapLabel>{t('swap.button')}</SwapLabel>
       </button>
       {open &&
         // on the page, not in the card: touches in the sheet must not reach the card's hold-to-drag

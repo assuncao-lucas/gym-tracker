@@ -11,8 +11,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
 
 const STORAGE_KEY = 'gym-tracker.rest'
-/** The cat panel folded to the workout line (cat "always"), until the next rest. */
-const MINIMIZED_KEY = 'gym-tracker.catMinimized'
+/** The workout whose cat panel is open (it starts minimized, to the workout line). */
+const OPEN_KEY = 'gym-tracker.catOpenIn'
+/** The workout whose first rest has opened the panel already (it does so once). */
+const OPENED_KEY = 'gym-tracker.catOpenedIn'
 /** When the rest is over, the cat gets up and picks its dumbbells up from the floor in this time. */
 const PICK_UP_SECONDS = 1.2
 /** A record's celebration: the cat eats its treat (falling this soon) and is happy, then sleeps on. */
@@ -133,18 +135,31 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
   const [bursts, setBursts] = useState<{ key: string; list: { at: number; x: number; y: number; count?: number }[] }>()
   // during a workout, on its screen, the bar is always there: the workout's time and Rest
   const docked = onWorkoutTab && workout !== undefined
-  // With the cat on, it can be minimized: for the rest of that workout (rests included), until it
-  // is brought back. Each workout starts with the cat shown.
+  // With the cat on, each workout starts with the panel minimized to its line; the first rest (after
+  // a set, or started by hand) opens it, and it stays as it is from then on, minimized or opened
+  // only by hand (🐱).
   const catOn = catStage === 'on'
-  const [minimizedIn, setMinimizedIn] = useState(() => localStorage.getItem(MINIMIZED_KEY))
-  const minimized = catOn && !!workout && minimizedIn === workout.id
+  const [openIn, setOpenIn] = useState(() => localStorage.getItem(OPEN_KEY))
+  const [openedIn, setOpenedIn] = useState(() => localStorage.getItem(OPENED_KEY))
+  const minimized = catOn && !!workout && openIn !== workout.id
   // the workout's how-to card is open: the panel stays folded meanwhile, whatever the setting
   const helpOpen = useWorkoutHelpOpen()
-  const minimize = (on: boolean) => {
-    if (on && workout) localStorage.setItem(MINIMIZED_KEY, workout.id)
-    else localStorage.removeItem(MINIMIZED_KEY)
-    setMinimizedIn(on && workout ? workout.id : null)
+  const minimize = (on: boolean) => setOpenIn(!on && workout ? workout.id : null)
+  // the workout's first rest opens the panel, once (noticed as the rest starts)
+  const [restSeen, setRestSeen] = useState(endAt)
+  if (endAt !== restSeen) {
+    setRestSeen(endAt)
+    if (endAt !== null && workout && openedIn !== workout.id) {
+      setOpenedIn(workout.id)
+      setOpenIn(workout.id)
+    }
   }
+  // kept across reopening the app
+  useEffect(() => {
+    if (openIn) localStorage.setItem(OPEN_KEY, openIn)
+    else localStorage.removeItem(OPEN_KEY)
+    if (openedIn) localStorage.setItem(OPENED_KEY, openedIn)
+  }, [openIn, openedIn])
 
   useEffect(() => {
     if (endAt === null && !docked) return

@@ -69,6 +69,25 @@ export function TrashLabel({ children }: { children: ReactNode }) {
   )
 }
 
+/** Two arrows going opposite ways, for swapping an exercise for another. */
+export function SwapIcon() {
+  return (
+    <svg className="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+    </svg>
+  )
+}
+
+/** A label beside the swap arrows: every button that swaps an exercise shows one. */
+export function SwapLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className="with-icon">
+      <SwapIcon />
+      {children}
+    </span>
+  )
+}
+
 /** A pencil, for edit buttons. */
 export function PencilIcon() {
   return (

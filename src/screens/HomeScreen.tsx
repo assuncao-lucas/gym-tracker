@@ -14,6 +14,7 @@ import { correctedText, parseCorrection } from '../ui/correction'
 import { HeroNotes } from '../ui/HeroNotes'
 import { InstallNotice } from '../ui/InstallGuide'
 import { useRoutineSheets } from '../ui/routineSheets'
+import { showRoutinesNext } from '../ui/catalogScroll'
 import { startRoutineFolded } from '../ui/collapsed'
 import { UpdateNotice } from '../ui/UpdateNotice'
 import { WeekPlanner } from '../ui/WeekPlan'
@@ -136,7 +137,10 @@ export function HomeScreen() {
           planned={routines.some((r) => planRuns(r, plan.dayStart))}
           onOpen={sheets.open}
           onStart={startRoutine}
-          onChoose={() => nav.openTab('workout')}
+          onChoose={() => {
+            showRoutinesNext()
+            nav.openTab('workout')
+          }}
           onFree={startFree}
           onOpenWorkout={setSummaryOf}
         />

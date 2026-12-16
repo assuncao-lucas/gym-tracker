@@ -3882,12 +3882,20 @@ textarea {
   flex: none;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 2px;
 }
 
+/* the icons one under the other, on the left */
 .exercise-actions .button.small {
   min-height: 30px;
+  padding: 4px 6px;
+}
+
+.exercise-actions .button {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .button.swap-exercise {

@@ -403,7 +403,7 @@ export const en = {
   'settings.catStage': 'Cat during the workout',
   'catStage.on': 'On',
   'catStage.off': 'Off',
-  'catStage.onHint': 'A panel on the workout screen: the cat lifts while you train, sleeps while you rest and wakes up to lift when it is over. The 🐱 button minimizes it for the rest of the workout, and brings it back.',
+  'catStage.onHint': 'A panel on the workout screen: the cat lifts while you train, sleeps while you rest and wakes up to lift when it is over. Each workout starts with it minimized; it opens at the first rest. The 🐱 button minimizes it and brings it back.',
   'catStage.offHint': 'No cat during the workout: only the workout time and the rest countdown.',
   'settings.workout': 'Workout',
   'settings.doneToTop': 'Move finished exercises to the top',
