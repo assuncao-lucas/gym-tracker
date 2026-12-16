@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
@@ -24,7 +24,7 @@ import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
 import { RoutineCatalog } from '../ui/RoutineCatalog'
 import { useRoutineSheets } from '../ui/routineSheets'
-import { loadCollapsed, loadRoutineFolded, onFoldAll, saveCollapsed, startRoutineFolded } from '../ui/collapsed'
+import { collapsedSnapshot, loadRoutineFolded, parseCollapsed, saveCollapsed, startRoutineFolded, subscribeCollapsed } from '../ui/collapsed'
 import { TodayHeading, TodayRows } from '../ui/TodayRows'
 import { useTodayPlan } from '../ui/useTodayPlan'
 import { RoutineEditor, type RoutineDraft } from '../ui/RoutineEditor'
@@ -167,7 +167,11 @@ function useScrollMemory(workoutId: string, ready: boolean) {
     if (restored.current || !ready) return
     restored.current = true
     const anchor = readAnchor(workoutId)
-    if (!anchor) return
+    // a workout just started (nowhere kept yet) opens at its top
+    if (!anchor) {
+      window.scrollTo(0, 0)
+      return
+    }
     const align = () => {
       const el = document.querySelector(`.exercise-slot[data-id="${anchor.id}"]`)
       if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - anchor.offset)
@@ -250,13 +254,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   const doneOnTop = moveDoneUp ? blocks.slice(0, firstOpen < 0 ? blocks.length : firstOpen).flat().length : 0
   const toDo = moveDoneUp && firstOpen >= 0 ? workoutExercises.filter((we) => !doneIds.has(we.id)).length : 0
 
-  const [collapsed, setCollapsedState] = useState(() => loadCollapsed(workout.id))
-  const setCollapsed = (next: Set<string>) => {
-    saveCollapsed(workout.id, next)
-    setCollapsedState(next)
-  }
-  // a routine loaded from outside folds every card (collapsed.ts)
-  useEffect(() => onFoldAll((id) => id === workout.id && setCollapsedState(loadCollapsed(id))), [workout.id])
+  // the folded cards follow what is saved, so a routine loaded from outside (collapsed.ts) folds
+  // every card even when it lands a moment after this screen opened
+  const collapsedRaw = useSyncExternalStore(subscribeCollapsed, collapsedSnapshot)
+  const collapsed = useMemo(() => parseCollapsed(collapsedRaw, workout.id), [collapsedRaw, workout.id])
+  const setCollapsed = (next: Set<string>) => saveCollapsed(workout.id, next)
   const toggle = (id: string) => {
     const next = new Set(collapsed)
     if (!next.delete(id)) next.add(id)
@@ -1163,7 +1165,15 @@ function SupersetCard({
               </button>
             </h3>
             {/* in a superset, an exercise is separated from it on a divider; on its own, it can be removed */}
-            {!collapsed && !done && <SwapButton member={m} workoutExercises={workoutExercises} />}
+            {/* as on an exercise of its own, and as in the routine editor: swap, and remove */}
+            {!collapsed && (
+              <div className="exercise-actions">
+                {!done && <SwapButton member={m} workoutExercises={workoutExercises} />}
+                <button className="button small danger-text" onClick={() => void removeFromWorkout(m, names[j], t)}>
+                  <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
+                </button>
+              </div>
+            )}
           </div>
           {!collapsed && <PastLines target={m.workoutExercise.target} past={past[j]} />}
         </div>
