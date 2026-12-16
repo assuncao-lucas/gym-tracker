@@ -1,6 +1,6 @@
 // What one finished workout achieved: totals, muscle groups, and how each exercise compares with
 // the times before it (weight records, raises, drops).
-import { markPersonalRecords, personalRecords, summarizeSession, type Session } from './progress'
+import { markPersonalRecords, personalRecords, repsToBeat, summarizeSession, type Session } from './progress'
 import type { MuscleGroup, SetEntry, Workout } from './types'
 
 type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
@@ -24,6 +24,8 @@ export interface ExerciseOutcome {
   recordBeforeKg?: number
   /** For a record of the estimated 1RM only: the best set before, and the set that beat it. */
   e1rmRecord?: { before: Lift; now: Lift }
+  /** For a reps record only (the most reps at a weight): the record before, and the set that beat it. */
+  repsRecord?: { before: Lift; now: Lift }
 }
 
 export interface WorkoutSummary {
@@ -76,6 +78,11 @@ export function summarizeWorkout(
         outcome.change = 'record'
         const best = now.sets.filter((_, i) => marks[i].includes('e1rm')).at(-1)!
         outcome.e1rmRecord = { before: records.bestE1rm.set, now: best }
+      } else if (marks.some((k) => k.includes('reps'))) {
+        const best = now.sets.filter((_, i) => marks[i].includes('reps')).at(-1)!
+        const beaten = repsToBeat(records.reps, best.weightKg)
+        outcome.change = 'record'
+        if (beaten) outcome.repsRecord = { before: { weightKg: beaten.weightKg, reps: beaten.reps }, now: best }
       } else {
         outcome.change = now.topWeightKg > last ? 'up' : now.topWeightKg < last ? 'down' : 'same'
       }

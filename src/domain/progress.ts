@@ -68,6 +68,51 @@ export interface PersonalRecords {
   heaviest?: { weightKg: number; reps: number; date: number }
   bestE1rm?: { valueKg: number; set: Lift; date: number }
   mostVolume?: { volumeKg: number; date: number }
+  /** The most reps at each weight ever lifted, heaviest first. */
+  reps?: RepsRecord[]
+}
+
+/** The most reps done at a weight, and when. */
+export interface RepsRecord {
+  weightKg: number
+  reps: number
+  date: number
+}
+
+// A small tolerance so a float round-off never counts as a heavier load.
+const EPS = 1e-9
+
+const sameWeight = (a: number, b: number) => Math.abs(a - b) < EPS
+
+/** The most reps at each weight with one more set. Heaviest first; ties keep the earliest. */
+export function addRepsAt(list: readonly RepsRecord[], set: Lift, date: number): RepsRecord[] {
+  if (set.reps <= 0) return [...list]
+  const at = list.find((r) => sameWeight(r.weightKg, set.weightKg))
+  if (at && at.reps >= set.reps) return [...list]
+  return [...list.filter((r) => r !== at), { weightKg: set.weightKg, reps: set.reps, date }].sort((a, b) => b.weightKg - a.weightKg)
+}
+
+/**
+ * The reps records still standing: a weight whose most reps were never matched with more weight
+ * (65×11 drops out once 70×12 is done). Heaviest first, so the reps go up down the list.
+ */
+export function repsFrontier(list: readonly RepsRecord[] | undefined): RepsRecord[] {
+  const out: RepsRecord[] = []
+  for (const r of list ?? []) if (out.every((o) => o.reps < r.reps)) out.push(r)
+  return out
+}
+
+/**
+ * The reps record a set at this weight has to beat: the most reps done at it or heavier. Only at
+ * a weight lifted before: a first time at a weight is no reps record (and a heavier one than ever
+ * is a weight record instead).
+ */
+export function repsToBeat(list: readonly RepsRecord[] | undefined, weightKg: number): RepsRecord | undefined {
+  const all = list ?? []
+  if (!all.some((r) => sameWeight(r.weightKg, weightKg))) return undefined
+  let best: RepsRecord | undefined
+  for (const r of all) if (r.weightKg >= weightKg - EPS && (!best || r.reps > best.reps)) best = r
+  return best
 }
 
 /** All-time bests over the sessions. Ties keep the earliest, which is when the record was set. */
@@ -84,15 +129,17 @@ export function personalRecords(summaries: readonly SessionSummary[]): PersonalR
     if (!records.mostVolume || s.volumeKg > records.mostVolume.volumeKg) {
       records.mostVolume = { volumeKg: s.volumeKg, date: s.date }
     }
+    for (const set of s.sets) records.reps = addRepsAt(records.reps ?? [], set, s.date)
   }
   return records
 }
 
-export type PrKind = 'weight' | 'e1rm'
+export type PrKind = 'weight' | 'e1rm' | 'reps'
 
 /**
- * Which sets of a workout beat the records so far: the heaviest weight ever, or the best
- * estimated 1RM ever. Earlier sets of the same workout count, so only the set that actually
+ * Which sets of a workout beat the records so far: the heaviest weight ever, the best estimated
+ * 1RM ever, or more reps than ever at that weight or heavier, at a weight lifted before (a reps
+ * record: 65×10 → 65×11, but not 65×11 after 70×12, nor a first time at a weight). Earlier sets of the same workout count, so only the set that actually
  * raised a record is marked. Nothing is marked without previous history: a first session is
  * not a record.
  */
@@ -100,6 +147,7 @@ export function markPersonalRecords(sets: readonly Lift[], before: PersonalRecor
   if (!before.heaviest || !before.bestE1rm) return sets.map(() => [])
   let heaviest = before.heaviest.weightKg
   let bestE1rm = before.bestE1rm.valueKg
+  let repsAt = before.reps ?? []
   return sets.map((s) => {
     const kinds: PrKind[] = []
     if (s.reps <= 0) return kinds
@@ -113,6 +161,9 @@ export function markPersonalRecords(sets: readonly Lift[], before: PersonalRecor
       kinds.push('e1rm')
       bestE1rm = e1rm
     }
+    const toBeat = repsToBeat(repsAt, s.weightKg)
+    if (toBeat && s.reps > toBeat.reps) kinds.push('reps')
+    repsAt = addRepsAt(repsAt, s, 0)
     return kinds
   })
 }
@@ -205,7 +256,7 @@ export function recentProgressions(
   const result: Progression[] = []
   for (const [exerciseId, unsorted] of summariesByExercise) {
     const summaries = [...unsorted].sort((a, b) => a.date - b.date)
-    const events: { kind: 'weight' | 'e1rm'; before: NoteValue; now: NoteValue; at: number }[] = []
+    const events: { kind: PrKind; before: NoteValue; now: NoteValue; at: number }[] = []
     for (let i = 1; i < summaries.length; i++) {
       const s = summaries[i]
       const records = personalRecords(summaries.slice(0, i))
@@ -216,6 +267,10 @@ export function recentProgressions(
         const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
         const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
         events.push({ kind: 'e1rm', before: lift(records.bestE1rm.set), now: lift(best), at: s.date })
+      } else if (marks.some((k) => k.includes('reps'))) {
+        const best = s.sets.filter((_, j) => marks[j].includes('reps')).at(-1)!
+        const beaten = repsToBeat(records.reps, best.weightKg)
+        if (beaten) events.push({ kind: 'reps', before: { weightKg: beaten.weightKg, reps: beaten.reps }, now: { weightKg: best.weightKg, reps: best.reps }, at: s.date })
       }
     }
     const last = events.at(-1)

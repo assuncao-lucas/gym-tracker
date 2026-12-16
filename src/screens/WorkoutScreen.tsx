@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import { markPersonalRecords, personalRecords, recordHints, summarizeSession, summarizeSessions, type PersonalRecords, type PrKind } from '../domain/progress'
+import { markPersonalRecords, personalRecords, addRepsAt, recordHints, repsToBeat, summarizeSession, summarizeSessions, type PersonalRecords, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -724,11 +724,22 @@ interface PastInfo {
   lastBest?: Lift
   /** Ways to beat the record. */
   hint: Lift[]
+  /** The reps record at the next set's weight, one rep more (a weight lifted before). */
+  repsHint?: Lift
   /** For each set of the exercise, the records it beats (only done sets do). */
   prMarks: PrKind[][]
 }
 
 const NO_RECORDS = personalRecords([])
+
+/** The reps record to beat at the weight of the next set to do: one rep more than it. */
+function repsHintFor(sets: readonly SetEntry[], records: PersonalRecords): Lift | undefined {
+  const next = sets.find((s) => !s.drop && !isDone(s) && s.weightKg > 0)
+  // the sets already done in this workout count (after 65 × 11, the next one aims at 12)
+  const reps = sets.filter(isDone).reduce((list, s) => addRepsAt(list, s, 0), records.reps ?? [])
+  const record = next && repsToBeat(reps, next.weightKg)
+  return next && record ? { weightKg: next.weightKg, reps: record.reps + 1 } : undefined
+}
 
 /**
  * The past of each exercise of a card (one, or a superset's), and the records its sets beat. A set
@@ -776,6 +787,7 @@ function useExercisePast(members: Member[]): PastInfo[] {
               p.step,
             )
           : [],
+      repsHint: p && p.previous.length ? repsHintFor(m.sets, records) : undefined,
       prMarks: markPersonalRecords(
         m.sets.map((s) => (isDone(s) ? s : { ...s, reps: 0 })),
         records,
@@ -812,7 +824,7 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
   const prefs = usePrefs()
   const { t } = prefs
   const lift = (l: Lift) => `${prefs.weight(l.weightKg)} × ${l.reps}`
-  const { previous, records, lastBest, hint } = past
+  const { previous, records, lastBest, hint, repsHint } = past
   return (
     <>
       {target && <Prescription t={t} target={target} weights={prefs} />}
@@ -843,6 +855,12 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
               </span>
             ))}
           </span>
+        </p>
+      )}
+      {repsHint && (
+        <p className="hint small">
+          <DumbbellIcon />
+          <span>{t('workout.repsHint', { set: lift(repsHint) })}</span>
         </p>
       )}
     </>
@@ -1282,9 +1300,11 @@ function SupersetCard({
 function PrTag({ pr }: { pr: PrKind[] }) {
   const { t } = usePrefs()
   if (pr.length === 0) return null
+  // a weight or 1RM record outranks a reps record: one tag, the detail in its title
+  const repsOnly = pr.every((k) => k === 'reps')
   return (
-    <span className="tag pr" title={pr.map((k) => t(k === 'weight' ? 'pr.weight' : 'pr.e1rm')).join(' · ')}>
-      {t('pr.badge')}
+    <span className={repsOnly ? 'tag pr pr-reps' : 'tag pr'} title={pr.map((k) => t(`pr.${k}`)).join(' · ')}>
+      {t(repsOnly ? 'pr.badgeReps' : 'pr.badge')}
     </span>
   )
 }

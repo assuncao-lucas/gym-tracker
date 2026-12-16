@@ -77,11 +77,14 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
   const load = (kg: number) => prefs.num(toDisplayWeight(kg, unit))
   const lift = (l: Lift) => `${load(l.weightKg)}×${l.reps}`
   /** The loads for a record: the old and new top weight, or the old and new best set (more reps). */
-  const recordLoads = (e: ExerciseOutcome) =>
-    e.e1rmRecord ? [lift(e.e1rmRecord.before), lift(e.e1rmRecord.now)] : [load(e.recordBeforeKg ?? 0), load(e.topWeightKg)]
+  const recordLoads = (e: ExerciseOutcome) => {
+    const sets = e.e1rmRecord ?? e.repsRecord
+    return sets ? [lift(sets.before), lift(sets.now)] : [load(e.recordBeforeKg ?? 0), load(e.topWeightKg)]
+  }
   const change = (e: ExerciseOutcome) => {
-    if (e.e1rmRecord) {
-      const { before, now } = e.e1rmRecord
+    const sets = e.e1rmRecord ?? e.repsRecord
+    if (sets) {
+      const { before, now } = sets
       return before.weightKg === now.weightKg
         ? `${load(now.weightKg)}\u00a0${unit} · ${t('summary.moreReps', { from: before.reps, to: now.reps })}`
         : `${lift(before)} → ${lift(now)}\u00a0${unit}`
@@ -164,7 +167,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
               <span className="summary-name">{names.get(e.exerciseId)}</span>
               <span className="summary-load">
                 {change(e)}
-                <span className="summary-change">{t(`summary.change.${e.change}`)}</span>
+                <span className="summary-change">{e.repsRecord ? t('summary.change.repsRecord') : t(`summary.change.${e.change}`)}</span>
               </span>
               <button
                 className="icon-button chart-button summary-chart"

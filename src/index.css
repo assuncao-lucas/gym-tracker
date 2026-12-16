@@ -4534,3 +4534,17 @@ textarea {
   display: block;
   font-weight: normal;
 }
+
+/* a reps record (the most reps at a weight): the PR tag, outlined */
+.tag.pr.pr-reps {
+  background: transparent;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  white-space: nowrap;
+}
+
+/* more workouts under the exercise chart */
+.button.show-more {
+  width: 100%;
+  margin-top: 10px;
+}

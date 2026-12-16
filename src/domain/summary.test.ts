@@ -74,4 +74,11 @@ describe('summarizeWorkout', () => {
       e1rmRecord: { before: { weightKg: 60, reps: 8 }, now: { weightKg: 60, reps: 10 } },
     })
   })
+
+  it('reports a reps record: the record it beat and the set', () => {
+    const before = new Map([['bench', [session(1 * day, [70, 9], [65, 10])]]])
+    const s = summarizeWorkout(workout, [{ exerciseId: 'bench', muscleGroup: 'chest', sets: [{ weightKg: 65, reps: 11 }] }], before)
+    expect(s.exercises[0].change).toBe('record')
+    expect(s.exercises[0].repsRecord).toEqual({ before: { weightKg: 65, reps: 10 }, now: { weightKg: 65, reps: 11 } })
+  })
 })

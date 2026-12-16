@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  repsFrontier,
+  repsToBeat,
   recordHints,
   markPersonalRecords,
   recordTargets,
@@ -73,7 +75,7 @@ describe('markPersonalRecords', () => {
       ],
       before,
     )
-    expect(marks).toEqual([[], ['weight'], ['e1rm'], [], []])
+    expect(marks).toEqual([[], ['weight'], ['e1rm', 'reps'], [], []])
   })
 
   it('marks nothing without previous history', () => {
@@ -214,6 +216,38 @@ describe('recordHints', () => {
       { weightKg: 40.1, reps: 10 },
       { weightKg: 40, reps: 11 },
       { weightKg: 42.5, reps: 8 },
+    ])
+  })
+})
+
+describe('reps records', () => {
+  // 70 × 9 (e1RM 91), 65 × 10 and 60 × 9 before
+  const before = personalRecords(summarizeSessions([session('a', 1, [[70, 9], [65, 10], [60, 9]])]))
+
+  it('marks more reps than ever at a weight lifted before, or heavier', () => {
+    const marks = markPersonalRecords(
+      [
+        { weightKg: 65, reps: 11 }, // more than 65 × 10 (e1RM 88.8, below 91): a reps record only
+        { weightKg: 60, reps: 11 }, // 65 × 11 now covers 60: no record
+        { weightKg: 62.5, reps: 12 }, // a first time at 62.5: no record
+        { weightKg: 70, reps: 9 }, // ties 70 × 9: nothing
+      ],
+      before,
+    )
+    expect(marks).toEqual([['reps'], [], [], []])
+  })
+
+  it('beats the most reps at that weight or heavier', () => {
+    expect(repsToBeat(before.reps, 65)).toMatchObject({ weightKg: 65, reps: 10 })
+    expect(repsToBeat(before.reps, 60)).toMatchObject({ weightKg: 65, reps: 10 })
+    expect(repsToBeat(before.reps, 62.5)).toBeUndefined()
+  })
+
+  it('lists the records still standing, heaviest first', () => {
+    // 60 × 9 is covered by 65 × 10
+    expect(repsFrontier(before.reps).map((r) => [r.weightKg, r.reps])).toEqual([
+      [70, 9],
+      [65, 10],
     ])
   })
 })

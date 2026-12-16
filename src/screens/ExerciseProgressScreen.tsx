@@ -7,6 +7,7 @@ import {
   metricValue,
   personalRecords,
   recordWorkoutIds,
+  repsFrontier,
   summarizeSessions,
   type Metric,
   type SessionSummary,
@@ -33,6 +34,9 @@ function rangeStart(range: Range, now = new Date()): number {
 }
 
 /** Progress of one exercise: personal records, a chart over time and the list of workouts. */
+/** How many workouts the list under the chart shows at first, and adds with each "show more". */
+const SESSIONS_PAGE = 10
+
 export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: string; onBack(): void }) {
   const prefs = usePrefs()
   const { t, unit, lang } = prefs
@@ -42,12 +46,16 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   const [metric, setMetric] = useState<Metric>('e1rm')
   const [range, setRange] = useState<Range>('all')
   const [editing, setEditing] = useState(false)
+  // the workouts listed under the chart, newest first: a page at a time
+  const [shown, setShown] = useState(SESSIONS_PAGE)
   const [toast, setToast] = useToast()
   const nav = useNav()
 
   const summaries = useMemo(() => summarizeSessions(sessions ?? []), [sessions])
   const records = useMemo(() => personalRecords(summaries), [summaries])
   const recordIds = useMemo(() => recordWorkoutIds(summaries), [summaries])
+  // the most reps at each weight still standing, lightest first (as the estimate table reads)
+  const repsRecords = useMemo(() => repsFrontier(records.reps).reverse(), [records])
 
   const exercise = exercises.find((e) => e.id === exerciseId)
   if (!exercise) return null
@@ -136,6 +144,33 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
               </div>
             </section>
 
+            {repsRecords.length > 0 && (
+              <section aria-labelledby="reps-records">
+                <h3 className="group-title" id="reps-records">
+                  {t('progress.repsRecords')}
+                </h3>
+                <table className="data-table reps-records">
+                  <thead>
+                    <tr>
+                      <th>{t('estimate.col.weight')}</th>
+                      <th className="num">{t('estimate.col.reps')}</th>
+                      <th className="num">{t('progress.col.date')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {repsRecords.map((r) => (
+                      <tr key={r.weightKg}>
+                        <td>{prefs.weight(r.weightKg)}</td>
+                        <td className="num">{r.reps}</td>
+                        <td className="num nowrap">{shortDate.format(r.date)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="muted small">{t('progress.repsRecordsHelp')}</p>
+              </section>
+            )}
+
             <div className="segmented range-filter" role="group" aria-label={t('progress.rangeLabel')}>
               {RANGES.map((r) => (
                 <button key={r} className={r === range ? 'selected' : undefined} aria-pressed={r === range} onClick={() => setRange(r)}>
@@ -186,7 +221,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                     </tr>
                   </thead>
                   <tbody>
-                    {[...inRange].reverse().map((s) => (
+                    {[...inRange].reverse().slice(0, shown).map((s) => (
                       <tr key={s.workoutId}>
                         <td className="nowrap">
                           {fullDate.format(s.date)}
@@ -206,6 +241,11 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                     ))}
                   </tbody>
                 </table>
+                {inRange.length > shown && (
+                  <button className="button show-more" onClick={() => setShown(shown + SESSIONS_PAGE)}>
+                    {t('progress.showMore', { n: Math.min(SESSIONS_PAGE, inRange.length - shown) })}
+                  </button>
+                )}
               </section>
             )}
           </>
