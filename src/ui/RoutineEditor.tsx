@@ -356,12 +356,14 @@ export function RoutineEditor({
                               {name}
                               {draft?.notDone?.includes(id) && <span className="tag not-done-tag">{t('routines.notDoneTag')}</span>}
                             </span>
-                            <button type="button" className="button small swap-exercise" onClick={() => setSwapping(id)}>
-                              {t('swap.button')}
-                            </button>
-                            <button type="button" className="button small danger-text" onClick={() => setIds(visible.filter((x) => x !== id))}>
-                              <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
-                            </button>
+                            <span className="exercise-actions">
+                              <button type="button" className="button small swap-exercise" onClick={() => setSwapping(id)}>
+                                {t('swap.button')}
+                              </button>
+                              <button type="button" className="button small danger-text" onClick={() => setIds(visible.filter((x) => x !== id))}>
+                                <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
+                              </button>
+                            </span>
                           </div>
                           <button
                             type="button"

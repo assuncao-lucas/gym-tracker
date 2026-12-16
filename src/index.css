@@ -3877,6 +3877,19 @@ textarea {
 
 /* in a superset an exercise only leaves it (in the accent, as a text action like "Remove") */
 /* Swap an exercise (the machine is taken): a plain word, like Remove, so the name keeps its room */
+/* an exercise's Swap above its Remove, right-aligned, so a long name keeps the card's width */
+.exercise-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.exercise-actions .button.small {
+  min-height: 30px;
+}
+
 .button.swap-exercise {
   flex: none;
   padding: 4px 6px;

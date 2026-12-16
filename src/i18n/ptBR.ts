@@ -59,6 +59,8 @@ export const ptBR: Messages = {
   'picker.tapToSelect': 'Toque nos exercícios para adicionar',
   'picker.inRoutine': 'Na rotina',
 
+  'exercises.all': 'Todos',
+  'exercises.filter': 'Filtrar exercícios por grupo muscular',
   'exercises.new': 'Criar novo exercício',
   'exercises.showArchived': 'Mostrar arquivados',
   'exercises.archived': 'Arquivado',
@@ -409,6 +411,7 @@ export const ptBR: Messages = {
   'workout.collapse': 'Recolher {name}',
   'workout.expand': 'Abrir {name}',
   'workout.dragHandle': 'Mover {name}: arraste para cima ou para baixo',
+  'workout.allDone': 'Todos os exercícios feitos! Treino pronto para concluir ✓',
   'workout.supersetDone': 'Supersérie concluída ✓',
   'workout.round': 'Rodada {n}',
   'workout.roundsDone': '{done} de {total} rodadas',

@@ -59,6 +59,8 @@ export const en = {
   'picker.tapToSelect': 'Tap the exercises to add',
   'picker.inRoutine': 'In routine',
 
+  'exercises.all': 'All',
+  'exercises.filter': 'Filter exercises by muscle group',
   'exercises.new': 'Create new exercise',
   'exercises.showArchived': 'Show archived',
   'exercises.archived': 'Archived',
@@ -411,6 +413,7 @@ export const en = {
   'workout.collapse': 'Fold {name}',
   'workout.expand': 'Open {name}',
   'workout.dragHandle': 'Move {name}: drag up or down',
+  'workout.allDone': 'Every exercise done! Ready to finish the workout ✓',
   'workout.supersetDone': 'Superset done ✓',
   'workout.round': 'Round {n}',
   'workout.roundsDone': '{done} of {total} rounds',

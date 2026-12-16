@@ -8,6 +8,8 @@ import { ExerciseForm } from '../ui/ExerciseForm'
 import { groupByMuscle, matchesSearch, nameFromSearch } from '../ui/exerciseList'
 import { useExercisesInWorkout } from '../ui/useExercisesInWorkout'
 import { useToast } from '../ui/useToast'
+import { RoutineChips } from '../ui/RoutineChips'
+import type { MuscleGroup } from '../domain/types'
 
 export function ExercisesScreen() {
   const prefs = usePrefs()
@@ -26,6 +28,10 @@ export function ExercisesScreen() {
   }
 
   const visible = exercises.filter((e) => (showArchived || !e.archived) && matchesSearch(prefs, e, query))
+  // the muscle group shown, as in the routine catalogue (all of them when it has no exercise left)
+  const [group, setGroup] = useState<MuscleGroup>()
+  const grouped = groupByMuscle(prefs, visible)
+  const shown = grouped.some(([g]) => g === group) ? group : undefined
 
   return (
     <div>
@@ -46,7 +52,8 @@ export function ExercisesScreen() {
         </label>
       </div>
 
-      {groupByMuscle(prefs, visible).map(([group, list]) => (
+      <RoutineChips groups={grouped.map(([g]) => g)} shown={shown} onChange={setGroup} label={t('exercises.filter')} all={t('exercises.all')} />
+      {grouped.filter(([g]) => !shown || g === shown).map(([group, list]) => (
         <section key={group}>
           <h3 className="group-title">{t(`muscle.${group}`)}</h3>
           <ul className="list">

@@ -18,7 +18,7 @@ import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { unlockAudio } from '../bell'
 import { restSecondsAfter, restsAfter, roundDone, roundReady, supersetRounds } from '../domain/superset'
 import { askConfirm } from '../dialog'
-import { blocksOf, doneToTop, exerciseDone, moveBlock } from '../domain/workoutOrder'
+import { blocksOf, doneToTop, exerciseDone, moveBlock, workoutDoneAfter } from '../domain/workoutOrder'
 import { useToast } from '../ui/useToast'
 import { setWorkoutHelpOpen } from '../ui/workoutHelp'
 import { SwapExerciseSheet } from '../ui/SwapExerciseSheet'
@@ -343,7 +343,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
       for (const b of blocks) if (isBlockDone(b) && !wasBlockDone(b)) next.add(b[0].id)
       setCollapsed(next)
       const exercise = exerciseById.get(block[0].exerciseId)
-      if (block.length > 1) showToast(t('workout.supersetDone'))
+      // the last one: no rest left to take, and the workout is ready to finish
+      if (blocks.every(isBlockDone)) {
+        timer.stop()
+        showToast(t('workout.allDone'), 4500)
+      } else if (block.length > 1) showToast(t('workout.supersetDone'))
       else if (exercise) showToast(t('workout.exerciseDone', { name: exName(exercise) }))
       following.current = { id: block[0].id, spot: tickedSpot(block[0].id), until: Date.now() + 1500 }
       if (moveDoneUp) void repo.reorderWorkoutExercises(workout.id, doneToTop(blocks, isBlockDone, k))
@@ -621,6 +625,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
                   {block.length > 1 ? (
                     <SupersetCard
                       members={members}
+                      workoutSets={sets}
                       workoutExercises={workoutExercises}
                       slotId={id}
                       onSplit={splitAfter}
@@ -986,11 +991,14 @@ function ExerciseCard({
             {name}
           </button>
         </h2>
-        {!collapsed && !done && <SwapButton member={member} workoutExercises={workoutExercises} />}
+        {/* one above the other, so a long name keeps the width */}
         {!collapsed && (
-          <button className="button small danger-text" onClick={() => void removeFromWorkout(member, name, t)}>
-            <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
-          </button>
+          <div className="exercise-actions">
+            {!done && <SwapButton member={member} workoutExercises={workoutExercises} />}
+            <button className="button small danger-text" onClick={() => void removeFromWorkout(member, name, t)}>
+              <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
+            </button>
+          </div>
         )}
         <CollapseToggle collapsed={collapsed} name={name} onToggle={onToggle} />
       </div>
@@ -1021,7 +1029,10 @@ function ExerciseCard({
                     prMarks={group.map((x) => past.prMarks[sets.indexOf(x)] ?? [])}
                     waitsFor={groupDone(group) ? undefined : groups.findIndex((g) => !groupDone(g)) < k ? groups.findIndex((g) => !groupDone(g)) + 1 : undefined}
                     undoLocked={groupDone(group) && groups.slice(k + 1).some((g) => g.some((x) => !x.pending))}
-                    rests={() => restsAfter(group[group.length - 1], workoutSets, workoutExercises)}
+                    rests={() =>
+                      restsAfter(group[group.length - 1], workoutSets, workoutExercises) &&
+                      !workoutDoneAfter(workoutSets, workoutExercises, group.map((x) => x.id))
+                    }
                     restSeconds={restSecondsAfter(workoutExercise.id, workoutExercises)}
                     stepKg={stepKg}
                   />
@@ -1046,6 +1057,7 @@ const LETTERS = 'ABCDEFGHIJ'
  */
 function SupersetCard({
   members,
+  workoutSets,
   workoutExercises,
   slotId,
   done,
@@ -1055,6 +1067,7 @@ function SupersetCard({
   onSplit,
 }: {
   members: Member[]
+  workoutSets: SetEntry[]
   workoutExercises: WorkoutExercise[]
   /** Where the card is on the screen (its slot's id), for the screen to follow it. */
   slotId: string
@@ -1100,7 +1113,13 @@ function SupersetCard({
       !wasDone,
     )
     // the rest after a round: its last exercise's prescription, else the default
-    if (!wasDone && restAuto) timer.start(restSecondsAfter(members[members.length - 1].workoutExercise.id, workoutExercises))
+    // (none after the workout's last round)
+    const last = workoutDoneAfter(
+      workoutSets,
+      workoutExercises,
+      sets.map((s) => s.id),
+    )
+    if (!wasDone && restAuto && !last) timer.start(restSecondsAfter(members[members.length - 1].workoutExercise.id, workoutExercises))
   }
   // a new round for every exercise (one that had fewer sets catches up)
   const addRound = async () => {

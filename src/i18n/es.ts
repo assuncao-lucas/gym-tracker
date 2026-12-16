@@ -59,6 +59,8 @@ export const es: Messages = {
   'picker.tapToSelect': 'Toca los ejercicios para añadir',
   'picker.inRoutine': 'En la rutina',
 
+  'exercises.all': 'Todos',
+  'exercises.filter': 'Filtrar ejercicios por grupo muscular',
   'exercises.new': 'Crear nuevo ejercicio',
   'exercises.showArchived': 'Mostrar archivados',
   'exercises.archived': 'Archivado',
@@ -410,6 +412,7 @@ export const es: Messages = {
   'workout.collapse': 'Plegar {name}',
   'workout.expand': 'Abrir {name}',
   'workout.dragHandle': 'Mover {name}: arrastra hacia arriba o abajo',
+  'workout.allDone': '¡Todos los ejercicios hechos! Entreno listo para terminar ✓',
   'workout.supersetDone': 'Superserie terminada ✓',
   'workout.round': 'Ronda {n}',
   'workout.roundsDone': '{done} de {total} rondas',

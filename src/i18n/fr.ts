@@ -59,6 +59,8 @@ export const fr: Messages = {
   'picker.tapToSelect': 'Touche les exercices à ajouter',
   'picker.inRoutine': 'Dans le programme',
 
+  'exercises.all': 'Tous',
+  'exercises.filter': 'Filtrer les exercices par groupe musculaire',
   'exercises.new': 'Créer un nouvel exercice',
   'exercises.showArchived': 'Afficher les archivés',
   'exercises.archived': 'Archivé',
@@ -410,6 +412,7 @@ export const fr: Messages = {
   'workout.collapse': 'Replier {name}',
   'workout.expand': 'Ouvrir {name}',
   'workout.dragHandle': 'Déplacer {name} : glisse vers le haut ou le bas',
+  'workout.allDone': 'Tous les exercices sont faits ! Séance prête à terminer ✓',
   'workout.supersetDone': 'Superset terminé ✓',
   'workout.round': 'Tour {n}',
   'workout.roundsDone': '{done} tours sur {total}',

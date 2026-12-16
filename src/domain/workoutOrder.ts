@@ -12,6 +12,20 @@ export function exerciseDone(sets: readonly Pick<SetEntry, 'pending' | 'reps'>[]
   return sets.some(isDone) && !sets.some((s) => s.pending && s.reps > 0)
 }
 
+/**
+ * Whether ticking off `ticked` (set ids) leaves every exercise of the workout done: then no rest
+ * follows, the workout is ready to finish.
+ */
+export function workoutDoneAfter(
+  sets: readonly Pick<SetEntry, 'id' | 'workoutExerciseId' | 'pending' | 'reps'>[],
+  workoutExercises: readonly Pick<WorkoutExercise, 'id'>[],
+  ticked: readonly string[],
+): boolean {
+  if (workoutExercises.length === 0) return false
+  const now = sets.map((s) => (ticked.includes(s.id) ? { ...s, pending: false } : s))
+  return workoutExercises.every((we) => exerciseDone(now.filter((s) => s.workoutExerciseId === we.id)))
+}
+
 /** The workout's exercises (in order) as blocks: a superset is one block, any other exercise its own. */
 export function blocksOf<T extends Pick<WorkoutExercise, 'id' | 'supersetId'>>(ordered: readonly T[]): T[][] {
   const links = linksFromSupersetIds(ordered)
