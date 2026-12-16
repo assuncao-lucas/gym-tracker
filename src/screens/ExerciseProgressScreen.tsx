@@ -9,6 +9,7 @@ import {
   recordWorkoutIds,
   summarizeSessions,
   type Metric,
+  type SessionSummary,
 } from '../domain/progress'
 import { usePrefs } from '../prefsContext'
 import { LineChart } from '../ui/chart/LineChart'
@@ -55,6 +56,8 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   const start = rangeStart(range)
   const inRange = summaries.filter((s) => s.date >= start)
   const display = (kg: number) => toDisplayWeight(kg, unit)
+  // the set behind the best-set value: its weight × reps
+  const bestSetNote = (s: SessionSummary) => (metric === 'bestSet' ? `${prefs.weight(s.bestSet.weightKg)} × ${s.bestSet.reps}` : undefined)
   const compact = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
   const shortDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' })
   const monthYear = new Intl.DateTimeFormat(lang, { month: 'short', year: '2-digit' })
@@ -154,7 +157,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 <p className="muted center chart-empty">{t('progress.noneInRange')}</p>
               ) : (
                 <LineChart
-                  points={byDay(inRange.map((s) => ({ x: s.date, y: display(metricValue(s, metric)) })))}
+                  points={byDay(inRange.map((s) => ({ x: s.date, y: display(metricValue(s, metric)), note: bestSetNote(s) })))}
                   ariaLabel={`${t('progress.chartTitle', { metric: metricName })} (${unit})`}
                   formatY={(v) => `${prefs.num(v)}\u00a0${unit}`}
                   formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v))}
@@ -194,7 +197,11 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                           )}
                         </td>
                         <td>{summarizeSets(s.sets, (kg) => prefs.weight(kg))}</td>
-                        <td className="num nowrap">{prefs.num(display(metricValue(s, metric)))}</td>
+                        <td className="num nowrap">
+                          {prefs.num(display(metricValue(s, metric)))}
+                          {/* the set behind it, without the unit (the column stays narrow) */}
+                          {metric === 'bestSet' && <span className="muted small cell-note">{prefs.num(display(s.bestSet.weightKg))} × {s.bestSet.reps}</span>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -5,6 +5,8 @@ import { nearestIndex, niceScale, placeEndLabel, timeTicks } from './scale'
 export interface ChartPoint {
   x: number // epoch ms
   y: number
+  /** Shown under the value in the tooltip (e.g. the set behind it). */
+  note?: string
 }
 
 const HEIGHT = 250
@@ -101,6 +103,7 @@ export function LineChart({
   // Two workouts on one day share an x: the crosshair picks the day and shows every value on it.
   const activeDay = activePoint ? points.filter((p) => p.x === activePoint.x) : []
   const activeValues = activeDay.map((p) => formatY(p.y)).join(' · ')
+  const activeNotes = activeDay.map((p) => p.note).filter(Boolean).join(' · ')
 
   // Tooltip box: centred on the crosshair, kept inside the chart.
   const TIP_W = activeDay.length > 1 ? 210 : 150
@@ -179,11 +182,12 @@ export function LineChart({
       {activePoint && (
         <div className="chart-tooltip" style={{ left: tipLeft, width: TIP_W }} aria-hidden="true">
           <strong>{activeValues}</strong>
+          {activeNotes && <span>{activeNotes}</span>}
           <span>{formatDate(activePoint.x)}</span>
         </div>
       )}
       <div className="visually-hidden" aria-live="polite">
-        {activePoint ? `${formatDate(activePoint.x)}: ${activeValues}` : ''}
+        {activePoint ? `${formatDate(activePoint.x)}: ${activeValues}${activeNotes ? ` (${activeNotes})` : ''}` : ''}
       </div>
     </div>
   )

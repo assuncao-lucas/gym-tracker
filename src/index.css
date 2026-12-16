@@ -4528,3 +4528,9 @@ textarea {
 .import-rename {
   flex: none;
 }
+
+/* a second line under a table value (the set behind a best set) */
+.cell-note {
+  display: block;
+  font-weight: normal;
+}

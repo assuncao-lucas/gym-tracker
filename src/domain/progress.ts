@@ -18,8 +18,9 @@ export interface SessionSummary extends Session {
   /** Best estimated one-rep max over the sets, and the set that gave it. */
   bestE1rmKg: number
   bestE1rmSet: Lift
-  /** The most weight × reps in one set. */
+  /** The most weight × reps in one set, and that set. */
   bestSetKg: number
+  bestSet: Lift
   volumeKg: number
 }
 
@@ -36,9 +37,11 @@ export function summarizeSession(session: Session): SessionSummary | undefined {
   if (sets.length === 0) return undefined
   let top = sets[0]
   let best = sets[0]
+  let bestSet = sets[0]
   for (const s of sets) {
     if (s.weightKg > top.weightKg || (s.weightKg === top.weightKg && s.reps > top.reps)) top = s
     if (estimatedOneRepMax(s.weightKg, s.reps) > estimatedOneRepMax(best.weightKg, best.reps)) best = s
+    if (s.weightKg * s.reps > bestSet.weightKg * bestSet.reps) bestSet = s
   }
   return {
     ...session,
@@ -47,7 +50,8 @@ export function summarizeSession(session: Session): SessionSummary | undefined {
     topWeightReps: top.reps,
     bestE1rmKg: estimatedOneRepMax(best.weightKg, best.reps),
     bestE1rmSet: best,
-    bestSetKg: Math.max(...sets.map((s) => s.weightKg * s.reps)),
+    bestSetKg: bestSet.weightKg * bestSet.reps,
+    bestSet,
     volumeKg: volumeKg(sets),
   }
 }
