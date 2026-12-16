@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   repsFrontier,
+  withSets,
   repsToBeat,
   recordHints,
   markPersonalRecords,
@@ -249,5 +250,17 @@ describe('reps records', () => {
       [70, 9],
       [65, 10],
     ])
+  })
+})
+
+describe('withSets', () => {
+  it('puts the sets done so far on top of the records, so the next one to beat follows them', () => {
+    const before = personalRecords(summarizeSessions([session('a', 1, [[70, 9], [65, 10]])]))
+    const live = withSets(before, [{ weightKg: 70, reps: 10 }], day(2))
+    expect(live.heaviest).toMatchObject({ weightKg: 70, reps: 10 })
+    expect(live.bestE1rm?.set).toEqual({ weightKg: 70, reps: 10 })
+    expect(repsToBeat(live.reps, 65)).toMatchObject({ weightKg: 70, reps: 10 })
+    // the records before are left as they were
+    expect(before.bestE1rm?.set).toEqual({ weightKg: 70, reps: 9 })
   })
 })

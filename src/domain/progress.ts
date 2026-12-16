@@ -134,6 +134,25 @@ export function personalRecords(summaries: readonly SessionSummary[]): PersonalR
   return records
 }
 
+/**
+ * The records with more sets on top (the workout in progress, its sets done so far), so what is
+ * shown to beat next follows a record just set. The total volume is left as it was.
+ */
+export function withSets(records: PersonalRecords, sets: readonly Lift[], date: number): PersonalRecords {
+  const out: PersonalRecords = { ...records }
+  for (const s of sets) {
+    if (s.reps <= 0) continue
+    const h = out.heaviest
+    if (!h || s.weightKg > h.weightKg + EPS || (sameWeight(s.weightKg, h.weightKg) && s.reps > h.reps)) {
+      out.heaviest = { weightKg: s.weightKg, reps: s.reps, date }
+    }
+    const e1rm = estimatedOneRepMax(s.weightKg, s.reps)
+    if (!out.bestE1rm || e1rm > out.bestE1rm.valueKg + EPS) out.bestE1rm = { valueKg: e1rm, set: { weightKg: s.weightKg, reps: s.reps }, date }
+    out.reps = addRepsAt(out.reps ?? [], s, date)
+  }
+  return out
+}
+
 export type PrKind = 'weight' | 'e1rm' | 'reps'
 
 /**
