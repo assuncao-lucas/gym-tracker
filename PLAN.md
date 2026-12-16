@@ -315,6 +315,11 @@ When accounts can record the user's gender (only if they choose to give it), tex
 - **Swap exercise, even easier:** keep improving the swap flow, in a workout and in the routine
   editor (so far: swap in the editor, keyboard-aware sheets, "+ Create new exercise" above the
   search, closing the new-exercise form goes back to the list).
+- **Clearer record hints in a workout:** "For a new record" suggests sets that beat the best
+  estimated 1RM (not always a heavier load: 70 × 11 after 70 × 10). The user suggested "For a
+  weight record"; that would not fit those suggestions, so rather name the 1RM ("For a 1RM record"),
+  or split them into a weight line (a step heavier) and a 1RM line, next to "For a reps record at
+  this weight".
 - **Consistency sweep of the whole app:** go through every screen and flow looking for things done
   in two different ways (labels, button styles and weights, where actions sit, confirmations, how
   sheets close and go back, icons such as the pencil and the trash) and unify them.
@@ -421,4 +426,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.34.1:** fixes. The routine editor's Save stays on without a name: tapping it says "Enter a name." by the name field. With the iPhone keyboard up, a sheet takes all the room above it and its bottom action bar steps aside. A History card shows just "✓ Routine saved" after saving its workout as a routine (back to the button on leaving the tab; remembering it would need a new Supabase column).
 - **v0.34.2:** fix: the Workout tab's today card links like the start screen's: a done routine opens its workout summary, one still to do opens the routine.
 - **v0.35.0:** on an exercise card, Swap (with an arrows icon) sits above Remove, both aligned left, also in superset cards (Remove added there, as in the routine editor) and in the routine editor; no rest after the workout's last set, with an "all done, ready to finish" notice; muscle-group chips in Exercises; "Start another workout" opens the routines; the cat panel starts minimized and opens at the first rest; every routine start folds all cards and opens at the top.
+- **v0.36.0:** numbers shown with up to two decimals everywhere; a "Best set" (weight × reps) chart metric, its set shown in the tooltip and the workouts list; reps records (more reps than ever at a weight lifted before, or heavier): an outlined "PR reps" tag, a "for a reps record at this weight" hint, a line in the workout summary and home log sheet, a "Reps records" table on the exercise page; record hints follow records set during the workout; the workouts list under the chart shows 10 at a time.
 - **Next:** the other holiday costumes (to draw). M6.5 (encrypted database backups) and the routine import by photo or PDF are in the backlog, designed but not started. M7 is on hold until the native app.
