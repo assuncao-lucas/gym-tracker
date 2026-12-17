@@ -745,7 +745,8 @@ function repsHintFor(sets: readonly SetEntry[], records: PersonalRecords): Lift 
 /**
  * The past of each exercise of a card (one, or a superset's), and the records its sets beat. A set
  * that newly beats a record (just ticked off, or its load raised) is celebrated in the rest panel.
- * Records already shown when an exercise appears are not; each set is celebrated once.
+ * Records already shown when an exercise appears are not; a set is celebrated once each time it
+ * comes to beat a record (ticked off again after being unticked, say).
  */
 function useExercisePast(members: Member[]): PastInfo[] {
   const prefs = usePrefs()
@@ -816,11 +817,20 @@ function useExercisePast(members: Member[]): PastInfo[] {
         seen.add(s.id)
         last = { set: s, name: prefs.exName(m.exercise) }
       }
+      // a set that no longer beats a record (unticked, or its load or reps corrected) is forgotten,
+      // so beating it again is celebrated again
+      for (const id of seen) if (!marked.some((s) => s.id === id)) seen.delete(id)
     })
-    if (last) timer.celebrate({ id: last.set.id, exercise: last.name, lift: `${prefs.weight(last.set.weightKg)} × ${last.set.reps}` })
+    if (last) {
+      // a new id each time, so the same set celebrated again starts the celebration over
+      timer.celebrate({ id: `${last.set.id}#${++celebrations}`, exercise: last.name, lift: `${prefs.weight(last.set.weightKg)} × ${last.set.reps}` })
+    }
   })
   return info
 }
+
+/** How many celebrations so far, to tell each one apart. */
+let celebrations = 0
 
 /** An exercise's prescription and past: last time, the records, and a way to beat them. */
 function PastLines({ target, past }: { target: WorkoutExercise['target']; past: PastInfo }) {
