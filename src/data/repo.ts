@@ -535,6 +535,12 @@ export class Repo {
     return undefined
   }
 
+  /** For each exercise, the workouts in which it set a record (History's tags and calendar stars). */
+  async recordWorkouts(): Promise<Map<string, Set<string>>> {
+    const { digests } = await this.exerciseDigests()
+    return new Map([...digests].map(([exerciseId, d]) => [exerciseId, new Set(d.recordWorkoutIds)]))
+  }
+
   // the read in progress, shared: the start screen's week line and notebook both ask at once
   private digestsLoading?: Promise<{ digests: Map<string, ExerciseDigest>; workoutStarts: number[] }>
 

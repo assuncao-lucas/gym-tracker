@@ -11,7 +11,7 @@
 // localStorage (tests) they are kept in memory.
 
 /** Bumped whenever ExerciseDigest or how it is computed changes: every digest is then recomputed. */
-const VERSION = 1
+const VERSION = 2
 
 /** More dirty workouts than this, and everything is recomputed in one read instead. */
 const MAX_WORKOUTS = 200
@@ -28,6 +28,8 @@ export interface Dirty {
 
 const memory = new Map<string, Dirty>()
 const scheduled = new Set<string>()
+// databases whose marks could not be saved: their marks in memory are the only ones left
+const unsaved = new Set<string>()
 
 function storage(): Storage | undefined {
   try {
@@ -43,9 +45,10 @@ function fresh(): Dirty {
   return { version: VERSION, gen: 1, all: 1, exercises: {}, workouts: {} }
 }
 
+// Read again from localStorage except within a burst of marks, so another tab's marks are kept.
 function current(dbName: string): Dirty {
   let dirty = memory.get(dbName)
-  if (!dirty) {
+  if (!dirty || (storage() && !scheduled.has(dbName) && !unsaved.has(dbName))) {
     try {
       const raw = storage()?.getItem(key(dbName))
       const parsed = raw ? (JSON.parse(raw) as Dirty) : undefined
@@ -64,11 +67,14 @@ function save(dbName: string) {
   if (scheduled.has(dbName)) return
   scheduled.add(dbName)
   queueMicrotask(() => {
+    const dirty = memory.get(dbName)
     scheduled.delete(dbName)
     try {
-      storage()?.setItem(key(dbName), JSON.stringify(current(dbName)))
+      storage()?.setItem(key(dbName), JSON.stringify(dirty))
+      unsaved.delete(dbName)
     } catch {
       // full or unavailable: the marks stay in memory for this session
+      unsaved.add(dbName)
     }
   })
 }

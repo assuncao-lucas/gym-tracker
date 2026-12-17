@@ -342,12 +342,12 @@ shows / main thread blocked:
   opens in 170 ms at 5 years and 230 ms at 10 years (slowed 4×); the first opening after the
   update still reads everything once (600 / 1000 ms).
 
-Next, if wanted: History the same way. It still reads every set to put the record stars on the
-calendar (350–440 ms at 5 years, 720 ms at 10, slowed 4×; it looked faster before only because
-Home had just read the same sets). Plan: keep each exercise's record workout ids in its digest,
-and have History read only the workouts table plus the sets of the day or month shown.
-Not a "copy synced now and then": every write already goes to the phone's IndexedDB at once
-(durable, survives a crash) and the Supabase sync only pushes and pulls in the background.
+- History (2026-12-17): the record tags and calendar stars come from the digests too (each keeps
+  its record workout ids); History reads the workouts table and only the sets of the latest day
+  and of the day picked. 75 ms at 5 years, 115 ms at 10 (it was 440 / 720 ms). The dirty marks
+  are read again from localStorage outside a burst of writes, so a second tab keeps its marks.
+Every write still goes to the phone's IndexedDB at once (durable, survives a crash); the Supabase
+sync only pushes and pulls in the background, so no "local copy synced now and then" is needed.
 The measuring script is e2e/perf.mjs in the scratchpad (`node perf.mjs <label> <cpu slowdown>
 <years>`), not in the repo.
 

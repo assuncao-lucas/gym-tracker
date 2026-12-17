@@ -274,6 +274,8 @@ export interface Progression {
 export interface ExerciseDigest {
   /** When each session that set a record (as recordWorkoutIds: never the first one) took place. */
   recordDates: number[]
+  /** The workouts of those sessions, in the same order (History's record tags and stars). */
+  recordWorkoutIds: string[]
   /** The last DIGEST_RECENT sessions, oldest first: when, and the top load. */
   recent: { date: number; topWeightKg: number }[]
   /** Whether `recent` holds every session. */
@@ -288,11 +290,15 @@ export const DIGEST_RECENT = 30
 /** One exercise's digest from its sessions (in any order), its progression up to `steps` values. */
 export function exerciseDigest(summaries: readonly SessionSummary[], steps = 3): ExerciseDigest {
   const recordDates: number[] = []
+  const recordWorkoutIds: string[] = []
   const events: { kind: PrKind; before: NoteValue; now: NoteValue; at: number }[] = []
   const all = withRecordsBefore(summaries)
   for (const { session: s, before: records } of all) {
     const marks = markPersonalRecords(s.sets, records)
-    if (marks.some((k) => k.length > 0)) recordDates.push(s.date)
+    if (marks.some((k) => k.length > 0)) {
+      recordDates.push(s.date)
+      recordWorkoutIds.push(s.workoutId)
+    }
     if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
       const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
       const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
@@ -305,6 +311,7 @@ export function exerciseDigest(summaries: readonly SessionSummary[], steps = 3):
   }
   const digest: ExerciseDigest = {
     recordDates,
+    recordWorkoutIds,
     recent: all.slice(-DIGEST_RECENT).map(({ session }) => ({ date: session.date, topWeightKg: session.topWeightKg })),
     complete: all.length <= DIGEST_RECENT,
   }

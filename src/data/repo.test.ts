@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
-import { markPersonalRecords, personalRecords, summarizeSessions } from '../domain/progress'
+import { markPersonalRecords, personalRecords, recordWorkoutIds, summarizeSessions } from '../domain/progress'
 import { isDone } from '../domain/types'
 import { linksFromSupersetIds } from '../domain/superset'
 import { newId, openDatabase } from './db'
@@ -843,7 +843,7 @@ describe('Records after deleting or correcting history', () => {
     const bench = await exerciseId('benchPress')
     const squat = await exerciseId('squat')
     // what the start screen shows: computed from the kept digests, then from scratch
-    const shown = async () => [await repo.recentProgressions(), await repo.weekProgress(Date.now(), 1)]
+    const shown = async () => [await repo.recentProgressions(), await repo.weekProgress(Date.now(), 1), await repo.recordWorkouts()]
     const fromScratch = async () => {
       markAll(repo.db.name)
       return shown()
@@ -876,6 +876,9 @@ describe('Records after deleting or correcting history', () => {
     await repo.mergeExercises(dup.id, bench)
     await check()
     expect((await repo.recentProgressions()).map((x) => x.exerciseId)).not.toContain(dup.id)
+    // History's record tags: the same workouts as computing them from the sessions
+    const tags = await repo.recordWorkouts()
+    for (const id of [bench, squat]) expect(tags.get(id)).toEqual(recordWorkoutIds(summarizeSessions(await repo.exerciseSessions(id))))
   })
 
   it('the start screen numbers can be read in a live query, which reruns when a set changes', async () => {

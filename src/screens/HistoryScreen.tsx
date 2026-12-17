@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react'
 import { dayKey, monthOf, type Month } from '../domain/calendar'
 import { repo } from '../data/instance'
 import { summarizeSets, volumeKg } from '../domain/calc'
-import { recordWorkoutIds, summarizeSessions, type Session } from '../domain/progress'
 import type { Exercise, SetEntry, Workout, WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -15,26 +14,22 @@ import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
 import { askConfirm } from '../dialog'
 import { SaveWorkoutAsRoutine } from '../ui/SaveWorkoutAsRoutine'
 
-/** For each exercise, the workouts in which it set a personal record. */
-function recordsByExercise(workouts: readonly Workout[], sets: readonly SetEntry[]): Map<string, Set<string>> {
-  const startedAt = new Map(workouts.map((w) => [w.id, w.startedAt]))
-  const sessions = new Map<string, Map<string, Session>>() // exerciseId → workoutId → session
-  for (const s of sets) {
-    const date = startedAt.get(s.workoutId)
-    if (date === undefined) continue
-    const byWorkout = sessions.get(s.exerciseId) ?? new Map<string, Session>()
-    sessions.set(s.exerciseId, byWorkout)
-    const session = byWorkout.get(s.workoutId) ?? { workoutId: s.workoutId, date, sets: [] }
-    byWorkout.set(s.workoutId, session)
-    session.sets.push(s)
-  }
-  return new Map(
-    [...sessions].map(([exerciseId, byWorkout]) => [exerciseId, recordWorkoutIds(summarizeSessions([...byWorkout.values()]))]),
-  )
+const NO_RECORDS = new Map<string, Set<string>>()
+
+type Contents = { workoutExercises: WorkoutExercise[]; sets: SetEntry[] }
+
+/** The exercises and sets of these workouts, live. */
+function useWorkoutContents(workouts: readonly Workout[]): Contents | undefined {
+  const ids = workouts.map((w) => w.id).join(',')
+  return useLiveQuery(() => repo.workoutContents(ids.split(',').filter(Boolean)), [ids])
+}
+
+/** The workouts started on the same day as `at` (none without it). */
+function sameDay(workouts: readonly Workout[], at: number | undefined): Workout[] {
+  return at === undefined ? [] : workouts.filter((w) => dayKey(w.startedAt) === dayKey(at))
 }
 
 type HistoryData = {
-  workouts: Workout[]
   sets: SetEntry[]
   workoutExercises: WorkoutExercise[]
   exerciseById: Map<string, Exercise>
@@ -43,21 +38,24 @@ type HistoryData = {
 export function HistoryScreen() {
   const prefs = usePrefs()
   const { t } = prefs
+  // the workouts and the record tags only: the sets are read just for the workouts on screen, and
+  // the records come from each exercise's kept digest (data/statsCache.ts), not from every set
   const data = useLiveQuery(async () => {
-    const workouts = await repo.finishedWorkouts()
-    const contents = await repo.workoutContents(workouts.map((w) => w.id))
-    const exercises = await repo.listExercises()
-    return { workouts, ...contents, exerciseById: new Map(exercises.map((e) => [e.id, e])) }
+    const [workouts, exercises, records] = await Promise.all([repo.finishedWorkouts(), repo.listExercises(), repo.recordWorkouts()])
+    return { workouts, records, exerciseById: new Map(exercises.map((e) => [e.id, e])) }
   }, [])
   const [summaryOf, setSummaryOf] = useState<string>()
   const [editingId, setEditingId] = useState<string>()
   const [month, setMonth] = useState<Month>()
   const [day, setDay] = useState<number>()
   const [today] = useState(Date.now)
-  const records = useMemo(
-    () => (data ? recordsByExercise(data.workouts, data.sets) : new Map<string, Set<string>>()),
-    [data],
-  )
+  const records = data?.records ?? NO_RECORDS
+  // finishedWorkouts() lists the newest first: the latest day's workouts, and the day picked
+  const latestDay = sameDay(data?.workouts ?? [], data?.workouts[0]?.startedAt)
+  const dayWorkouts = sameDay(data?.workouts ?? [], day)
+  // read apart, so picking a day leaves the latest day's cards on screen while its sets load
+  const latestContents = useWorkoutContents(latestDay)
+  const dayContents = useWorkoutContents(dayWorkouts)
   const days = useMemo(() => {
     const byDay = new Map<string, TrainedDay>()
     const withRecord = new Set([...records.values()].flatMap((ids) => [...ids]))
@@ -74,21 +72,19 @@ export function HistoryScreen() {
   if (!data) return null
   if (data.workouts.length === 0) return <p className="muted center">{t('history.empty')}</p>
 
-  // finishedWorkouts() lists the newest first.
   const latest = data.workouts[0]
   const shown = month ?? monthOf(latest.startedAt)
-  const latestDay = data.workouts.filter((w) => dayKey(w.startedAt) === dayKey(latest.startedAt))
-  const dayWorkouts = day === undefined ? [] : data.workouts.filter((w) => dayKey(w.startedAt) === dayKey(day))
-  const card = (w: Workout) => (
-    <HistoryCard
-      key={w.id}
-      workout={w}
-      data={data}
-      records={records}
-      onSummary={() => setSummaryOf(w.id)}
-      onEdit={() => setEditingId(w.id)}
-    />
-  )
+  const card = (contents: Contents | undefined) => (w: Workout) =>
+    contents && (
+      <HistoryCard
+        key={w.id}
+        workout={w}
+        data={{ ...contents, exerciseById: data.exerciseById }}
+        records={records}
+        onSummary={() => setSummaryOf(w.id)}
+        onEdit={() => setEditingId(w.id)}
+      />
+    )
 
   return (
     <div>
@@ -97,7 +93,7 @@ export function HistoryScreen() {
       {day !== undefined && dayWorkouts.length > 0 && !summaryOf && !editingId && (
         <Sheet title={prefs.date(day)} onClose={() => setDay(undefined)}>
           <ChartHint />
-          {dayWorkouts.map(card)}
+          {dayWorkouts.map(card(dayContents))}
         </Sheet>
       )}
       <MonthCalendar
@@ -111,7 +107,7 @@ export function HistoryScreen() {
       />
       <h2 className="section-title">{t(latestDay.length > 1 ? 'history.latestDay' : 'history.latest')}</h2>
       <ChartHint />
-      {latestDay.map(card)}
+      {latestDay.map(card(latestContents))}
     </div>
   )
 }
