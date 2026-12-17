@@ -223,10 +223,11 @@ export function recordTargets(
 }
 
 /**
- * Ways to beat the best estimated 1RM, at most `count`: first at the reps the workout's sets have
- * (in set order, each the lightest load that beats the record at those reps, in plate steps from
- * the record's weight: loads one can put on the bar), then more reps at the record's weight and a
- * plate step or two above it (recordTargets). One hint per load: the fewest reps at it.
+ * Ways to beat the best estimated 1RM: one for each number of reps the sets have (in set order,
+ * MIN_RECORD_REPS or more: fewer make no record), the lightest load that beats the record at those
+ * reps, in plate steps from the record's weight (loads one can put on the bar). With no such sets,
+ * up to `count` ways from the record's weight: more reps at it, or a plate step or two above it
+ * (recordTargets), one per load.
  */
 export function recordHints(
   bestE1rmKg: number,
@@ -236,19 +237,13 @@ export function recordHints(
   count = 3,
   maxReps = 15,
 ): { weightKg: number; reps: number }[] {
-  const hints: { weightKg: number; reps: number }[] = []
-  const add = (h: { weightKg: number; reps: number }) => {
-    const same = hints.find((x) => Math.abs(x.weightKg - h.weightKg) < 1e-6)
-    if (same) same.reps = Math.min(same.reps, h.reps)
-    else hints.push({ ...h })
-  }
-  for (const reps of new Set(setReps.filter((r) => r >= MIN_RECORD_REPS && r <= maxReps))) {
+  const atSets = [...new Set(setReps.filter((r) => r >= MIN_RECORD_REPS))].map((reps) => {
     // the load that reaches the record at these reps; the next plate step above it beats it
     const needed = bestE1rmKg / (1 + reps / 30)
-    add({ weightKg: baseKg + (Math.floor((needed - baseKg) / stepKg + 1e-9) + 1) * stepKg, reps })
-  }
-  for (const h of recordTargets(bestE1rmKg, [baseKg, baseKg + stepKg, baseKg + 2 * stepKg], maxReps)) add(h)
-  return hints.slice(0, count)
+    return { weightKg: baseKg + (Math.floor((needed - baseKg) / stepKg + 1e-9) + 1) * stepKg, reps }
+  })
+  if (atSets.length) return atSets
+  return recordTargets(bestE1rmKg, [baseKg, baseKg + stepKg, baseKg + 2 * stepKg], maxReps).slice(0, count)
 }
 
 /** A value on the start screen's log sheet: a load, or a set (load × reps) for a reps record. */
