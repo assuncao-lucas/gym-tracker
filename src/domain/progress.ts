@@ -205,7 +205,8 @@ export function recordWorkoutIds(summaries: readonly SessionSummary[]): Set<stri
 
 /**
  * The fewest reps at each weight that would beat the best estimated 1RM (a new record):
- * the smallest r with w × (1 + r/30) > best. Weights needing more than `maxReps` are left out.
+ * the smallest r with w × (1 + r/30) > best. Weights needing more than `maxReps` are left out,
+ * and so are weights so heavy that fewer than MIN_RECORD_REPS would do (no near-maximal sets).
  */
 export function recordTargets(
   bestE1rmKg: number,
@@ -215,18 +216,17 @@ export function recordTargets(
   const targets: { weightKg: number; reps: number }[] = []
   for (const w of new Set(weightsKg)) {
     if (w <= 0) continue
-    // A single rep counts as its own weight (see estimatedOneRepMax), so below the best it takes 2+.
-    // a set counts for the 10RM from MIN_RECORD_REPS reps, so no target asks for fewer
-    const reps = Math.max(MIN_RECORD_REPS, Math.floor(30 * (bestE1rmKg / w - 1) + 1e-9) + 1)
-    if (reps <= maxReps) targets.push({ weightKg: w, reps })
+    const reps = Math.floor(30 * (bestE1rmKg / w - 1) + 1e-9) + 1
+    if (reps >= MIN_RECORD_REPS && reps <= maxReps) targets.push({ weightKg: w, reps })
   }
   return targets
 }
 
 /**
  * Ways to beat the best estimated 1RM, at most `count`: first at the reps the workout's sets have
- * (in set order, each the lightest load, to a tenth of a kilo, that beats the record at those
- * reps), then more reps at the record's weight and a plate step or two above it (recordTargets).
+ * (in set order, each the lightest load that beats the record at those reps, in plate steps from
+ * the record's weight: loads one can put on the bar), then more reps at the record's weight and a
+ * plate step or two above it (recordTargets). One hint per load: the fewest reps at it.
  */
 export function recordHints(
   bestE1rmKg: number,
@@ -238,15 +238,17 @@ export function recordHints(
 ): { weightKg: number; reps: number }[] {
   const hints: { weightKg: number; reps: number }[] = []
   const add = (h: { weightKg: number; reps: number }) => {
-    if (hints.length < count && !hints.some((x) => Math.abs(x.weightKg - h.weightKg) < 1e-6 && x.reps === h.reps)) hints.push(h)
+    const same = hints.find((x) => Math.abs(x.weightKg - h.weightKg) < 1e-6)
+    if (same) same.reps = Math.min(same.reps, h.reps)
+    else hints.push({ ...h })
   }
   for (const reps of new Set(setReps.filter((r) => r >= MIN_RECORD_REPS && r <= maxReps))) {
-    // the load that reaches the record at these reps; a tenth of a kilo above it beats it
-    const needed = reps === 1 ? bestE1rmKg : bestE1rmKg / (1 + reps / 30)
-    add({ weightKg: (Math.floor(needed * 10 + 1e-9) + 1) / 10, reps })
+    // the load that reaches the record at these reps; the next plate step above it beats it
+    const needed = bestE1rmKg / (1 + reps / 30)
+    add({ weightKg: baseKg + (Math.floor((needed - baseKg) / stepKg + 1e-9) + 1) * stepKg, reps })
   }
   for (const h of recordTargets(bestE1rmKg, [baseKg, baseKg + stepKg, baseKg + 2 * stepKg], maxReps)) add(h)
-  return hints
+  return hints.slice(0, count)
 }
 
 /** A value on the start screen's log sheet: a load, or a set (load × reps) for a reps record. */

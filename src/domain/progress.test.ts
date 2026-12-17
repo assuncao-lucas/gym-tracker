@@ -107,8 +107,8 @@ describe('recordTargets', () => {
     ])
     for (const t of recordTargets(best, [60, 80, 100, 115, 120])) {
       expect(estimatedOneRepMax(t.weightKg, t.reps)).toBeGreaterThan(best)
-      if (t.reps > MIN_RECORD_REPS) expect(estimatedOneRepMax(t.weightKg, t.reps - 1)).toBeLessThanOrEqual(best + 1e-9)
-      else expect(t.reps).toBe(MIN_RECORD_REPS) // never fewer, even where fewer would beat it
+      expect(estimatedOneRepMax(t.weightKg, t.reps - 1)).toBeLessThanOrEqual(best + 1e-9)
+      expect(t.reps).toBeGreaterThanOrEqual(MIN_RECORD_REPS) // 115 and 120 would take fewer: left out
     }
   })
   it('leaves out weights needing too many reps, and zero', () => {
@@ -207,10 +207,11 @@ describe('recordHints', () => {
   const best = estimatedOneRepMax(40, 10) // 53.3
 
   it('first beats the record at the reps the sets have, then with more reps', () => {
+    // in plate steps: 42.5 × 8 (42.2 would do), and at 40 the fewest reps, 11 (not the 12 of the sets)
     expect(recordHints(best, [8, 8, 12], 40, 2.5)).toEqual([
-      { weightKg: 42.2, reps: 8 },
-      { weightKg: 38.1, reps: 12 },
+      { weightKg: 42.5, reps: 8 },
       { weightKg: 40, reps: 11 },
+      { weightKg: 45, reps: 6 },
     ])
     for (const h of recordHints(best, [6, 8, 12], 40, 2.5)) expect(estimatedOneRepMax(h.weightKg, h.reps)).toBeGreaterThan(best)
   })
@@ -222,9 +223,17 @@ describe('recordHints', () => {
       { weightKg: 45, reps: 6 },
     ])
     expect(recordHints(best, [10, 10, 0], 40, 2.5)).toEqual([
-      { weightKg: 40.1, reps: 10 },
-      { weightKg: 40, reps: 11 },
       { weightKg: 42.5, reps: 8 },
+      { weightKg: 40, reps: 11 },
+      { weightKg: 45, reps: 6 },
+    ])
+  })
+
+  it('a light record: a plate step up, or one rep more (never a tenth of a kilo)', () => {
+    // 5 kg × 10 before: 7.5 kg × 10, or 5 kg × 11 (7.5 and 10 kg would need fewer than 5 reps)
+    expect(recordHints(estimatedOneRepMax(5, 10), [10], 5, 2.5)).toEqual([
+      { weightKg: 7.5, reps: 10 },
+      { weightKg: 5, reps: 11 },
     ])
   })
 })
