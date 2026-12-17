@@ -1,6 +1,8 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
+import type { ExerciseDigest } from '../domain/progress'
 import type { Exercise, Routine, SetEntry, Workout, WorkoutExercise } from '../domain/types'
+import { markExercises, markWorkout } from './statsCache'
 
 export type GymDB = Dexie & {
   exercises: EntityTable<Exercise, 'id'>
@@ -10,6 +12,8 @@ export type GymDB = Dexie & {
   routines: EntityTable<Routine, 'id'>
   /** Cloud sync bookkeeping: pull cursors, the account the data belongs to, last sync time. */
   syncState: EntityTable<{ key: string; value: unknown }, 'key'>
+  /** Local only, never synced nor backed up: each exercise's start-screen digest (see statsCache). */
+  exerciseStats: EntityTable<ExerciseDigest & { exerciseId: string }, 'exerciseId'>
 }
 
 /** Local tables that sync to the server (see domain/syncRows). */
@@ -100,6 +104,7 @@ export function openDatabase(name = 'gym-tracker'): GymDB {
     routines: 'id, syncPending',
     syncState: 'key',
   })
+  db.version(4).stores({ exerciseStats: 'exerciseId' })
   for (const name of SYNCED_TABLES) {
     const table = db.table(name)
     table.hook('creating', (_key, obj: Record<string, unknown>, trans) => {
@@ -111,6 +116,33 @@ export function openDatabase(name = 'gym-tracker'): GymDB {
       return { [PENDING]: 1 }
     })
   }
+  // Every write that can change an exercise's history marks what it touches, for the start
+  // screen's digests (statsCache.ts). A write that only clears the sync marker changes nothing.
+  const onlyMarker = (mods: object) => Object.keys(mods).every((k) => k === PENDING)
+  db.sets.hook('creating', (_key, obj) => {
+    markExercises(db.name, [obj.exerciseId])
+  })
+  db.sets.hook('updating', (mods: Partial<SetEntry>, _key, obj) => {
+    if (!onlyMarker(mods)) markExercises(db.name, [obj.exerciseId, mods.exerciseId])
+    return undefined
+  })
+  db.sets.hook('deleting', (_key, obj) => {
+    markExercises(db.name, [obj?.exerciseId])
+  })
+  db.workouts.hook('creating', (key) => {
+    markWorkout(db.name, key)
+  })
+  db.workouts.hook('updating', (mods, key) => {
+    if (!onlyMarker(mods)) markWorkout(db.name, key)
+    return undefined
+  })
+  db.workouts.hook('deleting', (key) => {
+    markWorkout(db.name, key)
+  })
+  db.exercises.hook('updating', (mods, key) => {
+    if (!onlyMarker(mods)) markExercises(db.name, [key])
+    return undefined
+  })
   // Runs once, when the database is first created.
   db.on('populate', (tx) => {
     void tx.table('exercises').bulkAdd(builtinExerciseRecords(Date.now()))

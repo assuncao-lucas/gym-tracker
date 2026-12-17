@@ -13,6 +13,7 @@ import {
 } from '../domain/syncRows'
 import type { Table } from 'dexie'
 import { addMissingBuiltins, PENDING, SYNCED_TABLES, syncTransaction, withoutPending, type GymDB } from './db'
+import { markAll } from './statsCache'
 
 /** The server, reduced to what sync needs (Supabase in the app, an in-memory fake in tests). */
 export interface Remote {
@@ -216,6 +217,9 @@ export async function clearLocalData(db: GymDB): Promise<void> {
     for (const t of SYNCED_TABLES) await db.table(t).clear()
     await db.syncState.clear()
   })
+  // clear() runs no hooks: the start screen's digests go with the data
+  await db.exerciseStats.clear()
+  markAll(db.name)
   await addMissingBuiltins(db)
 }
 

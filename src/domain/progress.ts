@@ -267,38 +267,76 @@ export interface Progression {
 }
 
 /**
+ * What the start screen needs of one exercise's history, small enough to keep between visits (see
+ * the stats cache in data/statsCache.ts) instead of reading every set again: the record sessions,
+ * the latest sessions' top loads, and its latest run of records.
+ */
+export interface ExerciseDigest {
+  /** When each session that set a record (as recordWorkoutIds: never the first one) took place. */
+  recordDates: number[]
+  /** The last DIGEST_RECENT sessions, oldest first: when, and the top load. */
+  recent: { date: number; topWeightKg: number }[]
+  /** Whether `recent` holds every session. */
+  complete: boolean
+  /** The latest run of records of the same kind (see recentProgressions). */
+  progression?: { values: NoteValue[]; lastRaiseAt: number }
+}
+
+/** Sessions kept in ExerciseDigest.recent: enough for a week and the session before it. */
+export const DIGEST_RECENT = 30
+
+/** One exercise's digest from its sessions (in any order), its progression up to `steps` values. */
+export function exerciseDigest(summaries: readonly SessionSummary[], steps = 3): ExerciseDigest {
+  const recordDates: number[] = []
+  const events: { kind: PrKind; before: NoteValue; now: NoteValue; at: number }[] = []
+  const all = withRecordsBefore(summaries)
+  for (const { session: s, before: records } of all) {
+    const marks = markPersonalRecords(s.sets, records)
+    if (marks.some((k) => k.length > 0)) recordDates.push(s.date)
+    if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
+      const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
+      const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
+      events.push({ kind: 'e1rm', before: lift(records.bestE1rm.set), now: lift(best), at: s.date })
+    } else if (marks.some((k) => k.includes('reps'))) {
+      const best = s.sets.filter((_, j) => marks[j].includes('reps')).at(-1)!
+      const beaten = repsToBeat(records.reps, best.weightKg)
+      if (beaten) events.push({ kind: 'reps', before: { weightKg: beaten.weightKg, reps: beaten.reps }, now: { weightKg: best.weightKg, reps: best.reps }, at: s.date })
+    }
+  }
+  const digest: ExerciseDigest = {
+    recordDates,
+    recent: all.slice(-DIGEST_RECENT).map(({ session }) => ({ date: session.date, topWeightKg: session.topWeightKg })),
+    complete: all.length <= DIGEST_RECENT,
+  }
+  const last = events.at(-1)
+  if (last) {
+    let first = events.length - 1
+    while (first > 0 && events[first - 1].kind === last.kind) first--
+    const run = events.slice(first)
+    digest.progression = { values: [run[0].before, ...run.map((e) => e.now)].slice(-steps), lastRaiseAt: last.at }
+  }
+  return digest
+}
+
+/**
  * The exercises with the most recent records, for the start screen's log sheet, by the same rules as
- * the workout summary: a heavier load than ever (60 → 65 → 70), or else a better estimated 1RM, a
- * reps record (40×8 → 40×10). Each gets its latest run of records of the same kind: the value
- * before it, then up to `steps` values in all. Newest record first; never the first session.
+ * the workout summary: a better estimated 10RM, or else a reps record (40×8 → 40×10). Each gets its
+ * latest run of records of the same kind: the value before it, then up to `steps` values in all.
+ * Newest record first; never the first session.
  */
 export function recentProgressions(
   summariesByExercise: ReadonlyMap<string, readonly SessionSummary[]>,
   max = 3,
   steps = 3,
 ): Progression[] {
+  const digests = new Map([...summariesByExercise].map(([id, summaries]) => [id, exerciseDigest(summaries, steps)]))
+  return progressionsFromDigests(digests, max)
+}
+
+/** recentProgressions from the exercises' digests. */
+export function progressionsFromDigests(digests: ReadonlyMap<string, ExerciseDigest>, max = 3): Progression[] {
   const result: Progression[] = []
-  for (const [exerciseId, summaries] of summariesByExercise) {
-    const events: { kind: PrKind; before: NoteValue; now: NoteValue; at: number }[] = []
-    for (const { session: s, before: records } of withRecordsBefore(summaries)) {
-      const marks = markPersonalRecords(s.sets, records)
-      if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
-        const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
-        const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
-        events.push({ kind: 'e1rm', before: lift(records.bestE1rm.set), now: lift(best), at: s.date })
-      } else if (marks.some((k) => k.includes('reps'))) {
-        const best = s.sets.filter((_, j) => marks[j].includes('reps')).at(-1)!
-        const beaten = repsToBeat(records.reps, best.weightKg)
-        if (beaten) events.push({ kind: 'reps', before: { weightKg: beaten.weightKg, reps: beaten.reps }, now: { weightKg: best.weightKg, reps: best.reps }, at: s.date })
-      }
-    }
-    const last = events.at(-1)
-    if (!last) continue
-    let first = events.length - 1
-    while (first > 0 && events[first - 1].kind === last.kind) first--
-    const run = events.slice(first)
-    result.push({ exerciseId, values: [run[0].before, ...run.map((e) => e.now)].slice(-steps), lastRaiseAt: last.at })
-  }
+  for (const [exerciseId, { progression }] of digests) if (progression) result.push({ exerciseId, ...progression })
   return result.sort((a, b) => b.lastRaiseAt - a.lastRaiseAt).slice(0, max)
 }
 
@@ -322,16 +360,27 @@ export function weekProgress(
   from: number,
   to: number,
 ): WeekProgress {
+  const digests = new Map([...summariesByExercise].map(([id, summaries]) => [id, exerciseDigest(summaries)]))
+  return weekProgressFromDigests(digests, workoutStarts, from, to)
+}
+
+/**
+ * weekProgress from the exercises' digests. An exercise with more sessions in the week than its
+ * digest keeps has no session before the week in it, so no load rise (not a case met in practice).
+ */
+export function weekProgressFromDigests(
+  digests: ReadonlyMap<string, ExerciseDigest>,
+  workoutStarts: readonly number[],
+  from: number,
+  to: number,
+): WeekProgress {
   const inWeek = (ms: number) => ms >= from && ms < to
   let records = 0
   let jump: WeekProgress['jump']
-  for (const [exerciseId, unsorted] of summariesByExercise) {
-    const summaries = [...unsorted].sort((a, b) => a.date - b.date)
-    for (const { session, before } of withRecordsBefore(summaries)) {
-      if (inWeek(session.date) && markPersonalRecords(session.sets, before).some((k) => k.length > 0)) records++
-    }
-    const before = summaries.filter((s) => s.date < from).at(-1)
-    const week = summaries.filter((s) => inWeek(s.date))
+  for (const [exerciseId, digest] of digests) {
+    records += digest.recordDates.filter(inWeek).length
+    const before = digest.recent.filter((s) => s.date < from).at(-1)
+    const week = digest.recent.filter((s) => inWeek(s.date))
     if (!before || !week.length) continue
     const kg = Math.max(...week.map((s) => s.topWeightKg)) - before.topWeightKg
     if (kg > 1e-9 && (!jump || kg > jump.kg)) jump = { exerciseId, kg }

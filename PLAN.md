@@ -334,10 +334,22 @@ shows / main thread blocked:
   Dexie `anyOf` over every workout id (most of History's 4 s).
 - The start screen's week line and notebook share one read of the history.
 
-Left, if it is ever needed: Home still reads every set once when it opens (about 0.4 s of the
-1 s at 10 years, slowed down); per-exercise aggregates (records, last workout) kept up to date when
-a workout is finished would remove it. The measuring script is e2e/perf.mjs in the scratchpad
-(`node perf.mjs <label> <cpu slowdown> <years>`), not in the repo.
+- Start screen digests (2026-12-17): each exercise's ExerciseDigest (record dates, last 30
+  sessions' top loads, latest run of records) is kept in the local-only `exerciseStats` table.
+  Dexie hooks on sets, workouts and exercises mark in localStorage what each write touches
+  (data/statsCache.ts), before it commits; the next read recomputes only those exercises, or all
+  of them when there are no marks yet (first run, version bump, local data cleared). Home now
+  opens in 170 ms at 5 years and 230 ms at 10 years (slowed 4×); the first opening after the
+  update still reads everything once (600 / 1000 ms).
+
+Next, if wanted: History the same way. It still reads every set to put the record stars on the
+calendar (350–440 ms at 5 years, 720 ms at 10, slowed 4×; it looked faster before only because
+Home had just read the same sets). Plan: keep each exercise's record workout ids in its digest,
+and have History read only the workouts table plus the sets of the day or month shown.
+Not a "copy synced now and then": every write already goes to the phone's IndexedDB at once
+(durable, survives a crash) and the Supabase sync only pushes and pulls in the background.
+The measuring script is e2e/perf.mjs in the scratchpad (`node perf.mjs <label> <cpu slowdown>
+<years>`), not in the repo.
 
 ## Backlog: usability pass (user, 2026-12-15, not started)
 

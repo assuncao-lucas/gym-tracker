@@ -2,7 +2,7 @@
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
 import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
-import { recentProgressions, summarizeSessions, weekProgress, type Progression, type Session, type SessionSummary, type WeekProgress } from '../domain/progress'
+import { exerciseDigest, progressionsFromDigests, summarizeSessions, weekProgressFromDigests, type ExerciseDigest, type Progression, type Session, type SessionSummary, type WeekProgress } from '../domain/progress'
 import { addDays, plannedInWeek, startOfWeek } from '../domain/weekdays'
 import { planFor, plannedDrops, plannedReps } from '../domain/routineImport'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
@@ -10,9 +10,18 @@ import { weightForOtherReps } from '../domain/calc'
 import { planChanges, targetFromSets, type PlanChange } from '../domain/planUpdate'
 import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
 import { newId, withoutPending, type GymDB } from './db'
+import { clearDirty, dirtySnapshot } from './statsCache'
 
 const alive = <T extends { deletedAt?: number }>(r: T | undefined): r is T => !!r && !r.deletedAt
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order
+
+/**
+ * Runs `fn` outside any Dexie live query (from a timer, which Dexie's zones do not follow): a live
+ * query may not write, and what it reads there does not make it rerun.
+ */
+function outsideLiveQuery<T>(fn: () => Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => setTimeout(() => fn().then(resolve, reject)))
+}
 
 export class Repo {
   readonly db: GymDB
@@ -508,7 +517,7 @@ export class Repo {
 
   /** The exercises with the most recent records, for the start screen (see recentProgressions). */
   async recentProgressions(): Promise<Progression[]> {
-    return recentProgressions((await this.exerciseSummaries()).summaries)
+    return progressionsFromDigests((await this.exerciseDigests()).digests)
   }
 
   /**
@@ -517,31 +526,70 @@ export class Repo {
    * when neither has a workout.
    */
   async weekProgress(now: number, weekStart: 0 | 1): Promise<(WeekProgress & { planned: number; lastWeek: boolean }) | undefined> {
-    const [{ summaries, workoutStarts }, routines] = await Promise.all([this.exerciseSummaries(), this.listRoutines()])
+    const [{ digests, workoutStarts }, routines] = await Promise.all([this.exerciseDigests(), this.listRoutines()])
     const thisWeek = startOfWeek(now, weekStart)
     for (const [from, lastWeek] of [[thisWeek, false], [addDays(thisWeek, -7), true]] as const) {
-      const progress = weekProgress(summaries, workoutStarts, from, addDays(from, 7))
+      const progress = weekProgressFromDigests(digests, workoutStarts, from, addDays(from, 7))
       if (progress.workouts > 0) return { ...progress, planned: plannedInWeek(routines, from), lastWeek }
     }
     return undefined
   }
 
-  // the read in progress, shared: the start screen's week line and notebook both ask at once, and
-  // each read goes through every set ever done (never kept once done, so never stale)
-  private summariesLoading?: Promise<{ summaries: Map<string, SessionSummary[]>; workoutStarts: number[] }>
+  // the read in progress, shared: the start screen's week line and notebook both ask at once
+  private digestsLoading?: Promise<{ digests: Map<string, ExerciseDigest>; workoutStarts: number[] }>
 
-  /** Every exercise's sessions over the finished workouts, and those workouts' start times. */
-  private exerciseSummaries(): Promise<{ summaries: Map<string, SessionSummary[]>; workoutStarts: number[] }> {
-    this.summariesLoading ??= this.loadExerciseSummaries().finally(() => (this.summariesLoading = undefined))
-    return this.summariesLoading
+  /**
+   * Every exercise's start-screen digest, and the finished workouts' start times. The digests are
+   * kept in the exerciseStats table; only the exercises written to since (statsCache.ts) are
+   * computed again, or all of them in one read when there are none yet.
+   */
+  private exerciseDigests(): Promise<{ digests: Map<string, ExerciseDigest>; workoutStarts: number[] }> {
+    this.digestsLoading ??= this.loadExerciseDigests().finally(() => (this.digestsLoading = undefined))
+    return this.digestsLoading
   }
 
-  private async loadExerciseSummaries(): Promise<{ summaries: Map<string, SessionSummary[]>; workoutStarts: number[] }> {
+  private async loadExerciseDigests(): Promise<{ digests: Map<string, ExerciseDigest>; workoutStarts: number[] }> {
+    const dirty = dirtySnapshot(this.db.name)
+    // the start screen reads this inside live queries: they rerun on any change to the sets
+    // (counting them reads none), the workouts and the exercises, never on the digests' own table
+    const [workouts, exercises] = await Promise.all([this.db.workouts.toArray(), this.listExercises(), this.db.sets.count()])
+    const workoutStarts = workouts.filter((w) => alive(w) && w.finishedAt !== undefined).map((w) => w.startedAt)
+    const fresh = new Map<string, ExerciseDigest | undefined>() // undefined: no history any more
+    if (dirty.all !== undefined) {
+      for (const [exerciseId, summaries] of await this.allExerciseSummaries()) fresh.set(exerciseId, exerciseDigest(summaries))
+    } else {
+      const ids = new Set(Object.keys(dirty.exercises))
+      const workoutIds = Object.keys(dirty.workouts)
+      if (workoutIds.length) for (const set of await this.db.sets.where('workoutId').anyOf(workoutIds).toArray()) ids.add(set.exerciseId)
+      for (const exerciseId of ids) {
+        const summaries = summarizeSessions(await this.exerciseSessions(exerciseId))
+        fresh.set(exerciseId, summaries.length ? exerciseDigest(summaries) : undefined)
+      }
+    }
+    const kept = await outsideLiveQuery(async () => {
+      const table = this.db.exerciseStats
+      if (dirty.all !== undefined) await table.clear()
+      if (fresh.size) {
+        await table.bulkPut([...fresh].flatMap(([exerciseId, d]) => (d ? [{ exerciseId, ...d }] : [])))
+        await table.bulkDelete([...fresh].flatMap(([exerciseId, d]) => (d ? [] : [exerciseId])))
+      }
+      return table.toArray()
+    })
+    clearDirty(this.db.name, dirty)
+    const shown = new Set(exercises.map((e) => e.id))
+    const digests = new Map<string, ExerciseDigest>()
+    for (const { exerciseId, ...digest } of kept) if (shown.has(exerciseId)) digests.set(exerciseId, digest)
+    return { digests, workoutStarts }
+  }
+
+  /** Every exercise's sessions over the finished workouts, in one read of all sets. */
+  private async allExerciseSummaries(): Promise<Map<string, SessionSummary[]>> {
     const workouts = new Map(
       (await this.db.workouts.toArray()).filter((w) => alive(w) && w.finishedAt !== undefined).map((w) => [w.id, w]),
     )
     const sessions = new Map<string, Map<string, Session>>()
-    for (const set of await this.db.sets.toArray()) {
+    // in each workout's order, as exerciseSessions gives them (records within a workout follow it)
+    for (const set of (await this.db.sets.toArray()).sort(byOrder)) {
       const workout = workouts.get(set.workoutId)
       if (!workout || !alive(set) || !isDone(set)) continue
       const byWorkout = sessions.get(set.exerciseId) ?? new Map<string, Session>()
@@ -550,11 +598,7 @@ export class Repo {
       byWorkout.set(workout.id, session)
       session.sets.push(set)
     }
-    const exercises = new Set((await this.listExercises()).map((e) => e.id))
-    const summaries = new Map(
-      [...sessions].filter(([id]) => exercises.has(id)).map(([id, byWorkout]) => [id, summarizeSessions([...byWorkout.values()])]),
-    )
-    return { summaries, workoutStarts: [...workouts.values()].map((w) => w.startedAt) }
+    return new Map([...sessions].map(([id, byWorkout]) => [id, summarizeSessions([...byWorkout.values()])]))
   }
 
   /**

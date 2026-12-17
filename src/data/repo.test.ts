@@ -6,6 +6,8 @@ import { isDone } from '../domain/types'
 import { linksFromSupersetIds } from '../domain/superset'
 import { newId, openDatabase } from './db'
 import { Repo } from './repo'
+import { markAll } from './statsCache'
+import { liveQuery } from 'dexie'
 
 let repo: Repo
 
@@ -835,5 +837,59 @@ describe('Records after deleting or correcting history', () => {
     const corrected = await logWorkout(bench, 650, 8)
     await repo.correctSets({ update: [{ id: corrected.setId, weightKg: 65, reps: 8 }], remove: [], add: [] })
     expect((await recordsOf(bench)).heaviest?.weightKg).toBe(65)
+  })
+
+  it('the start screen keeps its numbers up to date between visits, as if computed from scratch', async () => {
+    const bench = await exerciseId('benchPress')
+    const squat = await exerciseId('squat')
+    // what the start screen shows: computed from the kept digests, then from scratch
+    const shown = async () => [await repo.recentProgressions(), await repo.weekProgress(Date.now(), 1)]
+    const fromScratch = async () => {
+      markAll(repo.db.name)
+      return shown()
+    }
+    const check = async () => {
+      const kept = await shown()
+      expect(kept).toEqual(await fromScratch())
+    }
+    await logWorkout(bench, 60, 8)
+    await logWorkout(squat, 100, 5)
+    await check() // the first visit computes them all
+    await logWorkout(bench, 65, 8) // a record
+    await check()
+    const typo = await logWorkout(squat, 1100, 5)
+    await check()
+    await repo.correctSets({ update: [{ id: typo.setId, weightKg: 110, reps: 5 }], remove: [], add: [] })
+    await check()
+    await repo.deleteWorkout(typo.workoutId)
+    await check()
+    // a pull from another phone writes straight to the tables
+    const pulled = await logWorkout(bench, 70, 8)
+    await repo.db.sets.update(pulled.setId, { weightKg: 72.5 })
+    await check()
+    await repo.db.workouts.update(pulled.workoutId, { startedAt: Date.now() - 30 * 86400000 })
+    await check()
+    // an exercise merged into another takes its history along
+    const dup = await repo.createExercise({ name: 'Supino copiado', muscleGroup: 'chest' })
+    await logWorkout(dup.id, 80, 8)
+    await check()
+    await repo.mergeExercises(dup.id, bench)
+    await check()
+    expect((await repo.recentProgressions()).map((x) => x.exerciseId)).not.toContain(dup.id)
+  })
+
+  it('the start screen numbers can be read in a live query, which reruns when a set changes', async () => {
+    const bench = await exerciseId('benchPress')
+    await logWorkout(bench, 60, 8)
+    const raised = await logWorkout(bench, 65, 8)
+    const values: number[][] = []
+    const sub = liveQuery(() => repo.recentProgressions()).subscribe({
+      next: (p) => values.push(p.flatMap((x) => x.values.map((v) => v.weightKg))),
+      error: (e) => values.push([String(e)] as unknown as number[]),
+    })
+    await vi.waitFor(() => expect(values).toEqual([[60, 65]]))
+    await repo.correctSets({ update: [{ id: raised.setId, weightKg: 67.5, reps: 8 }], remove: [], add: [] })
+    await vi.waitFor(() => expect(values.at(-1)).toEqual([60, 67.5]))
+    sub.unsubscribe()
   })
 })
