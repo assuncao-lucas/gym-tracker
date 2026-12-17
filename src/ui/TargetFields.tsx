@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { RecordLines } from './RecordLines'
 import { useMemo } from 'react'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight } from '../domain/calc'
-import { personalRecords, summarizeSession, summarizeSessions } from '../domain/progress'
+import { personalRecords, summarizeSessions } from '../domain/progress'
 import { planFor, plannedDrops, restLabel } from '../domain/routineImport'
 import type { ExerciseTarget } from '../domain/types'
 import { usePrefs } from '../prefsContext'
@@ -16,11 +17,6 @@ const MAX_REST = 3600
  * Edits one exercise's prescription: sets, planned reps and loads (the same on every set or one
  * per set), drop sets, rest, a method in words and notes. Shows the exercise's record for reference.
  */
-/** A workout's best set: by the estimated 10RM, else (no set of enough reps) by weight × reps. */
-function lastBestSet(session: Parameters<typeof summarizeSession>[0] | undefined) {
-  const s = session && summarizeSession(session)
-  return s ? (s.bestE1rmSet ?? s.bestSet) : undefined
-}
 
 export function TargetFields({
   label,
@@ -225,27 +221,9 @@ function PlanFields({
   )
 }
 
-/** The exercise's record and last time, to plan against. */
+/** The exercise's records, to plan against. */
 function RecordReference({ exerciseId }: { exerciseId: string }) {
-  const prefs = usePrefs()
-  const { t } = prefs
   const sessions = useLiveQuery(() => repo.exerciseSessions(exerciseId), [exerciseId])
-  const { records, last } = useMemo(() => {
-    const all = sessions ?? []
-    return { records: personalRecords(summarizeSessions(all)), last: lastBestSet(all.at(-1)) }
-  }, [sessions])
-  if (!records.bestE1rm) return null
-  const lift = (l: { weightKg: number; reps: number }) => `${prefs.weight(l.weightKg)} × ${l.reps}`
-  return (
-    <p className="muted small record-reference">
-      {t('workout.record', { set: lift(records.bestE1rm.set) })}
-      {records.heaviest && records.heaviest.weightKg > records.bestE1rm.set.weightKg && <> · {t('workout.heaviest', { set: lift(records.heaviest) })}</>}
-      {last && (
-        <>
-          <br />
-          {t('workout.lastBest', { set: lift(last) })}
-        </>
-      )}
-    </p>
-  )
+  const records = useMemo(() => personalRecords(summarizeSessions(sessions ?? [])), [sessions])
+  return <RecordLines records={records} className="muted small record-reference" />
 }

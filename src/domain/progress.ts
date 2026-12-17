@@ -77,6 +77,8 @@ export interface PersonalRecords {
   mostVolume?: { volumeKg: number; date: number }
   /** The most reps at each weight ever lifted, heaviest first. */
   reps?: RepsRecord[]
+  /** The most weight × reps in one set. */
+  bestSet?: { set: Lift; date: number }
 }
 
 /** The most reps done at a weight, and when. */
@@ -137,6 +139,9 @@ export function personalRecords(summaries: readonly SessionSummary[]): PersonalR
       records.mostVolume = { volumeKg: s.volumeKg, date: s.date }
     }
     for (const set of s.sets) records.reps = addRepsAt(records.reps ?? [], set, s.date)
+    if (!records.bestSet || s.bestSetKg > records.bestSet.set.weightKg * records.bestSet.set.reps) {
+      records.bestSet = { set: s.bestSet, date: s.date }
+    }
   }
   return records
 }
@@ -156,6 +161,9 @@ export function withSets(records: PersonalRecords, sets: readonly Lift[], date: 
     const e1rm = estimatedOneRepMax(s.weightKg, s.reps)
     if (s.reps >= MIN_RECORD_REPS && (!out.bestE1rm || e1rm > out.bestE1rm.valueKg + EPS)) out.bestE1rm = { valueKg: e1rm, set: { weightKg: s.weightKg, reps: s.reps }, date }
     out.reps = addRepsAt(out.reps ?? [], s, date)
+    if (!out.bestSet || s.weightKg * s.reps > out.bestSet.set.weightKg * out.bestSet.set.reps + EPS) {
+      out.bestSet = { set: { weightKg: s.weightKg, reps: s.reps }, date }
+    }
   }
   return out
 }

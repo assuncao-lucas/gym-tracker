@@ -308,3 +308,11 @@ describe('sets of few reps', () => {
     expect(personalRecords([s]).heaviest).toMatchObject({ weightKg: 80, reps: 3 })
   })
 })
+
+describe('best set record', () => {
+  it('is the most weight × reps in one set ever, and follows the sets done', () => {
+    const records = personalRecords(summarizeSessions([session('a', 1, [[60, 10], [70, 5]]), session('b', 2, [[40, 20]])]))
+    expect(records.bestSet?.set).toEqual({ weightKg: 40, reps: 20 }) // 800 beats 600
+    expect(withSets(records, [{ weightKg: 65, reps: 13 }], day(3)).bestSet?.set).toEqual({ weightKg: 65, reps: 13 }) // 845
+  })
+})

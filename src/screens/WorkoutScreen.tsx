@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import { markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSession, summarizeSessions, withSets, type PersonalRecords, type PrKind } from '../domain/progress'
+import { markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSessions, withSets, type PersonalRecords, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -27,6 +27,7 @@ import { useRoutineSheets } from '../ui/routineSheets'
 import { collapsedSnapshot, loadRoutineFolded, parseCollapsed, saveCollapsed, startRoutineFolded, subscribeCollapsed } from '../ui/collapsed'
 import { TodayHeading, TodayRows } from '../ui/TodayRows'
 import { useTodayPlan } from '../ui/useTodayPlan'
+import { RecordLines, UpArrow } from '../ui/RecordLines'
 import { RoutineEditor, type RoutineDraft } from '../ui/RoutineEditor'
 
 export function WorkoutScreen() {
@@ -720,12 +721,10 @@ interface PastInfo {
   /** Last time's sets (undefined while loading). */
   previous?: SetEntry[]
   records: PersonalRecords
-  /** Last time's best set (weight and reps together: the best estimated 1RM). */
-  lastBest?: Lift
   /** Ways to beat the record. */
   /** Ways to beat the record: a set, or `above` a load at those reps. */
   hint: (Lift & { above?: boolean })[]
-  /** The reps record at the next set's weight, one rep more (a weight lifted before). */
+  /** The reps record to beat at the next set's weight (a weight lifted before): more reps than it. */
   repsHint?: Lift
   /** For each set of the exercise, the records it beats (only done sets do). */
   prMarks: PrKind[][]
@@ -733,11 +732,11 @@ interface PastInfo {
 
 const NO_RECORDS = personalRecords([])
 
-/** The reps record to beat at the weight of the next set to do: one rep more than it. */
+/** The reps record to beat at the weight of the next set to do: the next set's weight, the record's reps. */
 function repsHintFor(sets: readonly SetEntry[], records: PersonalRecords): Lift | undefined {
   const next = sets.find((s) => !s.drop && !isDone(s) && s.weightKg > 0)
   const record = next && repsToBeat(records.reps, next.weightKg)
-  return next && record ? { weightKg: next.weightKg, reps: record.reps + 1 } : undefined
+  return next && record ? { weightKg: next.weightKg, reps: record.reps } : undefined
 }
 
 /**
@@ -765,9 +764,7 @@ function useExercisePast(members: Member[]): PastInfo[] {
     const step = fromDisplayWeight(WEIGHT_STEP[unit], unit)
     return (loaded ?? []).map(([previous, sessions]) => {
       const records = personalRecords(summarizeSessions(sessions))
-      const last = previous.length ? summarizeSession({ workoutId: '', date: 0, sets: previous }) : undefined
-      const lastBest = last ? (last.bestE1rmSet ?? last.bestSet) : undefined
-      return { previous, records, lastBest, step }
+      return { previous, records, step }
     })
   }, [loaded, unit])
   const info: PastInfo[] = members.map((m, j) => {
@@ -779,7 +776,6 @@ function useExercisePast(members: Member[]): PastInfo[] {
     return {
       previous: p?.previous,
       records: live,
-      lastBest: p?.lastBest,
       // a new record at the reps the sets still to do have, then more reps at the record's weight (or a step or two heavier)
       hint:
         p && live.bestE1rm && p.previous.length
@@ -827,25 +823,12 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
   const prefs = usePrefs()
   const { t } = prefs
   const lift = (l: Lift) => `${prefs.weight(l.weightKg)} × ${l.reps}`
-  const { previous, records, lastBest, hint, repsHint } = past
+  const { previous, records, hint, repsHint } = past
   return (
     <>
       {target && <Prescription t={t} target={target} weights={prefs} />}
       {previous && previous.length === 0 && <p className="muted small">{t('workout.firstTime')}</p>}
-      {lastBest && (
-        <p className="muted small">
-          {t('workout.lastBest', { set: lift(lastBest) })}
-          {records.bestE1rm && (
-            <>
-              <br />
-              {t('workout.record', { set: lift(records.bestE1rm.set) })}
-              {records.heaviest && records.heaviest.weightKg > records.bestE1rm.set.weightKg && (
-                <> · {t('workout.heaviest', { set: lift(records.heaviest) })}</>
-              )}
-            </>
-          )}
-        </p>
-      )}
+      {previous && previous.length > 0 && <RecordLines records={records} />}
       {/* one line per kind of record, each naming the one it beats */}
       {hint.length > 0 && (
         <p className="hint small">
@@ -855,14 +838,7 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
             {hint.map((h, i) => (
               <span key={h.weightKg} className="nowrap">
                 {i > 0 && ' · '}
-                {h.above && (
-                  <>
-                    <svg className="hint-up" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 20V5M5.5 11.5 12 5l6.5 6.5" />
-                    </svg>
-                    <span className="visually-hidden">{t('workout.above')} </span>
-                  </>
-                )}
+                {h.above && <UpArrow />}
                 {lift(h)}
               </span>
             ))}
@@ -872,7 +848,14 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
       {repsHint && (
         <p className="hint small">
           <DumbbellIcon />
-          <span>{t('workout.repsHint', { set: lift(repsHint) })}</span>
+          <span>
+            {t('workout.repsHint', { set: '' })}
+            {/* more reps than the record, at the next set's weight */}
+            <span className="nowrap">
+              {prefs.weight(repsHint.weightKg)} × <UpArrow />
+              {repsHint.reps}
+            </span>
+          </span>
         </p>
       )}
     </>
