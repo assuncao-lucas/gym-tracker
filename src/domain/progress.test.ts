@@ -13,6 +13,7 @@ import {
   summarizeSession,
   summarizeSessions,
   weekProgress,
+  withRecordsBefore,
   type Session,
 } from './progress'
 import { estimatedOneRepMax } from './calc'
@@ -81,6 +82,22 @@ describe('markPersonalRecords', () => {
 
   it('marks nothing without previous history', () => {
     expect(markPersonalRecords([{ weightKg: 100, reps: 5 }], {})).toEqual([[]])
+  })
+})
+
+describe('withRecordsBefore', () => {
+  it('gives each session the same records as recomputing them from the sessions before it', () => {
+    // out of order on purpose, with uneven loads, reps and a few-rep set
+    const sessions = summarizeSessions([
+      session('c', 5, [[70, 8], [72.5, 6]]),
+      session('a', 1, [[60, 10], [65, 8]]),
+      session('e', 9, [[75, 3], [70, 10], [65, 12]]),
+      session('b', 3, [[62.5, 10], [65, 9]]),
+      session('d', 7, [[70, 9], [60, 15]]),
+    ])
+    const pairs = withRecordsBefore(sessions)
+    expect(pairs.map((x) => x.session.workoutId)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    pairs.forEach(({ before }, i) => expect(before).toEqual(personalRecords(sessions.slice(0, i))))
   })
 })
 

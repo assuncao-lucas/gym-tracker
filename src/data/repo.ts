@@ -241,11 +241,16 @@ export class Repo {
 
   /** Exercises and sets of several workouts at once (for the history list), each in order. */
   async workoutContents(workoutIds: string[]): Promise<{ workoutExercises: WorkoutExercise[]; sets: SetEntry[] }> {
+    // for many workouts (History asks for all of them), one read of the whole table and a filter is
+    // far faster than an index lookup per workout
+    const ids = new Set(workoutIds)
+    const many = workoutIds.length > 50
     const [workoutExercises, sets] = await Promise.all([
-      this.db.workoutExercises.where('workoutId').anyOf(workoutIds).toArray(),
-      this.db.sets.where('workoutId').anyOf(workoutIds).toArray(),
+      many ? this.db.workoutExercises.toArray() : this.db.workoutExercises.where('workoutId').anyOf(workoutIds).toArray(),
+      many ? this.db.sets.toArray() : this.db.sets.where('workoutId').anyOf(workoutIds).toArray(),
     ])
-    return { workoutExercises: workoutExercises.filter(alive).sort(byOrder), sets: sets.filter(alive).sort(byOrder) }
+    const wanted = <T extends { workoutId: string; deletedAt?: number }>(r: T) => alive(r) && ids.has(r.workoutId)
+    return { workoutExercises: workoutExercises.filter(wanted).sort(byOrder), sets: sets.filter(wanted).sort(byOrder) }
   }
 
   /** Adds an exercise to a workout; returns the existing entry if it is already there. */
@@ -435,14 +440,16 @@ export class Repo {
 
   /** Every finished workout that has sets of this exercise, oldest first (for progress and records). */
   async exerciseSessions(exerciseId: string): Promise<Session[]> {
-    const sets = (await this.db.sets.where({ exerciseId }).toArray()).filter((s) => alive(s) && isDone(s)).sort(byOrder)
-    const workoutIds = [...new Set(sets.map((s) => s.workoutId))]
-    const workouts = (await this.db.workouts.bulkGet(workoutIds)).filter(
+    const byWorkout = new Map<string, SetEntry[]>()
+    for (const s of (await this.db.sets.where({ exerciseId }).toArray()).filter((s) => alive(s) && isDone(s)).sort(byOrder)) {
+      const sets = byWorkout.get(s.workoutId)
+      if (sets) sets.push(s)
+      else byWorkout.set(s.workoutId, [s])
+    }
+    const workouts = (await this.db.workouts.bulkGet([...byWorkout.keys()])).filter(
       (w): w is Workout => alive(w) && w.finishedAt !== undefined,
     )
-    return workouts
-      .map((w) => ({ workoutId: w.id, date: w.startedAt, sets: sets.filter((s) => s.workoutId === w.id) }))
-      .sort((a, b) => a.date - b.date)
+    return workouts.map((w) => ({ workoutId: w.id, date: w.startedAt, sets: byWorkout.get(w.id)! })).sort((a, b) => a.date - b.date)
   }
 
   /** How a workout would raise the planned loads and reps of the routines it came from. */
@@ -519,8 +526,17 @@ export class Repo {
     return undefined
   }
 
+  // the read in progress, shared: the start screen's week line and notebook both ask at once, and
+  // each read goes through every set ever done (never kept once done, so never stale)
+  private summariesLoading?: Promise<{ summaries: Map<string, SessionSummary[]>; workoutStarts: number[] }>
+
   /** Every exercise's sessions over the finished workouts, and those workouts' start times. */
-  private async exerciseSummaries(): Promise<{ summaries: Map<string, SessionSummary[]>; workoutStarts: number[] }> {
+  private exerciseSummaries(): Promise<{ summaries: Map<string, SessionSummary[]>; workoutStarts: number[] }> {
+    this.summariesLoading ??= this.loadExerciseSummaries().finally(() => (this.summariesLoading = undefined))
+    return this.summariesLoading
+  }
+
+  private async loadExerciseSummaries(): Promise<{ summaries: Map<string, SessionSummary[]>; workoutStarts: number[] }> {
     const workouts = new Map(
       (await this.db.workouts.toArray()).filter((w) => alive(w) && w.finishedAt !== undefined).map((w) => [w.id, w]),
     )

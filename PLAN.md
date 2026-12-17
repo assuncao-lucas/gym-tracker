@@ -310,25 +310,34 @@ A catalogue of ready-made routines, grouped by muscle group (chest, back, legs, 
 
 When accounts can record the user's gender (only if they choose to give it), texts in languages with grammatical gender use the matching form: Portuguese "Pronto/Pronta", French "Prêt/Prête", Spanish "¿Listo/Lista para…?", "Bem-vindo/Bem-vinda" and the like. Without that information, keep the current wording or a neutral phrasing. Implementation idea: translation keys with optional `.f`/`.m` variants picked by a profile field, falling back to the plain key. Requested 2026-12-11.
 
-## Backlog, PRIORITY: performance as the history grows (user, 2026-12-16, not started)
+## Performance as the history grows (user, 2026-12-16; first pass done 2026-12-17)
 
-Analyse whether the progress, 10RM, records and history computations slow down as the history
-grows (years of workouts), and make them scale. First measure: a synthetic history (e.g. 5 years,
-4 workouts a week, 6 exercises each, 4 sets each) on an iPhone, timing the workout screen (each
-tick), Home, History and an exercise's page. Spots seen in the code (2026-12-16), none optimised so
-far:
+Measured in Edge with the CPU slowed 4× (closer to an iPhone), on a synthetic history of 4
+workouts a week, 6 exercises each, 4 sets each (5 years = 25,000 sets), in ms until the screen
+shows / main thread blocked:
 
-- `recordWorkoutIds`, `recentProgressions` and `weekProgress` (progress.ts) recompute
-  `personalRecords` from scratch for every earlier prefix of an exercise's sessions: quadratic in
-  its number of sessions. One chronological pass that updates the records as it goes is linear.
-- `exerciseSessions` (repo.ts) filters all of an exercise's sets once per workout (sessions × sets);
-  grouping them in a Map once is linear. `previousSets` reads all of an exercise's sets to find the
-  last workout.
-- Home (week progress line, notebook) and History read every set of every exercise each time they
-  open, and `useLiveQuery` reruns a query on any change to its tables: in a workout, each tick can
-  rerun every card's history query.
-- If measuring shows it is needed: keep per-exercise aggregates (records, last workout) updated when
-  a workout is finished, or cache them in memory per exercise; index sets by (exerciseId, date).
+| Screen | empty app | 5 years, before | 5 years, after | 10 years, after |
+| --- | --- | --- | --- | --- |
+| Home (app opening) | 270 / 0 | ~1000 / 480 | 600 / 210 | 1000 / 475 |
+| History | 100 / 0 | 4130 / 1230 | 205 / 55 | 350 / 270 |
+| Start a routine | 130 / 0 | 260 / 190 | 255 / 0 | 355 / 470 |
+| Tick a set | 250 / 220 | 270 / 300 | 280 / 250 | 265 / 300 |
+| Exercise page | 65 / 0 | 250 / 120 | 105 / 0 | 145 / 55 |
+
+(Ticking the first set costs the same with no history: the cat waking up.) Done:
+
+- Records before each session in one pass (`withRecordsBefore`), instead of recomputing them
+  for every earlier prefix: `recordWorkoutIds`, `recentProgressions`, `weekProgress` were
+  quadratic in an exercise's sessions.
+- `exerciseSessions` groups the sets by workout once (it filtered all of them per workout).
+- `workoutContents` for many workouts (History) reads the tables once and filters, instead of a
+  Dexie `anyOf` over every workout id (most of History's 4 s).
+- The start screen's week line and notebook share one read of the history.
+
+Left, if it is ever needed: Home still reads every set once when it opens (about 0.4 s of the
+1 s at 10 years, slowed down); per-exercise aggregates (records, last workout) kept up to date when
+a workout is finished would remove it. The measuring script is e2e/perf.mjs in the scratchpad
+(`node perf.mjs <label> <cpu slowdown> <years>`), not in the repo.
 
 ## Backlog: usability pass (user, 2026-12-15, not started)
 
@@ -446,4 +455,4 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.35.0:** on an exercise card, Swap (with an arrows icon) sits above Remove, both aligned left, also in superset cards (Remove added there, as in the routine editor) and in the routine editor; no rest after the workout's last set, with an "all done, ready to finish" notice; muscle-group chips in Exercises; "Start another workout" opens the routines; the cat panel starts minimized and opens at the first rest; every routine start folds all cards and opens at the top.
 - **v0.36.0:** numbers shown with up to two decimals everywhere; a "Best set" (weight × reps) chart metric, its set shown in the tooltip and the workouts list; reps records (more reps than ever at a weight lifted before, or heavier): an outlined "PR reps" tag, a "for a reps record at this weight" hint, a line in the workout summary and home log sheet, a "Reps records" table on the exercise page; record hints follow records set during the workout; the workouts list under the chart shows 10 at a time.
 - **v0.37.0:** records as the estimated 10RM (weight for 10 reps, Epley) instead of the 1RM, counting only sets of 5 reps or more, with "What is the 10RM?" on the exercise page; no weight records (top weight keeps its reps); in a workout, "Record: … · top weight · best set" and "To beat the record: ↑load × reps" for each pending set's reps (exact, not rounded), "65 kg × ↑10" for a reps record, all kept to the records from before the workout; the Best set chart reads weight × reps (volume in the tooltip); the exercise page's reps records became the heaviest weight for each number of reps; the load estimate is no longer rounded to 2.5 kg.
-- **Next:** performance as the history grows (backlog, priority). The other holiday costumes (to draw). M6.5 (encrypted database backups) and the routine import by photo or PDF are in the backlog, designed but not started. M7 is on hold until the native app.
+- **Next:** the other holiday costumes (to draw). M6.5 (encrypted database backups) and the routine import by photo or PDF are in the backlog, designed but not started. M7 is on hold until the native app.

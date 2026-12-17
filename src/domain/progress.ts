@@ -124,26 +124,48 @@ export function repsToBeat(list: readonly RepsRecord[] | undefined, weightKg: nu
   return best
 }
 
-/** All-time bests over the sessions. Ties keep the earliest, which is when the record was set. */
-export function personalRecords(summaries: readonly SessionSummary[]): PersonalRecords {
-  const records: PersonalRecords = {}
-  for (const s of [...summaries].sort((a, b) => a.date - b.date)) {
-    const h = records.heaviest
-    if (!h || s.topWeightKg > h.weightKg || (s.topWeightKg === h.weightKg && s.topWeightReps > h.reps)) {
-      records.heaviest = { weightKg: s.topWeightKg, reps: s.topWeightReps, date: s.date }
-    }
-    if (s.bestE1rmSet && (!records.bestE1rm || s.bestE1rmKg > records.bestE1rm.valueKg)) {
-      records.bestE1rm = { valueKg: s.bestE1rmKg, set: s.bestE1rmSet, date: s.date }
-    }
-    if (!records.mostVolume || s.volumeKg > records.mostVolume.volumeKg) {
-      records.mostVolume = { volumeKg: s.volumeKg, date: s.date }
-    }
-    for (const set of s.sets) records.reps = addRepsAt(records.reps ?? [], set, s.date)
-    if (!records.bestSet || s.bestSetKg > records.bestSet.set.weightKg * records.bestSet.set.reps) {
-      records.bestSet = { set: s.bestSet, date: s.date }
-    }
+/**
+ * The records after one more session, later than every one already in them. A new object: the
+ * records given are left as they were, so a caller walking through the sessions in order can keep
+ * the records before each one at no cost (linear, instead of recomputing them for every prefix).
+ */
+export function withSession(before: PersonalRecords, s: SessionSummary): PersonalRecords {
+  const records = { ...before }
+  const h = records.heaviest
+  if (!h || s.topWeightKg > h.weightKg || (s.topWeightKg === h.weightKg && s.topWeightReps > h.reps)) {
+    records.heaviest = { weightKg: s.topWeightKg, reps: s.topWeightReps, date: s.date }
+  }
+  if (s.bestE1rmSet && (!records.bestE1rm || s.bestE1rmKg > records.bestE1rm.valueKg)) {
+    records.bestE1rm = { valueKg: s.bestE1rmKg, set: s.bestE1rmSet, date: s.date }
+  }
+  if (!records.mostVolume || s.volumeKg > records.mostVolume.volumeKg) {
+    records.mostVolume = { volumeKg: s.volumeKg, date: s.date }
+  }
+  for (const set of s.sets) records.reps = addRepsAt(records.reps ?? [], set, s.date)
+  if (!records.bestSet || s.bestSetKg > records.bestSet.set.weightKg * records.bestSet.set.reps) {
+    records.bestSet = { set: s.bestSet, date: s.date }
   }
   return records
+}
+
+/** All-time bests over the sessions. Ties keep the earliest, which is when the record was set. */
+export function personalRecords(summaries: readonly SessionSummary[]): PersonalRecords {
+  return [...summaries].sort((a, b) => a.date - b.date).reduce(withSession, {})
+}
+
+/**
+ * Each session in date order with the records from before it (empty before the first one), in one
+ * pass over the sessions.
+ */
+export function withRecordsBefore(summaries: readonly SessionSummary[]): { session: SessionSummary; before: PersonalRecords }[] {
+  let records: PersonalRecords = {}
+  return [...summaries]
+    .sort((a, b) => a.date - b.date)
+    .map((session) => {
+      const before = records
+      records = withSession(records, session)
+      return { session, before }
+    })
 }
 
 export type PrKind = 'e1rm' | 'reps'
@@ -179,12 +201,8 @@ export function markPersonalRecords(sets: readonly Lift[], before: PersonalRecor
 /** The workouts in which this exercise set a new estimated-10RM or reps record (never the first one). */
 export function recordWorkoutIds(summaries: readonly SessionSummary[]): Set<string> {
   const ids = new Set<string>()
-  const chronological = [...summaries].sort((a, b) => a.date - b.date)
-  for (let i = 1; i < chronological.length; i++) {
-    const before = personalRecords(chronological.slice(0, i))
-    if (markPersonalRecords(chronological[i].sets, before).some((k) => k.length > 0)) {
-      ids.add(chronological[i].workoutId)
-    }
+  for (const { session, before } of withRecordsBefore(summaries)) {
+    if (markPersonalRecords(session.sets, before).some((k) => k.length > 0)) ids.add(session.workoutId)
   }
   return ids
 }
@@ -260,12 +278,9 @@ export function recentProgressions(
   steps = 3,
 ): Progression[] {
   const result: Progression[] = []
-  for (const [exerciseId, unsorted] of summariesByExercise) {
-    const summaries = [...unsorted].sort((a, b) => a.date - b.date)
+  for (const [exerciseId, summaries] of summariesByExercise) {
     const events: { kind: PrKind; before: NoteValue; now: NoteValue; at: number }[] = []
-    for (let i = 1; i < summaries.length; i++) {
-      const s = summaries[i]
-      const records = personalRecords(summaries.slice(0, i))
+    for (const { session: s, before: records } of withRecordsBefore(summaries)) {
       const marks = markPersonalRecords(s.sets, records)
       if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
         const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
@@ -312,10 +327,8 @@ export function weekProgress(
   let jump: WeekProgress['jump']
   for (const [exerciseId, unsorted] of summariesByExercise) {
     const summaries = [...unsorted].sort((a, b) => a.date - b.date)
-    for (let i = 1; i < summaries.length; i++) {
-      if (!inWeek(summaries[i].date)) continue
-      const marks = markPersonalRecords(summaries[i].sets, personalRecords(summaries.slice(0, i)))
-      if (marks.some((k) => k.length > 0)) records++
+    for (const { session, before } of withRecordsBefore(summaries)) {
+      if (inWeek(session.date) && markPersonalRecords(session.sets, before).some((k) => k.length > 0)) records++
     }
     const before = summaries.filter((s) => s.date < from).at(-1)
     const week = summaries.filter((s) => inWeek(s.date))
