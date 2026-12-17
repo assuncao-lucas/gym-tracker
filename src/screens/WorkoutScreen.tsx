@@ -723,7 +723,8 @@ interface PastInfo {
   /** Last time's best set (weight and reps together: the best estimated 1RM). */
   lastBest?: Lift
   /** Ways to beat the record. */
-  hint: Lift[]
+  /** Ways to beat the record: a set, or `above` a load at those reps. */
+  hint: (Lift & { above?: boolean })[]
   /** The reps record at the next set's weight, one rep more (a weight lifted before). */
   repsHint?: Lift
   /** For each set of the exercise, the records it beats (only done sets do). */
@@ -854,6 +855,7 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
             {hint.map((h, i) => (
               <span key={h.weightKg} className="nowrap">
                 {i > 0 && ' · '}
+                {h.above && '>\u00a0'}
                 {lift(h)}
               </span>
             ))}

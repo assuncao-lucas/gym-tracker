@@ -206,14 +206,18 @@ describe('weekProgress', () => {
 describe('recordHints', () => {
   const best = estimatedOneRepMax(40, 10) // 53.3
 
-  it('beats the record at each number of reps the sets have, from 5 reps, to a tenth of a kilo', () => {
-    // the 3 reps make no record; 20 reps do (32 would tie)
-    expect(recordHints(best, [8, 8, 12, 3, 20], 40, 2.5)).toEqual([
-      { weightKg: 42.2, reps: 8 },
-      { weightKg: 38.1, reps: 12 },
-      { weightKg: 32.1, reps: 20 },
+  it('gives the load to beat at each number of reps the sets have, from 5 reps', () => {
+    // the 3 reps make no record
+    const hints = recordHints(best, [8, 8, 12, 3, 20], 40, 2.5)
+    expect(hints.map((h) => [h.reps, h.above])).toEqual([
+      [8, true],
+      [12, true],
+      [20, true],
     ])
-    for (const h of recordHints(best, [6, 8, 12], 40, 2.5)) expect(estimatedOneRepMax(h.weightKg, h.reps)).toBeGreaterThan(best)
+    expect(hints[0].weightKg).toBeCloseTo(42.105)
+    expect(hints[2].weightKg).toBeCloseTo(32)
+    // each ties the record: any load above it beats it
+    for (const h of hints) expect(estimatedOneRepMax(h.weightKg, h.reps)).toBeCloseTo(best)
   })
 
   it('without sets of 5 reps or more, suggests ways from the record weight', () => {
@@ -223,12 +227,12 @@ describe('recordHints', () => {
       { weightKg: 45, reps: 6 },
     ])
     expect(recordHints(best, [3, 4, 0], 40, 2.5)).toEqual(recordHints(best, [], 40, 2.5))
-    expect(recordHints(best, [10, 10, 0], 40, 2.5)).toEqual([{ weightKg: 40.1, reps: 10 }])
+    expect(recordHints(best, [10, 10, 0], 40, 2.5)).toEqual([{ weightKg: 40, reps: 10, above: true }])
   })
 
-  it('a light record: a tenth of a kilo more, or one rep more', () => {
-    // 5 kg × 10 before: 5.1 kg × 10 at the sets' reps; without sets, 5 kg × 11 (7.5 and 10 kg would need fewer than 5 reps)
-    expect(recordHints(estimatedOneRepMax(5, 10), [10], 5, 2.5)).toEqual([{ weightKg: 5.1, reps: 10 }])
+  it('a light record: above 5 kg × 10, or one rep more', () => {
+    // 5 kg × 10 before: above 5 kg at 10 reps; without sets, 5 kg × 11 (7.5 and 10 kg would need fewer than 5 reps)
+    expect(recordHints(estimatedOneRepMax(5, 10), [10], 5, 2.5)).toEqual([{ weightKg: 5, reps: 10, above: true }])
     expect(recordHints(estimatedOneRepMax(5, 10), [], 5, 2.5)).toEqual([{ weightKg: 5, reps: 11 }])
   })
 })
