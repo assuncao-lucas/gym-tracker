@@ -4565,3 +4565,16 @@ textarea {
 .info-details > p {
   margin: 8px 0 0;
 }
+
+/* "above this load" in a record hint: an arrow in the theme colour */
+.hint-up {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 1px;
+  vertical-align: -0.1em;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

@@ -855,7 +855,14 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
             {hint.map((h, i) => (
               <span key={h.weightKg} className="nowrap">
                 {i > 0 && ' · '}
-                {h.above && '>\u00a0'}
+                {h.above && (
+                  <>
+                    <svg className="hint-up" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 20V5M5.5 11.5 12 5l6.5 6.5" />
+                    </svg>
+                    <span className="visually-hidden">{t('workout.above')} </span>
+                  </>
+                )}
                 {lift(h)}
               </span>
             ))}

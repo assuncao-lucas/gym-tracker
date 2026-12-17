@@ -301,6 +301,7 @@ export const es: Messages = {
   'workout.finishRoundFirst': 'Termina antes la ronda {n}',
   'workout.confirmFinishPending': 'Series sin marcar como hechas: {count}. Se descartarán. ¿Terminar el entrenamiento de todos modos?',
   'workout.repsHint': 'Para un récord de reps con este peso: {set}',
+  'workout.above': 'más de',
   'workout.recordHint': 'Para récord de 10RM est.: {targets}',
   'rest.label': 'Descanso',
   'rest.done': 'Fin del descanso: ¡siguiente serie!',

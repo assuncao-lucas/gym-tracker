@@ -301,6 +301,7 @@ export const en = {
   'workout.finishRoundFirst': 'Finish round {n} first',
   'workout.confirmFinishPending': 'Sets not ticked off as done: {count}. They will be dropped. End the workout anyway?',
   'workout.repsHint': 'For a reps record at this weight: {set}',
+  'workout.above': 'above',
   'workout.recordHint': 'For a 10RM record: {targets}',
   'rest.label': 'Rest',
   'rest.done': 'Rest over: next set!',
