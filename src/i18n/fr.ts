@@ -39,7 +39,7 @@ export const fr: Messages = {
   'superset.link': 'Grouper en superset',
   'superset.unlink': 'Séparer le superset',
   'workout.bestSet': 'Meilleure série : {set}',
-  'workout.record': 'Record de 10RM estimé : {set}',
+  'workout.record': 'Record : {set}',
   'workout.heaviest': 'charge max. : {set}',
   'workout.firstTime': 'Première fois que vous enregistrez cet exercice.',
   'workout.removeExercise': 'Retirer',

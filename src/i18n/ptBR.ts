@@ -39,7 +39,7 @@ export const ptBR: Messages = {
   'superset.link': 'Acoplar em supersérie',
   'superset.unlink': 'Separar supersérie',
   'workout.bestSet': 'Melhor série: {set}',
-  'workout.record': 'Recorde de 10RM est.: {set}',
+  'workout.record': 'Recorde: {set}',
   'workout.heaviest': 'maior carga: {set}',
   'workout.firstTime': 'Primeira vez registrando este exercício.',
   'workout.removeExercise': 'Remover',
