@@ -141,9 +141,14 @@ function readAnchor(workoutId: string): ScrollAnchor | null {
  * for a moment, until the user touches the screen.
  */
 function useScrollMemory(workoutId: string, ready: boolean) {
+  // set once the screen has been put in place; until then nothing is kept, or the page shrinking
+  // from the routines to a workout just started (a scroll event on iPhone) would keep the routines'
+  // scroll as the workout's, and the workout would open there instead of at its top
+  const restored = useRef(false)
   useEffect(() => {
     let frame = 0
     const save = () => {
+      if (!restored.current) return
       for (const el of document.querySelectorAll<HTMLElement>('.exercise-slot')) {
         const top = el.getBoundingClientRect().top
         if (el.getBoundingClientRect().bottom > 80) {
@@ -163,20 +168,18 @@ function useScrollMemory(workoutId: string, ready: boolean) {
     }
   }, [workoutId])
 
-  const restored = useRef(false)
   useLayoutEffect(() => {
     if (restored.current || !ready) return
     restored.current = true
     const anchor = readAnchor(workoutId)
-    // a workout just started (nowhere kept yet) opens at its top
-    if (!anchor) {
-      window.scrollTo(0, 0)
-      return
-    }
-    const align = () => {
-      const el = document.querySelector(`.exercise-slot[data-id="${anchor.id}"]`)
-      if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - anchor.offset)
-    }
+    // a workout just started (nowhere kept yet) opens at its top, held there too: on iPhone the
+    // routines' scroll, still running or restored as the page changes, could otherwise win
+    const align = anchor
+      ? () => {
+          const el = document.querySelector(`.exercise-slot[data-id="${anchor.id}"]`)
+          if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - anchor.offset)
+        }
+      : () => window.scrollTo(0, 0)
     align()
     let stopped = false
     const stop = () => (stopped = true)
