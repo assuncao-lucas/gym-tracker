@@ -64,14 +64,17 @@ export class Repo {
    * Merges two exercises that are the same one: everything recorded or planned for `fromId` moves
    * to `intoId`, which keeps its name, and `fromId` is deleted. A workout with both gets one entry
    * (the sets of `fromId` after the others); a routine with both keeps the first one's place and
-   * prescription. A built-in exercise is never merged away.
+   * prescription. A built-in exercise is never merged away into one of the user's; merged into
+   * another built-in, it is archived instead of deleted (its key stays, and it can be restored).
+   * Only exercises of the same muscle group merge.
    */
   async mergeExercises(fromId: string, intoId: string): Promise<void> {
     const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines]
     await this.db.transaction('rw', tables, async () => {
       const [from, into] = await this.db.exercises.bulkGet([fromId, intoId])
       if (fromId === intoId || !alive(from) || !alive(into)) throw new Error('Cannot merge these exercises')
-      if (from.builtinKey) throw new Error('A built-in exercise cannot be merged away')
+      if (from.builtinKey && !into.builtinKey) throw new Error('A built-in exercise cannot be merged away')
+      if (from.muscleGroup !== into.muscleGroup) throw new Error('Only exercises of the same muscle group merge')
       const now = Date.now()
 
       for (const we of (await this.db.workoutExercises.where({ exerciseId: fromId }).toArray()).filter(alive)) {
@@ -117,7 +120,9 @@ export class Repo {
 
       // the kept exercise stays visible unless both were archived
       await this.db.exercises.update(intoId, { archived: into.archived && from.archived ? true : undefined, updatedAt: now })
-      await this.db.exercises.update(fromId, { deletedAt: now, updatedAt: now })
+      // a built-in merged into another stays in the catalogue, archived, with nothing left in it
+      if (from.builtinKey) await this.db.exercises.update(fromId, { archived: true, updatedAt: now })
+      else await this.db.exercises.update(fromId, { deletedAt: now, updatedAt: now })
     })
   }
 

@@ -762,6 +762,23 @@ describe('Repo.mergeExercises', () => {
     expect(b.importedExerciseIds).toBeUndefined()
   })
 
+  it('merges two built-ins, archiving the one that goes; never across muscle groups', async () => {
+    const preacher = await exerciseId('preacherCurl')
+    const machine = await exerciseId('machinePreacherCurl')
+    const workout = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(workout.id, machine)
+    const set = await repo.addSet(we.id)
+    await repo.updateSet(set.id, { weightKg: 20, reps: 10 })
+    await repo.setDone(set.id, true)
+    await repo.finishWorkout(workout.id)
+    await expect(repo.mergeExercises(machine, await exerciseId('benchPress'))).rejects.toThrow()
+    await repo.mergeExercises(machine, preacher)
+    const all = await repo.listExercises()
+    expect(all.find((e) => e.id === machine)?.archived).toBe(true) // still there, to restore
+    expect((await repo.exerciseSessions(preacher)).flatMap((s) => s.sets.map((x) => x.weightKg))).toEqual([20])
+    expect(await repo.exerciseSessions(machine)).toEqual([])
+  })
+
   it('never merges a built-in away, and un-archives the kept exercise', async () => {
     const bench = await exerciseId('benchPress')
     const dup = await repo.createExercise({ name: 'Supino reto barra', muscleGroup: 'chest' })

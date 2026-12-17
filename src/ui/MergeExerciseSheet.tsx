@@ -27,13 +27,20 @@ export function MergeExerciseSheet({
   const [query, setQuery] = useState('')
   const [other, setOther] = useState<Exercise>()
 
-  // Two built-ins are never the same exercise, and a built-in is never merged away.
-  const candidates = allExercises.filter((e) => e.id !== exercise.id && !(exercise.builtinKey && e.builtinKey))
+  // only the same muscle group merges; a built-in is never merged away into one of the user's
+  // (Repo.mergeExercises): the other way round, the built-in is kept
+  const others = allExercises.filter((e) => e.id !== exercise.id)
+  const candidates = others.filter((e) => e.muscleGroup === exercise.muscleGroup)
+  const elsewhere = others.filter((e) => e.muscleGroup !== exercise.muscleGroup)
 
   if (other) return <ConfirmMerge exercise={exercise} other={other} onBack={() => setOther(undefined)} onClose={onClose} onMerged={onMerged} />
 
   const names = LANGUAGES.map((lang) => exerciseName(lang, exercise))
   const similar = query.trim() ? [] : findSimilarExercises(candidates, names, new Set(), 5)
+  // in another group: shown (not to pick) when searched for or with a similar name, saying why
+  const otherGroups = query.trim()
+    ? elsewhere.filter((e) => matchesSearch(prefs, e, query))
+    : findSimilarExercises(elsewhere, names, new Set(), 5)
   const groups = groupByMuscle(
     prefs,
     candidates.filter((e) => matchesSearch(prefs, e, query)),
@@ -57,13 +64,28 @@ export function MergeExerciseSheet({
           <ul className="list">{similar.map(row)}</ul>
         </section>
       )}
-      {!query.trim() && <h3 className="group-title merge-all">{t('merge.others')}</h3>}
       {groups.map(([group, list]) => (
         <section key={group}>
           <h3 className="group-title">{t(`muscle.${group}`)}</h3>
           <ul className="list">{list.map(row)}</ul>
         </section>
       ))}
+      {otherGroups.length > 0 && (
+        <section>
+          <h3 className="group-title">{t('merge.otherGroups')}</h3>
+          <p className="muted small">{t('merge.sameGroupOnly', { group: t(`muscle.${exercise.muscleGroup}`) })}</p>
+          <ul className="list">
+            {otherGroups.map((e) => (
+              <li key={e.id}>
+                <button className="list-row" disabled>
+                  <span>{prefs.exName(e)}</span>
+                  <span className="muted small">{t(`muscle.${e.muscleGroup}`)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </Sheet>
   )
 }
@@ -83,7 +105,9 @@ function ConfirmMerge({
 }) {
   const prefs = usePrefs()
   const { t } = prefs
-  const builtin = [exercise, other].find((e) => e.builtinKey)
+  // one built-in: it is the one kept; two: either, the other is archived
+  const builtins = [exercise, other].filter((e) => e.builtinKey)
+  const builtin = builtins.length === 1 ? builtins[0] : undefined
   const [keepId, setKeepId] = useState((builtin ?? exercise).id)
   const [busy, setBusy] = useState(false)
   const kept = keepId === exercise.id ? exercise : other
@@ -115,6 +139,7 @@ function ConfirmMerge({
           })}
         </ul>
         {builtin && <p className="muted small">{t('merge.builtinKept')}</p>}
+        {builtins.length === 2 && <p className="muted small">{t('merge.builtinArchived')}</p>}
         {usage && (
           <p>
             {t('merge.moves', {
