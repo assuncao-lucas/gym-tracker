@@ -69,6 +69,11 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   // the set behind the value: the best set (10RM, or weight × reps), or the reps at the top weight
   const noteSet = (s: SessionSummary) =>
     metric === 'e1rm' ? s.bestE1rmSet : metric === 'bestSet' ? s.bestSet : metric === 'topWeight' ? { weightKg: s.topWeightKg, reps: s.topWeightReps } : undefined
+  // the best set reads as its weight × reps, its volume only in the tooltip (a tap on its dumbbell)
+  const pointText = (s: SessionSummary) =>
+    metric === 'bestSet'
+      ? { label: `${prefs.weight(s.bestSet.weightKg)} × ${s.bestSet.reps}`, note: t('progress.setVolume', { volume: prefs.weight(s.bestSetKg) }) }
+      : { note: setNote(s) }
   const setNote = (s: SessionSummary) => {
     const set = noteSet(s)
     return set && (metric === 'topWeight' ? t('progress.repsShort', { reps: set.reps }) : `${prefs.weight(set.weightKg)} × ${set.reps}`)
@@ -208,7 +213,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 <p className="muted center chart-empty">{t('progress.noneInRange')}</p>
               ) : (
                 <LineChart
-                  points={byDay(charted.map((s) => ({ x: s.date, y: display(shownValue(s)), note: setNote(s) })))}
+                  points={byDay(charted.map((s) => ({ x: s.date, y: display(shownValue(s)), ...pointText(s) })))}
                   ariaLabel={`${t('progress.chartTitle', { metric: metricName })} (${unit})`}
                   formatY={(v) => `${prefs.num(v)}\u00a0${unit}`}
                   formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v))}
@@ -249,9 +254,13 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                         </td>
                         <td>{summarizeSets(s.sets, (kg) => prefs.weight(kg))}</td>
                         <td className="num nowrap">
-                          {metric === 'e1rm' && !s.bestE1rmSet ? '–' : prefs.num(display(shownValue(s)))}
+                          {metric === 'bestSet'
+                            ? `${prefs.num(display(s.bestSet.weightKg))} × ${s.bestSet.reps}`
+                            : metric === 'e1rm' && !s.bestE1rmSet
+                              ? '–'
+                              : prefs.num(display(shownValue(s)))}
                           {/* the set behind it, without the unit (the column stays narrow) */}
-                          {noteSet(s) && (
+                          {metric !== 'bestSet' && noteSet(s) && (
                             <span className="muted small cell-note">
                               {metric === 'topWeight' ? '' : prefs.num(display(noteSet(s)!.weightKg)) + ' '}× {noteSet(s)!.reps}
                             </span>

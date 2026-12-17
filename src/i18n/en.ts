@@ -226,6 +226,7 @@ export const en = {
   'progress.chartTitle': '{metric} over time',
   'progress.e1rmHelp': 'The estimated 10RM is the weight you could lift for 10 reps, worked out from each workout’s best set (Epley formula).',
   'progress.topWeightHelp': 'The heaviest weight lifted in each workout.',
+  'progress.setVolume': 'Volume: {volume}',
   'progress.bestSetHelp': 'The most weight × reps in a single set of each workout.',
   'progress.volumeHelp': 'Volume is the sum of weight × reps over all sets of the workout.',
   'progress.onePoint': 'Log this exercise in another workout to see a trend.',

@@ -7,6 +7,8 @@ export interface ChartPoint {
   y: number
   /** Shown under the value in the tooltip (e.g. the set behind it). */
   note?: string
+  /** Shown in place of the value (formatY), at the line's end and in the tooltip. */
+  label?: string
 }
 
 const HEIGHT = 250
@@ -92,7 +94,7 @@ export function LineChart({
 
   const lastIndex = points.length - 1
   // The latest value, printed next to the last point wherever it does not cover the line.
-  const endText = formatY(points[lastIndex].y)
+  const endText = points[lastIndex].label ?? formatY(points[lastIndex].y)
   const endLabel = placeEndLabel(
     points.map((p, i) => ({ x: xs[i], y: sy(p.y) })),
     endText.length * 7.5,
@@ -102,7 +104,7 @@ export function LineChart({
   const activePoint = activeIndex !== null ? points[activeIndex] : null
   // Two workouts on one day share an x: the crosshair picks the day and shows every value on it.
   const activeDay = activePoint ? points.filter((p) => p.x === activePoint.x) : []
-  const activeValues = activeDay.map((p) => formatY(p.y)).join(' · ')
+  const activeValues = activeDay.map((p) => p.label ?? formatY(p.y)).join(' · ')
   const activeNotes = activeDay.map((p) => p.note).filter(Boolean).join(' · ')
 
   // Tooltip box: centred on the crosshair, kept inside the chart.

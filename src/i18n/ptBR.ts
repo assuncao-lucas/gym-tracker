@@ -226,6 +226,7 @@ export const ptBR: Messages = {
   'progress.chartTitle': '{metric} ao longo do tempo',
   'progress.e1rmHelp': 'O 10RM estimado é a carga com que você faria 10 repetições, calculada a partir da melhor série de cada treino (fórmula de Epley).',
   'progress.topWeightHelp': 'A maior carga levantada em cada treino.',
+  'progress.setVolume': 'Volume: {volume}',
   'progress.bestSetHelp': 'A maior carga × reps numa única série de cada treino.',
   'progress.volumeHelp': 'O volume é a soma de carga × reps de todas as séries do treino.',
   'progress.onePoint': 'Registre este exercício em outro treino para ver a evolução.',

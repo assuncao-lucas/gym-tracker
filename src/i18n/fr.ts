@@ -226,6 +226,7 @@ export const fr: Messages = {
   'progress.chartTitle': '{metric} au fil du temps',
   'progress.e1rmHelp': 'Le 10RM estimé est la charge que vous pourriez soulever 10 fois, calculée à partir de la meilleure série de chaque séance (formule d’Epley).',
   'progress.topWeightHelp': 'La charge la plus lourde soulevée à chaque séance.',
+  'progress.setVolume': 'Volume : {volume}',
   'progress.bestSetHelp': 'Le plus grand produit charge × répétitions en une seule série de chaque séance.',
   'progress.volumeHelp': 'Le volume est la somme charge × répétitions sur toutes les séries de la séance.',
   'progress.onePoint': 'Enregistrez cet exercice dans une autre séance pour voir une tendance.',
