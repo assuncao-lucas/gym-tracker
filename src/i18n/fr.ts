@@ -302,7 +302,7 @@ export const fr: Messages = {
   'workout.confirmFinishPending': 'Séries non cochées : {count}. Elles seront ignorées. Terminer la séance quand même ?',
   'workout.repsHint': 'Pour un record de rép. à cette charge : {set}',
   'workout.above': 'au-dessus de',
-  'workout.recordHint': 'Pour un record de 10RM estimé : {targets}',
+  'workout.recordHint': 'Pour un nouveau record : {targets}',
   'rest.label': 'Repos',
   'rest.done': 'Repos terminé : série suivante !',
   'rest.minus': '15 secondes de moins',

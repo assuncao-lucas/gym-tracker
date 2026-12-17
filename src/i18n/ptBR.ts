@@ -302,7 +302,7 @@ export const ptBR: Messages = {
   'workout.confirmFinishPending': 'Séries não marcadas como feitas: {count}. Elas serão descartadas. Encerrar o treino mesmo assim?',
   'workout.repsHint': 'Para recorde de reps nessa carga: {set}',
   'workout.above': 'acima de',
-  'workout.recordHint': 'Para recorde de 10RM est.: {targets}',
+  'workout.recordHint': 'Para novo recorde: {targets}',
   'rest.label': 'Descanso',
   'rest.done': 'Fim do descanso: próxima série!',
   'rest.minus': '15 segundos a menos',
