@@ -54,8 +54,9 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   const summaries = useMemo(() => summarizeSessions(sessions ?? []), [sessions])
   const records = useMemo(() => personalRecords(summaries), [summaries])
   const recordIds = useMemo(() => recordWorkoutIds(summaries), [summaries])
-  // the most reps at each weight still standing, lightest first (as the estimate table reads)
-  const repsRecords = useMemo(() => repsFrontier(records.reps).reverse(), [records])
+  // the heaviest weight for each number of reps, fewest reps first: a count drops out once as
+  // much was lifted for more reps
+  const repsRecords = useMemo(() => repsFrontier(records.reps), [records])
 
   const exercise = exercises.find((e) => e.id === exerciseId)
   if (!exercise) return null
@@ -173,16 +174,16 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 <table className="data-table reps-records">
                   <thead>
                     <tr>
-                      <th>{t('estimate.col.weight')}</th>
-                      <th className="num">{t('estimate.col.reps')}</th>
+                      <th>{t('estimate.col.reps')}</th>
+                      <th className="num">{t('estimate.col.weight')}</th>
                       <th className="num">{t('progress.col.date')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {repsRecords.map((r) => (
                       <tr key={r.weightKg}>
-                        <td>{prefs.weight(r.weightKg)}</td>
-                        <td className="num">{r.reps}</td>
+                        <td>{r.reps}</td>
+                        <td className="num">{prefs.weight(r.weightKg)}</td>
                         <td className="num nowrap">{shortDate.format(r.date)}</td>
                       </tr>
                     ))}

@@ -6,7 +6,6 @@ import {
   estimatedOneRepMax,
   fromDisplayWeight,
   parseDecimal,
-  roundToStep,
   summarizeSets,
   toDisplayWeight,
   volumeKg,
@@ -75,14 +74,6 @@ describe('weightForReps', () => {
   it('is 0 for missing input', () => {
     expect(weightForReps(0, 5)).toBe(0)
     expect(weightForReps(100, 0)).toBe(0)
-  })
-})
-
-describe('roundToStep', () => {
-  it('rounds to the nearest plate step', () => {
-    expect(roundToStep(83.3, 2.5)).toBe(82.5)
-    expect(roundToStep(83.8, 2.5)).toBe(85)
-    expect(roundToStep(183, 5)).toBe(185)
   })
 })
 

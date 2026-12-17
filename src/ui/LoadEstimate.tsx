@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fromDisplayWeight, oneRepMaxFromTen, roundToStep, tenRepMax, toDisplayWeight, WEIGHT_STEP, weightForReps } from '../domain/calc'
+import { fromDisplayWeight, oneRepMaxFromTen, tenRepMax, toDisplayWeight, weightForReps } from '../domain/calc'
 import { usePrefs } from '../prefsContext'
 import { NumberField } from './common'
 
@@ -21,7 +21,6 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
   const [manualKg, setManualKg] = useState(0)
 
   const baseKg = base === 'latest' ? (latestKg ?? 0) : base === 'best' ? (bestKg ?? 0) : manualKg
-  const step = WEIGHT_STEP[unit]
 
   return (
     <section className="card">
@@ -65,7 +64,7 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
               <tr key={reps}>
                 <td>{reps}</td>
                 <td className="num strong">
-                  {prefs.num(roundToStep(toDisplayWeight(weightForReps(baseKg, reps), unit), step))} {unit}
+                  {prefs.num(toDisplayWeight(weightForReps(baseKg, reps), unit))} {unit}
                 </td>
                 <td className="num muted">{prefs.num(Math.round((100 * weightForReps(baseKg, reps)) / tenRepMax(baseKg)), 0)}%</td>
               </tr>
@@ -75,7 +74,7 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
       ) : (
         <p className="muted small">{t('estimate.enter')}</p>
       )}
-      <p className="muted small">{t('estimate.help', { step: `${prefs.num(step)}\u00a0${unit}` })}</p>
+      <p className="muted small">{t('estimate.help')}</p>
     </section>
   )
 }

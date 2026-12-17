@@ -90,10 +90,5 @@ export function weightForOtherReps(weightKg: number, fromReps: number, toReps: n
   return kg > 0 ? kg : weightKg
 }
 
-/** Rounds to the nearest multiple of `step` (e.g. 2.5 kg, the smallest usual plate pair). */
-export function roundToStep(value: number, step: number): number {
-  return Math.round(value / step) * step
-}
-
 /** Smallest weight jump for the unit: 2.5 kg or 5 lb (a pair of the smallest common plates). */
 export const WEIGHT_STEP = { kg: 2.5, lb: 5 } as const
