@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { repo } from '../data/instance'
-import { summarizeSets, toDisplayWeight } from '../domain/calc'
+import { summarizeSets, tenRepMax, toDisplayWeight } from '../domain/calc'
 import {
   METRICS,
   metricValue,
@@ -64,6 +64,8 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   const start = rangeStart(range)
   const inRange = summaries.filter((s) => s.date >= start)
   const display = (kg: number) => toDisplayWeight(kg, unit)
+  // the estimated 1RM inside is shown as a 10RM (the weight for 10 reps)
+  const shownValue = (s: SessionSummary) => (metric === 'e1rm' ? tenRepMax(s.bestE1rmKg) : metricValue(s, metric))
   // the set behind the best-set value: its weight × reps
   const bestSetNote = (s: SessionSummary) => (metric === 'bestSet' ? `${prefs.weight(s.bestSet.weightKg)} × ${s.bestSet.reps}` : undefined)
   const compact = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
@@ -128,7 +130,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 {records.bestE1rm && (
                   <div className="stat-tile">
                     <span className="stat-label">{t('progress.pr.e1rm')}</span>
-                    <span className="stat-value">{prefs.weight(records.bestE1rm.valueKg)}</span>
+                    <span className="stat-value">{prefs.weight(tenRepMax(records.bestE1rm.valueKg))}</span>
                     <span className="stat-sub">
                       {prefs.weight(records.bestE1rm.set.weightKg)} {t('progress.repsShort', { reps: records.bestE1rm.set.reps })}
                     </span>
@@ -142,6 +144,14 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                   </div>
                 )}
               </div>
+              {records.bestE1rm && (
+                <details className="info-details">
+                  <summary>{t('tenRm.title')}</summary>
+                  <p>{t('tenRm.what')}</p>
+                  <p>{t('tenRm.why')}</p>
+                  <p>{t('tenRm.safe')}</p>
+                </details>
+              )}
             </section>
 
             {repsRecords.length > 0 && (
@@ -192,7 +202,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                 <p className="muted center chart-empty">{t('progress.noneInRange')}</p>
               ) : (
                 <LineChart
-                  points={byDay(inRange.map((s) => ({ x: s.date, y: display(metricValue(s, metric)), note: bestSetNote(s) })))}
+                  points={byDay(inRange.map((s) => ({ x: s.date, y: display(shownValue(s)), note: bestSetNote(s) })))}
                   ariaLabel={`${t('progress.chartTitle', { metric: metricName })} (${unit})`}
                   formatY={(v) => `${prefs.num(v)}\u00a0${unit}`}
                   formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v))}
@@ -233,7 +243,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                         </td>
                         <td>{summarizeSets(s.sets, (kg) => prefs.weight(kg))}</td>
                         <td className="num nowrap">
-                          {prefs.num(display(metricValue(s, metric)))}
+                          {prefs.num(display(shownValue(s)))}
                           {/* the set behind it, without the unit (the column stays narrow) */}
                           {metric === 'bestSet' && <span className="muted small cell-note">{prefs.num(display(s.bestSet.weightKg))} × {s.bestSet.reps}</span>}
                         </td>

@@ -60,6 +60,20 @@ export function weightForReps(oneRepMaxKg: number, reps: number): number {
   return oneRepMaxKg / (1 + reps / 30)
 }
 
+/**
+ * The estimated 10RM shown to the user (the weight for 10 reps to failure) from an estimated 1RM,
+ * by the same Epley formula. Records compare the 1RM inside: the 10RM is the same number scaled
+ * (× 0.75), so the order of sets never changes; only what is shown does.
+ */
+export function tenRepMax(oneRepMaxKg: number): number {
+  return weightForReps(oneRepMaxKg, 10)
+}
+
+/** The estimated 1RM behind a 10RM (the inverse of tenRepMax). */
+export function oneRepMaxFromTen(tenRepMaxKg: number): number {
+  return tenRepMaxKg * (1 + 10 / 30)
+}
+
 /** Above this many reps the Epley estimate is too loose to move a load by. */
 export const EPLEY_MAX_REPS = 15
 

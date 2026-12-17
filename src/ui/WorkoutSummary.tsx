@@ -167,7 +167,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
               <span className="summary-name">{names.get(e.exerciseId)}</span>
               <span className="summary-load">
                 {change(e)}
-                <span className="summary-change">{e.repsRecord ? t('summary.change.repsRecord') : t(`summary.change.${e.change}`)}</span>
+                <span className="summary-change">{t(e.repsRecord ? 'summary.change.repsRecord' : e.e1rmRecord ? 'summary.change.e1rmRecord' : e.change === 'record' ? 'summary.change.weightRecord' : `summary.change.${e.change}`)}</span>
               </span>
               <button
                 className="icon-button chart-button summary-chart"
@@ -182,6 +182,8 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
             </li>
           ))}
         </ul>
+        {/* a 10RM record: what that number is (the exercise page explains more) */}
+        {summary.exercises.some((e) => e.e1rmRecord) && <p className="muted small">{t('summary.tenRmNote')}</p>}
 
         {offerRoutine && (
           <div className="summary-save-routine">

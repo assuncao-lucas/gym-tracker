@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  oneRepMaxFromTen,
+  tenRepMax,
   weightForOtherReps,
   estimatedOneRepMax,
   fromDisplayWeight,
@@ -97,5 +99,14 @@ describe('weightForOtherReps', () => {
     expect(weightForOtherReps(40, 20, 10, 2.5)).toBe(40)
     expect(weightForOtherReps(0, 10, 8, 2.5)).toBe(0)
     expect(weightForOtherReps(2, 5, 12, 2.5)).toBe(2) // would round to nothing
+  })
+})
+
+describe('tenRepMax', () => {
+  it('is the weight for 10 reps by the same formula, and goes back to the 1RM', () => {
+    // 60 kg × 10 is its own 10RM
+    expect(tenRepMax(estimatedOneRepMax(60, 10))).toBeCloseTo(60)
+    expect(tenRepMax(100)).toBeCloseTo(75)
+    expect(oneRepMaxFromTen(75)).toBeCloseTo(100)
   })
 })

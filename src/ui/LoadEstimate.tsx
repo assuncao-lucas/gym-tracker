@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { fromDisplayWeight, roundToStep, toDisplayWeight, WEIGHT_STEP, weightForReps } from '../domain/calc'
+import { fromDisplayWeight, oneRepMaxFromTen, roundToStep, tenRepMax, toDisplayWeight, WEIGHT_STEP, weightForReps } from '../domain/calc'
 import { usePrefs } from '../prefsContext'
 import { NumberField } from './common'
 
-const REPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15]
+// no near-maximal loads (1 to 4 reps): the table is for everyday training
+const REPS = [5, 6, 8, 10, 12, 15]
 
 type Base = 'latest' | 'best' | 'manual'
 
 /**
- * Suggested weight for each number of reps, from a one-rep max: the latest workout's estimate,
- * the best ever, or one typed in. Uses the same (Epley) formula as the estimated 1RM, so a set
- * at the suggested weight for N reps estimates back to the same 1RM.
+ * Suggested weight for each number of reps, from a 10RM: the latest workout's estimate, the best
+ * ever, or one typed in. Takes estimated 1RMs (as the records keep them) and shows them as 10RMs;
+ * the same (Epley) formula throughout, so a set at the suggested weight for N reps estimates back
+ * to the same 10RM.
  */
 export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?: number }) {
   const prefs = usePrefs()
@@ -38,10 +40,10 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
         <span className="estimate-input">
           <NumberField
             ariaLabel={`${t('estimate.base')} (${unit})`}
-            value={toDisplayWeight(baseKg, unit)}
+            value={toDisplayWeight(tenRepMax(baseKg), unit)}
             format={(v) => prefs.num(v)}
             onCommit={(v) => {
-              setManualKg(fromDisplayWeight(v, unit))
+              setManualKg(oneRepMaxFromTen(fromDisplayWeight(v, unit)))
               setBase('manual')
             }}
           />
@@ -65,7 +67,7 @@ export function LoadEstimate({ latestKg, bestKg }: { latestKg?: number; bestKg?:
                 <td className="num strong">
                   {prefs.num(roundToStep(toDisplayWeight(weightForReps(baseKg, reps), unit), step))} {unit}
                 </td>
-                <td className="num muted">{prefs.num(Math.round((100 * weightForReps(baseKg, reps)) / baseKg), 0)}%</td>
+                <td className="num muted">{prefs.num(Math.round((100 * weightForReps(baseKg, reps)) / tenRepMax(baseKg)), 0)}%</td>
               </tr>
             ))}
           </tbody>

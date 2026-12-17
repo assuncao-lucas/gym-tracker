@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { useAccount } from '../accountContext'
 import { repo } from '../data/instance'
 import { BackupError, makeBackup, parseBackup, type BackupData } from '../domain/backup'
-import { estimatedOneRepMax, toDisplayWeight } from '../domain/calc'
+import { estimatedOneRepMax, tenRepMax, toDisplayWeight } from '../domain/calc'
 import { toCsv } from '../domain/csv'
 import { writeXlsx } from '../domain/xlsx'
 import type { MessageKey } from '../i18n/en'
@@ -59,7 +59,7 @@ function historyRows(prefs: Prefs, data: BackupData): (string | number)[][] {
       n,
       round(toDisplayWeight(s.weightKg, unit)),
       s.reps,
-      round(toDisplayWeight(estimatedOneRepMax(s.weightKg, s.reps), unit)),
+      round(toDisplayWeight(tenRepMax(estimatedOneRepMax(s.weightKg, s.reps)), unit)),
     ])
   }
   return rows
