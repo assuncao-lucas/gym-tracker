@@ -224,8 +224,8 @@ export function recordTargets(
 
 /**
  * Ways to beat the best estimated 1RM: one for each number of reps the sets have (in set order,
- * MIN_RECORD_REPS or more: fewer make no record), the lightest load that beats the record at those
- * reps, in plate steps from the record's weight (loads one can put on the bar). With no such sets,
+ * MIN_RECORD_REPS or more: fewer make no record), the lightest load, to a tenth of a kilo, that
+ * beats the record at those reps (any load above the one that ties it beats it). With no such sets,
  * up to `count` ways from the record's weight: more reps at it, or a plate step or two above it
  * (recordTargets), one per load.
  */
@@ -238,9 +238,9 @@ export function recordHints(
   maxReps = 15,
 ): { weightKg: number; reps: number }[] {
   const atSets = [...new Set(setReps.filter((r) => r >= MIN_RECORD_REPS))].map((reps) => {
-    // the load that reaches the record at these reps; the next plate step above it beats it
+    // the load that reaches the record at these reps; a tenth of a kilo above it beats it
     const needed = bestE1rmKg / (1 + reps / 30)
-    return { weightKg: baseKg + (Math.floor((needed - baseKg) / stepKg + 1e-9) + 1) * stepKg, reps }
+    return { weightKg: (Math.floor(needed * 10 + 1e-9) + 1) / 10, reps }
   })
   if (atSets.length) return atSets
   return recordTargets(bestE1rmKg, [baseKg, baseKg + stepKg, baseKg + 2 * stepKg], maxReps).slice(0, count)

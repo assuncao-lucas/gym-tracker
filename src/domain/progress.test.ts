@@ -206,12 +206,12 @@ describe('weekProgress', () => {
 describe('recordHints', () => {
   const best = estimatedOneRepMax(40, 10) // 53.3
 
-  it('beats the record at each number of reps the sets have, from 5 reps, in plate steps', () => {
-    // 42.5 × 8 (42.2 would do), 40 × 12; the 3 reps make no record; 20 reps too
+  it('beats the record at each number of reps the sets have, from 5 reps, to a tenth of a kilo', () => {
+    // the 3 reps make no record; 20 reps do (32 would tie)
     expect(recordHints(best, [8, 8, 12, 3, 20], 40, 2.5)).toEqual([
-      { weightKg: 42.5, reps: 8 },
-      { weightKg: 40, reps: 12 },
-      { weightKg: 32.5, reps: 20 }, // 32 would tie
+      { weightKg: 42.2, reps: 8 },
+      { weightKg: 38.1, reps: 12 },
+      { weightKg: 32.1, reps: 20 },
     ])
     for (const h of recordHints(best, [6, 8, 12], 40, 2.5)) expect(estimatedOneRepMax(h.weightKg, h.reps)).toBeGreaterThan(best)
   })
@@ -223,12 +223,12 @@ describe('recordHints', () => {
       { weightKg: 45, reps: 6 },
     ])
     expect(recordHints(best, [3, 4, 0], 40, 2.5)).toEqual(recordHints(best, [], 40, 2.5))
-    expect(recordHints(best, [10, 10, 0], 40, 2.5)).toEqual([{ weightKg: 42.5, reps: 10 }])
+    expect(recordHints(best, [10, 10, 0], 40, 2.5)).toEqual([{ weightKg: 40.1, reps: 10 }])
   })
 
-  it('a light record: a plate step up, or one rep more (never a tenth of a kilo)', () => {
-    // 5 kg × 10 before: 7.5 kg × 10 at the sets' reps; without sets, 5 kg × 11 (7.5 and 10 kg would need fewer than 5 reps)
-    expect(recordHints(estimatedOneRepMax(5, 10), [10], 5, 2.5)).toEqual([{ weightKg: 7.5, reps: 10 }])
+  it('a light record: a tenth of a kilo more, or one rep more', () => {
+    // 5 kg × 10 before: 5.1 kg × 10 at the sets' reps; without sets, 5 kg × 11 (7.5 and 10 kg would need fewer than 5 reps)
+    expect(recordHints(estimatedOneRepMax(5, 10), [10], 5, 2.5)).toEqual([{ weightKg: 5.1, reps: 10 }])
     expect(recordHints(estimatedOneRepMax(5, 10), [], 5, 2.5)).toEqual([{ weightKg: 5, reps: 11 }])
   })
 })
