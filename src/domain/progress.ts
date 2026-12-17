@@ -148,6 +148,16 @@ export function withSession(before: PersonalRecords, s: SessionSummary): Persona
   return records
 }
 
+/**
+ * The records with the sets done so far in a workout (`date`: when it started), so a record set
+ * earlier in the workout is the one to beat in its later sets. The records as they were when
+ * nothing counts yet.
+ */
+export function withSets(records: PersonalRecords, sets: readonly Lift[], date: number): PersonalRecords {
+  const session = summarizeSession({ workoutId: '', date, sets: [...sets] })
+  return session ? withSession(records, session) : records
+}
+
 /** All-time bests over the sessions. Ties keep the earliest, which is when the record was set. */
 export function personalRecords(summaries: readonly SessionSummary[]): PersonalRecords {
   return [...summaries].sort((a, b) => a.date - b.date).reduce(withSession, {})

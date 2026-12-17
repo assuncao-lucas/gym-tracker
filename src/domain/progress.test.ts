@@ -14,6 +14,7 @@ import {
   summarizeSessions,
   weekProgress,
   withRecordsBefore,
+  withSets,
   type Session,
 } from './progress'
 import { estimatedOneRepMax } from './calc'
@@ -82,6 +83,17 @@ describe('markPersonalRecords', () => {
 
   it('marks nothing without previous history', () => {
     expect(markPersonalRecords([{ weightKg: 100, reps: 5 }], {})).toEqual([[]])
+  })
+})
+
+describe('withSets', () => {
+  it('counts the sets done so far in a workout as records to beat', () => {
+    const before = personalRecords(summarizeSessions([session('a', 1, [[60, 10], [65, 8]])]))
+    const now = withSets(before, [{ weightKg: 70, reps: 10 }, { weightKg: 65, reps: 9 }], day(2))
+    expect(now.bestE1rm?.set).toEqual({ weightKg: 70, reps: 10 })
+    expect(repsToBeat(now.reps, 65)?.reps).toBe(10) // 70 x 10 is heavier: 65 needs 11
+    expect(before.bestE1rm?.set).toEqual({ weightKg: 65, reps: 8 }) // left as it was
+    expect(withSets(before, [{ weightKg: 70, reps: 0 }], day(2))).toBe(before)
   })
 })
 

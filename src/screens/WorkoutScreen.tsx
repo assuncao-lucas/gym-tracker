@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import { markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSessions, type PersonalRecords, type PrKind } from '../domain/progress'
+import { markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSessions, withSets, type PersonalRecords, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -764,14 +764,15 @@ function useExercisePast(members: Member[]): PastInfo[] {
     const step = fromDisplayWeight(WEIGHT_STEP[unit], unit)
     return (loaded ?? []).map(([previous, sessions]) => {
       const records = personalRecords(summarizeSessions(sessions))
-      return { previous, records, step }
+      return { previous, records, step, lastDate: sessions.at(-1)?.date ?? 0 }
     })
   }, [loaded, unit])
   const info: PastInfo[] = members.map((m, j) => {
     const p = ready ? past[j] : undefined
-    // the records before this workout: the card and its hints keep to them all through it, so a
-    // record just set can be aimed at again in a later set, at other reps (the PR tags show it)
-    const records = p?.records ?? NO_RECORDS
+    // the card and its hints follow the records as they stand, those set earlier in this workout
+    // included; the PR tags keep to the records from before it, so the set that beat one keeps its tag
+    const before = p?.records ?? NO_RECORDS
+    const records = p ? withSets(before, m.sets.filter(isDone), p.lastDate + 1) : before
     const toDo = m.sets.filter((s) => !s.drop && !isDone(s))
     return {
       previous: p?.previous,
@@ -789,7 +790,7 @@ function useExercisePast(members: Member[]): PastInfo[] {
       repsHint: p && p.previous.length ? repsHintFor(m.sets, records) : undefined,
       prMarks: markPersonalRecords(
         m.sets.map((s) => (isDone(s) ? s : { ...s, reps: 0 })),
-        records,
+        before,
       ),
     }
   })
