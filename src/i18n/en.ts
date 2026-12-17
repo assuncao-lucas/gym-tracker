@@ -40,6 +40,7 @@ export const en = {
   'superset.unlink': 'Split superset',
   'workout.bestSet': 'Best set: {set}',
   'workout.record': 'Record: {set}',
+  'workout.bestSetShort': 'best set: {set}',
   'workout.heaviest': 'heaviest: {set}',
   'workout.firstTime': 'First time logging this exercise.',
   'workout.removeExercise': 'Remove',

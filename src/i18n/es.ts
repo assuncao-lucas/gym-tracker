@@ -40,6 +40,7 @@ export const es: Messages = {
   'superset.unlink': 'Separar superserie',
   'workout.bestSet': 'Mejor serie: {set}',
   'workout.record': 'Récord: {set}',
+  'workout.bestSetShort': 'mejor serie: {set}',
   'workout.heaviest': 'carga máx.: {set}',
   'workout.firstTime': 'Primera vez que registras este ejercicio.',
   'workout.removeExercise': 'Quitar',
