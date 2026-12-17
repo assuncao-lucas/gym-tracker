@@ -15,6 +15,7 @@ import {
   weekProgress,
   withRecordsBefore,
   withSets,
+  recordTieKg,
   type Session,
 } from './progress'
 import { estimatedOneRepMax } from './calc'
@@ -83,6 +84,26 @@ describe('markPersonalRecords', () => {
 
   it('marks nothing without previous history', () => {
     expect(markPersonalRecords([{ weightKg: 100, reps: 5 }], {})).toEqual([[]])
+  })
+})
+
+describe('recordTieKg', () => {
+  it('a set at exactly the load a hint shows is no record, a hair heavier is', () => {
+    // 65 × 11: the record's own load and reps tie it; the hints show the same rounded loads
+    const best = personalRecords(summarizeSessions([session('a', 1, [[65, 11]])])).bestE1rm!.valueKg
+    expect(recordTieKg(best, 11)).toBe(65)
+    const hint = recordHints(best, [8], 65, 2.5)[0]
+    expect(hint.weightKg).toBe(recordTieKg(best, 8))
+    const before = personalRecords(summarizeSessions([session('a', 1, [[65, 11]])]))
+    expect(markPersonalRecords([{ weightKg: hint.weightKg, reps: 8 }], before)).toEqual([[]])
+    expect(markPersonalRecords([{ weightKg: hint.weightKg + 0.01, reps: 8 }], before)).toEqual([['e1rm']])
+  })
+
+  it('in a workout, a later set at exactly the new record\'s hint is no second record', () => {
+    const before = personalRecords(summarizeSessions([session('a', 1, [[60, 10]])]))
+    const after = withSets(before, [{ weightKg: 66.6, reps: 10 }], day(2))
+    const hint = recordHints(after.bestE1rm!.valueKg, [11], 60, 2.5)[0]
+    expect(markPersonalRecords([{ weightKg: 66.6, reps: 10 }, { weightKg: hint.weightKg, reps: 11 }], before)).toEqual([['e1rm'], []])
   })
 })
 
@@ -242,10 +263,11 @@ describe('recordHints', () => {
       [12, true],
       [20, true],
     ])
-    expect(hints[0].weightKg).toBeCloseTo(42.105)
-    expect(hints[2].weightKg).toBeCloseTo(32)
+    // to 0.01 kg, as shown
+    expect(hints[0].weightKg).toBe(42.11)
+    expect(hints[2].weightKg).toBe(32)
     // each ties the record: any load above it beats it
-    for (const h of hints) expect(estimatedOneRepMax(h.weightKg, h.reps)).toBeCloseTo(best)
+    for (const h of hints) expect(estimatedOneRepMax(h.weightKg, h.reps)).toBeCloseTo(best, 1)
   })
 
   it('without sets of 5 reps or more, suggests ways from the record weight', () => {

@@ -181,6 +181,15 @@ export function withRecordsBefore(summaries: readonly SessionSummary[]): { sessi
 export type PrKind = 'e1rm' | 'reps'
 
 /**
+ * The load that ties the best estimated 10RM at these reps, as the hints show it (to 0.01 kg):
+ * only a heavier load beats the record, so doing exactly the load a hint shows is never one, even
+ * when rounding put it a hair above the exact tie.
+ */
+export function recordTieKg(bestE1rmKg: number, reps: number): number {
+  return Math.round((bestE1rmKg / (1 + reps / 30)) * 100) / 100
+}
+
+/**
  * Which sets of a workout beat the records so far: the best estimated 10RM ever, from a set of at
  * least MIN_RECORD_REPS reps (a heavier load alone is no record: 10×10 → 15×2 is not progress),
  * or more reps than ever at that weight or heavier, at a weight lifted before (a reps record:
@@ -198,7 +207,7 @@ export function markPersonalRecords(sets: readonly Lift[], before: PersonalRecor
     if (s.reps >= MIN_RECORD_REPS) {
       const e1rm = estimatedOneRepMax(s.weightKg, s.reps)
       // A small tolerance so a float round-off is never shown as a record.
-      if (bestE1rm !== undefined && e1rm > bestE1rm + EPS) kinds.push('e1rm')
+      if (bestE1rm !== undefined && e1rm > bestE1rm + EPS && s.weightKg > recordTieKg(bestE1rm, s.reps) + EPS) kinds.push('e1rm')
       if (bestE1rm === undefined || e1rm > bestE1rm) bestE1rm = e1rm
     }
     const toBeat = repsToBeat(repsAt, s.weightKg)
@@ -252,7 +261,7 @@ export function recordHints(
 ): { weightKg: number; reps: number; above?: boolean }[] {
   // the load that reaches the record at these reps: anything above it beats it
   const atSets = [...new Set(setReps.filter((r) => r >= MIN_RECORD_REPS))].map((reps) => ({
-    weightKg: bestE1rmKg / (1 + reps / 30),
+    weightKg: recordTieKg(bestE1rmKg, reps),
     reps,
     above: true,
   }))
