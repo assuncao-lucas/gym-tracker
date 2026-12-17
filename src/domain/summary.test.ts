@@ -54,11 +54,11 @@ describe('summarizeWorkout', () => {
       ],
       before,
     )
-    expect(s.exercises.map((e) => [e.exerciseId, e.change, e.lastTopWeightKg, e.recordBeforeKg])).toEqual([
-      ['bench', 'up', 65, undefined],
-      ['squat', 'record', 80, 80],
-      ['row', 'down', 50, undefined],
-      ['press', 'same', 30, undefined],
+    expect(s.exercises.map((e) => [e.exerciseId, e.change, e.lastTopWeightKg])).toEqual([
+      ['bench', 'up', 65], // 67.5 × 3: heavier than last time, but 3 reps make no record
+      ['squat', 'record', 80], // 85 × 6 beats the 10RM of 80 × 8
+      ['row', 'down', 50], // 45 × 12: a first time at 45, and below the 10RM of 50 × 10
+      ['press', 'same', 30],
     ])
   })
 

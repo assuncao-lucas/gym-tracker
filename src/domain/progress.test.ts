@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MIN_RECORD_REPS,
   repsFrontier,
   withSets,
   repsToBeat,
@@ -69,14 +70,14 @@ describe('markPersonalRecords', () => {
     const marks = markPersonalRecords(
       [
         { weightKg: 100, reps: 5 }, // ties: nothing
-        { weightKg: 102.5, reps: 3 }, // heavier; e1RM 111 < 116.7
-        { weightKg: 102.5, reps: 6 }, // not heavier than set 2; e1RM 123 is a record
+        { weightKg: 102.5, reps: 3 }, // heavier, but 3 reps: no record (a heavier load alone is none)
+        { weightKg: 102.5, reps: 6 }, // e1RM 123 is a record, and more reps than set 2 at 102.5
         { weightKg: 102.5, reps: 6 }, // ties the new record: nothing
         { weightKg: 110, reps: 0 }, // not done
       ],
       before,
     )
-    expect(marks).toEqual([[], ['weight'], ['e1rm', 'reps'], [], []])
+    expect(marks).toEqual([[], [], ['e1rm', 'reps'], [], []])
   })
 
   it('marks nothing without previous history', () => {
@@ -89,10 +90,10 @@ describe('recordWorkoutIds', () => {
     const summaries = summarizeSessions([
       session('a', 1, [[100, 5]]),
       session('b', 2, [[100, 4]]),
-      session('c', 3, [[105, 1]]),
+      session('c', 3, [[105, 1]]), // heavier, a single: no record
       session('d', 4, [[100, 8]]),
     ])
-    expect([...recordWorkoutIds(summaries)].sort()).toEqual(['c', 'd'])
+    expect([...recordWorkoutIds(summaries)].sort()).toEqual(['d'])
   })
 })
 
@@ -106,7 +107,8 @@ describe('recordTargets', () => {
     ])
     for (const t of recordTargets(best, [60, 80, 100, 115, 120])) {
       expect(estimatedOneRepMax(t.weightKg, t.reps)).toBeGreaterThan(best)
-      if (t.reps > 1) expect(estimatedOneRepMax(t.weightKg, t.reps - 1)).toBeLessThanOrEqual(best + 1e-9)
+      if (t.reps > MIN_RECORD_REPS) expect(estimatedOneRepMax(t.weightKg, t.reps - 1)).toBeLessThanOrEqual(best + 1e-9)
+      else expect(t.reps).toBe(MIN_RECORD_REPS) // never fewer, even where fewer would beat it
     }
   })
   it('leaves out weights needing too many reps, and zero', () => {
@@ -127,9 +129,10 @@ describe('recentProgressions', () => {
         ['plank', sessions([0, 0], 30)], // bodyweight
       ]),
     )
+    const at8 = (...kgs: number[]) => kgs.map((weightKg) => ({ weightKg, reps: 8 }))
     expect(picked).toEqual([
-      { exerciseId: 'bench', values: [{ weightKg: 60 }, { weightKg: 65 }], lastRaiseAt: 11 },
-      { exerciseId: 'curl', values: [{ weightKg: 22 }, { weightKg: 24 }, { weightKg: 26 }], lastRaiseAt: 5 },
+      { exerciseId: 'bench', values: at8(60, 65), lastRaiseAt: 11 },
+      { exerciseId: 'curl', values: at8(22, 24, 26), lastRaiseAt: 5 },
     ])
   })
 
@@ -140,13 +143,18 @@ describe('recentProgressions', () => {
     expect(recentProgressions(new Map([['bench', lifts([[40, 8], [40, 10], [40, 12]])]]))).toEqual([
       { exerciseId: 'bench', values: [{ weightKg: 40, reps: 8 }, { weightKg: 40, reps: 10 }, { weightKg: 40, reps: 12 }], lastRaiseAt: 102 },
     ])
-    // after load records, a reps record starts its own run
-    expect(recentProgressions(new Map([['bench', lifts([[40, 8], [45, 8], [45, 10]])]]))[0].values).toEqual([
-      { weightKg: 45, reps: 8 },
-      { weightKg: 45, reps: 10 },
+    // a reps record below the best 10RM (50 × 8) starts its own run (40 × 10 is a first time at 40)
+    const lighter = lifts([[50, 8], [40, 10], [40, 11]])
+    expect(recentProgressions(new Map([['bench', lighter]]))[0].values).toEqual([
+      { weightKg: 40, reps: 10 },
+      { weightKg: 40, reps: 11 },
     ])
-    // and a later load record takes over again
-    expect(recentProgressions(new Map([['bench', lifts([[40, 8], [40, 10], [42.5, 8]])]]))[0].values).toEqual([{ weightKg: 40 }, { weightKg: 42.5 }])
+    // and a later 10RM record takes over again
+    const again = lifts([[50, 8], [40, 10], [40, 11], [52.5, 8]])
+    expect(recentProgressions(new Map([['bench', again]]))[0].values).toEqual([
+      { weightKg: 50, reps: 8 },
+      { weightKg: 52.5, reps: 8 },
+    ])
   })
 
   it('ranks by the latest record of any kind', () => {
@@ -262,5 +270,21 @@ describe('withSets', () => {
     expect(repsToBeat(live.reps, 65)).toMatchObject({ weightKg: 70, reps: 10 })
     // the records before are left as they were
     expect(before.bestE1rm?.set).toEqual({ weightKg: 70, reps: 9 })
+  })
+})
+
+describe('records need enough reps', () => {
+  it('a heavier load with few reps is no record; with enough reps it is', () => {
+    const before = personalRecords(summarizeSessions([session('a', 1, [[10, 10]])]))
+    expect(markPersonalRecords([{ weightKg: 15, reps: 2 }], before)).toEqual([[]])
+    expect(markPersonalRecords([{ weightKg: 12.5, reps: 8 }], before)).toEqual([['e1rm']])
+  })
+
+  it('a workout with no set of enough reps has no 10RM, and sets no bar to beat', () => {
+    const heavy = summarizeSession(session('a', 1, [[15, 2], [15, 3]]))!
+    expect(heavy.bestE1rmKg).toBe(0)
+    expect(heavy.bestE1rmSet).toBeUndefined()
+    const records = personalRecords(summarizeSessions([session('a', 1, [[15, 2]]), session('b', 2, [[10, 10]])]))
+    expect(records.bestE1rm?.set).toEqual({ weightKg: 10, reps: 10 })
   })
 })

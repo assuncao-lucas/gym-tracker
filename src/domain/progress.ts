@@ -16,8 +16,9 @@ export interface SessionSummary extends Session {
   topWeightKg: number
   topWeightReps: number
   /** Best estimated one-rep max over the sets, and the set that gave it. */
+  /** 0 and no set when no set had MIN_RECORD_REPS reps. */
   bestE1rmKg: number
-  bestE1rmSet: Lift
+  bestE1rmSet?: Lift
   /** The most weight × reps in one set, and that set. */
   bestSetKg: number
   bestSet: Lift
@@ -31,16 +32,22 @@ export function metricValue(s: SessionSummary, metric: Metric): number {
   return metric === 'e1rm' ? s.bestE1rmKg : metric === 'topWeight' ? s.topWeightKg : metric === 'bestSet' ? s.bestSetKg : s.volumeKg
 }
 
+/**
+ * The fewest reps for a set to count for the estimated 10RM (its records, chart and hints): a few
+ * reps estimate 10 poorly, and a heavy single is no progress to aim at.
+ */
+export const MIN_RECORD_REPS = 5
+
 /** Returns undefined for a session with no completed sets. */
 export function summarizeSession(session: Session): SessionSummary | undefined {
   const sets = session.sets.filter((s) => s.reps > 0)
   if (sets.length === 0) return undefined
   let top = sets[0]
-  let best = sets[0]
+  let best: Lift | undefined
   let bestSet = sets[0]
   for (const s of sets) {
     if (s.weightKg > top.weightKg || (s.weightKg === top.weightKg && s.reps > top.reps)) top = s
-    if (estimatedOneRepMax(s.weightKg, s.reps) > estimatedOneRepMax(best.weightKg, best.reps)) best = s
+    if (s.reps >= MIN_RECORD_REPS && (!best || estimatedOneRepMax(s.weightKg, s.reps) > estimatedOneRepMax(best.weightKg, best.reps))) best = s
     if (s.weightKg * s.reps > bestSet.weightKg * bestSet.reps) bestSet = s
   }
   return {
@@ -48,7 +55,7 @@ export function summarizeSession(session: Session): SessionSummary | undefined {
     sets,
     topWeightKg: top.weightKg,
     topWeightReps: top.reps,
-    bestE1rmKg: estimatedOneRepMax(best.weightKg, best.reps),
+    bestE1rmKg: best ? estimatedOneRepMax(best.weightKg, best.reps) : 0,
     bestE1rmSet: best,
     bestSetKg: bestSet.weightKg * bestSet.reps,
     bestSet,
@@ -123,7 +130,7 @@ export function personalRecords(summaries: readonly SessionSummary[]): PersonalR
     if (!h || s.topWeightKg > h.weightKg || (s.topWeightKg === h.weightKg && s.topWeightReps > h.reps)) {
       records.heaviest = { weightKg: s.topWeightKg, reps: s.topWeightReps, date: s.date }
     }
-    if (!records.bestE1rm || s.bestE1rmKg > records.bestE1rm.valueKg) {
+    if (s.bestE1rmSet && (!records.bestE1rm || s.bestE1rmKg > records.bestE1rm.valueKg)) {
       records.bestE1rm = { valueKg: s.bestE1rmKg, set: s.bestE1rmSet, date: s.date }
     }
     if (!records.mostVolume || s.volumeKg > records.mostVolume.volumeKg) {
@@ -147,38 +154,34 @@ export function withSets(records: PersonalRecords, sets: readonly Lift[], date: 
       out.heaviest = { weightKg: s.weightKg, reps: s.reps, date }
     }
     const e1rm = estimatedOneRepMax(s.weightKg, s.reps)
-    if (!out.bestE1rm || e1rm > out.bestE1rm.valueKg + EPS) out.bestE1rm = { valueKg: e1rm, set: { weightKg: s.weightKg, reps: s.reps }, date }
+    if (s.reps >= MIN_RECORD_REPS && (!out.bestE1rm || e1rm > out.bestE1rm.valueKg + EPS)) out.bestE1rm = { valueKg: e1rm, set: { weightKg: s.weightKg, reps: s.reps }, date }
     out.reps = addRepsAt(out.reps ?? [], s, date)
   }
   return out
 }
 
-export type PrKind = 'weight' | 'e1rm' | 'reps'
+export type PrKind = 'e1rm' | 'reps'
 
 /**
- * Which sets of a workout beat the records so far: the heaviest weight ever, the best estimated
- * 1RM ever, or more reps than ever at that weight or heavier, at a weight lifted before (a reps
- * record: 65×10 → 65×11, but not 65×11 after 70×12, nor a first time at a weight). Earlier sets of the same workout count, so only the set that actually
- * raised a record is marked. Nothing is marked without previous history: a first session is
- * not a record.
+ * Which sets of a workout beat the records so far: the best estimated 10RM ever, from a set of at
+ * least MIN_RECORD_REPS reps (a heavier load alone is no record: 10×10 → 15×2 is not progress),
+ * or more reps than ever at that weight or heavier, at a weight lifted before (a reps record:
+ * 65×10 → 65×11, but not 65×11 after 70×12, nor a first time at a weight). Earlier sets of the
+ * same workout count, so only the set that actually raised a record is marked. Nothing is marked
+ * without previous history: a first session is not a record, nor is the first set of enough reps.
  */
 export function markPersonalRecords(sets: readonly Lift[], before: PersonalRecords): PrKind[][] {
-  if (!before.heaviest || !before.bestE1rm) return sets.map(() => [])
-  let heaviest = before.heaviest.weightKg
-  let bestE1rm = before.bestE1rm.valueKg
+  if (!before.heaviest) return sets.map(() => [])
+  let bestE1rm = before.bestE1rm?.valueKg
   let repsAt = before.reps ?? []
   return sets.map((s) => {
     const kinds: PrKind[] = []
     if (s.reps <= 0) return kinds
-    if (s.weightKg > heaviest) {
-      kinds.push('weight')
-      heaviest = s.weightKg
-    }
-    const e1rm = estimatedOneRepMax(s.weightKg, s.reps)
-    // A small tolerance so a float round-off is never shown as a record.
-    if (e1rm > bestE1rm + 1e-9) {
-      kinds.push('e1rm')
-      bestE1rm = e1rm
+    if (s.reps >= MIN_RECORD_REPS) {
+      const e1rm = estimatedOneRepMax(s.weightKg, s.reps)
+      // A small tolerance so a float round-off is never shown as a record.
+      if (bestE1rm !== undefined && e1rm > bestE1rm + EPS) kinds.push('e1rm')
+      if (bestE1rm === undefined || e1rm > bestE1rm) bestE1rm = e1rm
     }
     const toBeat = repsToBeat(repsAt, s.weightKg)
     if (toBeat && s.reps > toBeat.reps) kinds.push('reps')
@@ -187,7 +190,7 @@ export function markPersonalRecords(sets: readonly Lift[], before: PersonalRecor
   })
 }
 
-/** The workouts in which this exercise set a new weight or estimated-1RM record (never the first one). */
+/** The workouts in which this exercise set a new estimated-10RM or reps record (never the first one). */
 export function recordWorkoutIds(summaries: readonly SessionSummary[]): Set<string> {
   const ids = new Set<string>()
   const chronological = [...summaries].sort((a, b) => a.date - b.date)
@@ -213,7 +216,8 @@ export function recordTargets(
   for (const w of new Set(weightsKg)) {
     if (w <= 0) continue
     // A single rep counts as its own weight (see estimatedOneRepMax), so below the best it takes 2+.
-    const reps = w > bestE1rmKg ? 1 : Math.max(2, Math.floor(30 * (bestE1rmKg / w - 1) + 1e-9) + 1)
+    // a set counts for the 10RM from MIN_RECORD_REPS reps, so no target asks for fewer
+    const reps = Math.max(MIN_RECORD_REPS, Math.floor(30 * (bestE1rmKg / w - 1) + 1e-9) + 1)
     if (reps <= maxReps) targets.push({ weightKg: w, reps })
   }
   return targets
@@ -236,7 +240,7 @@ export function recordHints(
   const add = (h: { weightKg: number; reps: number }) => {
     if (hints.length < count && !hints.some((x) => Math.abs(x.weightKg - h.weightKg) < 1e-6 && x.reps === h.reps)) hints.push(h)
   }
-  for (const reps of new Set(setReps.filter((r) => r > 0 && r <= maxReps))) {
+  for (const reps of new Set(setReps.filter((r) => r >= MIN_RECORD_REPS && r <= maxReps))) {
     // the load that reaches the record at these reps; a tenth of a kilo above it beats it
     const needed = reps === 1 ? bestE1rmKg : bestE1rmKg / (1 + reps / 30)
     add({ weightKg: (Math.floor(needed * 10 + 1e-9) + 1) / 10, reps })
@@ -280,9 +284,7 @@ export function recentProgressions(
       const s = summaries[i]
       const records = personalRecords(summaries.slice(0, i))
       const marks = markPersonalRecords(s.sets, records)
-      if (marks.some((k) => k.includes('weight')) && records.heaviest) {
-        events.push({ kind: 'weight', before: { weightKg: records.heaviest.weightKg }, now: { weightKg: s.topWeightKg }, at: s.date })
-      } else if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
+      if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
         const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
         const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
         events.push({ kind: 'e1rm', before: lift(records.bestE1rm.set), now: lift(best), at: s.date })

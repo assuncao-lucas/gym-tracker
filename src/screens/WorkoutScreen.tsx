@@ -726,8 +726,6 @@ interface PastInfo {
   hint: Lift[]
   /** The reps record at the next set's weight, one rep more (a weight lifted before). */
   repsHint?: Lift
-  /** A weight record: a plate step above the heaviest ever (any reps). */
-  weightHint?: number
   /** For each set of the exercise, the records it beats (only done sets do). */
   prMarks: PrKind[][]
 }
@@ -766,7 +764,8 @@ function useExercisePast(members: Member[]): PastInfo[] {
     const step = fromDisplayWeight(WEIGHT_STEP[unit], unit)
     return (loaded ?? []).map(([previous, sessions]) => {
       const records = personalRecords(summarizeSessions(sessions))
-      const lastBest = previous.length ? summarizeSession({ workoutId: '', date: 0, sets: previous })?.bestE1rmSet : undefined
+      const last = previous.length ? summarizeSession({ workoutId: '', date: 0, sets: previous }) : undefined
+      const lastBest = last ? (last.bestE1rmSet ?? last.bestSet) : undefined
       return { previous, records, lastBest, step }
     })
   }, [loaded, unit])
@@ -791,7 +790,6 @@ function useExercisePast(members: Member[]): PastInfo[] {
             )
           : [],
       repsHint: p && p.previous.length ? repsHintFor(m.sets, live) : undefined,
-      weightHint: p && p.previous.length && live.heaviest ? live.heaviest.weightKg + p.step : undefined,
       prMarks: markPersonalRecords(
         m.sets.map((s) => (isDone(s) ? s : { ...s, reps: 0 })),
         records,
@@ -828,7 +826,7 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
   const prefs = usePrefs()
   const { t } = prefs
   const lift = (l: Lift) => `${prefs.weight(l.weightKg)} × ${l.reps}`
-  const { previous, records, lastBest, hint, repsHint, weightHint } = past
+  const { previous, records, lastBest, hint, repsHint } = past
   return (
     <>
       {target && <Prescription t={t} target={target} weights={prefs} />}
@@ -848,12 +846,6 @@ function PastLines({ target, past }: { target: WorkoutExercise['target']; past: 
         </p>
       )}
       {/* one line per kind of record, each naming the one it beats */}
-      {weightHint !== undefined && (
-        <p className="hint small">
-          <DumbbellIcon />
-          <span>{t('workout.weightHint', { weight: prefs.weight(weightHint) })}</span>
-        </p>
-      )}
       {hint.length > 0 && (
         <p className="hint small">
           <DumbbellIcon />

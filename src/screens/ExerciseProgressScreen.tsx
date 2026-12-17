@@ -66,8 +66,15 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   const display = (kg: number) => toDisplayWeight(kg, unit)
   // the estimated 1RM inside is shown as a 10RM (the weight for 10 reps)
   const shownValue = (s: SessionSummary) => (metric === 'e1rm' ? tenRepMax(s.bestE1rmKg) : metricValue(s, metric))
-  // the set behind the best-set value: its weight × reps
-  const bestSetNote = (s: SessionSummary) => (metric === 'bestSet' ? `${prefs.weight(s.bestSet.weightKg)} × ${s.bestSet.reps}` : undefined)
+  // the set behind the value: the best set (10RM, or weight × reps), or the reps at the top weight
+  const noteSet = (s: SessionSummary) =>
+    metric === 'e1rm' ? s.bestE1rmSet : metric === 'bestSet' ? s.bestSet : metric === 'topWeight' ? { weightKg: s.topWeightKg, reps: s.topWeightReps } : undefined
+  const setNote = (s: SessionSummary) => {
+    const set = noteSet(s)
+    return set && (metric === 'topWeight' ? t('progress.repsShort', { reps: set.reps }) : `${prefs.weight(set.weightKg)} × ${set.reps}`)
+  }
+  // the 10RM counts sets of MIN_RECORD_REPS reps or more: a workout without one has no point
+  const charted = metric === 'e1rm' ? inRange.filter((s) => s.bestE1rmSet) : inRange
   const compact = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
   const shortDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' })
   const monthYear = new Intl.DateTimeFormat(lang, { month: 'short', year: '2-digit' })
@@ -197,11 +204,11 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                   </button>
                 ))}
               </div>
-              {inRange.length === 0 ? (
+              {charted.length === 0 ? (
                 <p className="muted center chart-empty">{t('progress.noneInRange')}</p>
               ) : (
                 <LineChart
-                  points={byDay(inRange.map((s) => ({ x: s.date, y: display(shownValue(s)), note: bestSetNote(s) })))}
+                  points={byDay(charted.map((s) => ({ x: s.date, y: display(shownValue(s)), note: setNote(s) })))}
                   ariaLabel={`${t('progress.chartTitle', { metric: metricName })} (${unit})`}
                   formatY={(v) => `${prefs.num(v)}\u00a0${unit}`}
                   formatAxisY={(v) => (Math.abs(v) >= 10000 ? compact.format(v) : prefs.num(v))}
@@ -242,9 +249,13 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                         </td>
                         <td>{summarizeSets(s.sets, (kg) => prefs.weight(kg))}</td>
                         <td className="num nowrap">
-                          {prefs.num(display(shownValue(s)))}
+                          {metric === 'e1rm' && !s.bestE1rmSet ? '–' : prefs.num(display(shownValue(s)))}
                           {/* the set behind it, without the unit (the column stays narrow) */}
-                          {metric === 'bestSet' && <span className="muted small cell-note">{prefs.num(display(s.bestSet.weightKg))} × {s.bestSet.reps}</span>}
+                          {noteSet(s) && (
+                            <span className="muted small cell-note">
+                              {metric === 'topWeight' ? '' : prefs.num(display(noteSet(s)!.weightKg)) + ' '}× {noteSet(s)!.reps}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))}

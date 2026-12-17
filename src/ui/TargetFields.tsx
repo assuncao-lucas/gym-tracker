@@ -16,6 +16,12 @@ const MAX_REST = 3600
  * Edits one exercise's prescription: sets, planned reps and loads (the same on every set or one
  * per set), drop sets, rest, a method in words and notes. Shows the exercise's record for reference.
  */
+/** A workout's best set: by the estimated 10RM, else (no set of enough reps) by weight × reps. */
+function lastBestSet(session: Parameters<typeof summarizeSession>[0] | undefined) {
+  const s = session && summarizeSession(session)
+  return s ? (s.bestE1rmSet ?? s.bestSet) : undefined
+}
+
 export function TargetFields({
   label,
   exerciseId,
@@ -226,7 +232,7 @@ function RecordReference({ exerciseId }: { exerciseId: string }) {
   const sessions = useLiveQuery(() => repo.exerciseSessions(exerciseId), [exerciseId])
   const { records, last } = useMemo(() => {
     const all = sessions ?? []
-    return { records: personalRecords(summarizeSessions(all)), last: all.length ? summarizeSession(all[all.length - 1])?.bestE1rmSet : undefined }
+    return { records: personalRecords(summarizeSessions(all)), last: lastBestSet(all.at(-1)) }
   }, [sessions])
   if (!records.bestE1rm) return null
   const lift = (l: { weightKg: number; reps: number }) => `${prefs.weight(l.weightKg)} × ${l.reps}`

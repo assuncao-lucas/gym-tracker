@@ -76,10 +76,10 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
 
   const load = (kg: number) => prefs.num(toDisplayWeight(kg, unit))
   const lift = (l: Lift) => `${load(l.weightKg)}×${l.reps}`
-  /** The loads for a record: the old and new top weight, or the old and new best set (more reps). */
+  /** The sets for a record: the one it beat, and the new one. */
   const recordLoads = (e: ExerciseOutcome) => {
     const sets = e.e1rmRecord ?? e.repsRecord
-    return sets ? [lift(sets.before), lift(sets.now)] : [load(e.recordBeforeKg ?? 0), load(e.topWeightKg)]
+    return sets ? [lift(sets.before), lift(sets.now)] : [load(e.topWeightKg)]
   }
   const change = (e: ExerciseOutcome) => {
     const sets = e.e1rmRecord ?? e.repsRecord
@@ -90,7 +90,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
         : `${lift(before)} → ${lift(now)}\u00a0${unit}`
     }
     if (e.change === 'first' || e.change === 'same' || e.lastTopWeightKg === undefined) return `${load(e.topWeightKg)}\u00a0${unit}`
-    return `${load(e.change === 'record' ? (e.recordBeforeKg ?? 0) : e.lastTopWeightKg)} → ${load(e.topWeightKg)}\u00a0${unit}`
+    return `${load(e.lastTopWeightKg)} → ${load(e.topWeightKg)}\u00a0${unit}`
   }
   const records = summary.exercises.filter((e) => e.change === 'record')
   const title = celebrate ? t('summary.title') : `${prefs.date(summary.startedAt)} · ${prefs.time(summary.startedAt)}`
@@ -167,7 +167,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
               <span className="summary-name">{names.get(e.exerciseId)}</span>
               <span className="summary-load">
                 {change(e)}
-                <span className="summary-change">{t(e.repsRecord ? 'summary.change.repsRecord' : e.e1rmRecord ? 'summary.change.e1rmRecord' : e.change === 'record' ? 'summary.change.weightRecord' : `summary.change.${e.change}`)}</span>
+                <span className="summary-change">{t(e.repsRecord ? 'summary.change.repsRecord' : e.e1rmRecord ? 'summary.change.e1rmRecord' : `summary.change.${e.change}`)}</span>
               </span>
               <button
                 className="icon-button chart-button summary-chart"

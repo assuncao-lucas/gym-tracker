@@ -794,7 +794,7 @@ describe('Records after deleting or correcting history', () => {
     const records = await recordsOf(bench)
     expect(records.heaviest?.weightKg).toBe(60)
     // a later 70 kg set is a record again (it was not, against the 600)
-    expect(markPersonalRecords([{ weightKg: 70, reps: 8 }], records)).toEqual([['weight', 'e1rm']])
+    expect(markPersonalRecords([{ weightKg: 70, reps: 8 }], records)).toEqual([['e1rm']])
     // nor does it linger in the start screen's log sheet or the workout summaries
     expect((await repo.recentProgressions()).flatMap((p) => p.values.map((v) => v.weightKg))).not.toContain(600)
   })

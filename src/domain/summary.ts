@@ -7,7 +7,7 @@ type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
 
 /**
  * How an exercise did against before: a new all-time record (as the workout's PR badges count them:
- * the heaviest weight, or the best estimated 1RM, e.g. more reps at a weight), or else its top weight
+ * the best estimated 10RM, or more reps at a weight), or else its top weight
  * above last time, the same, below, or done for the first time.
  */
 export type Change = 'record' | 'up' | 'same' | 'down' | 'first'
@@ -20,8 +20,6 @@ export interface ExerciseOutcome {
   change: Change
   /** The top weight last time, when there was a last time. */
   lastTopWeightKg?: number
-  /** For a weight record: the heaviest weight before this workout, which it beat. */
-  recordBeforeKg?: number
   /** For a record of the estimated 1RM only: the best set before, and the set that beat it. */
   e1rmRecord?: { before: Lift; now: Lift }
   /** For a reps record only (the most reps at a weight): the record before, and the set that beat it. */
@@ -71,10 +69,7 @@ export function summarizeWorkout(
       const records = personalRecords(past)
       const marks = markPersonalRecords(now.sets, records)
       outcome.lastTopWeightKg = last
-      if (marks.some((k) => k.includes('weight'))) {
-        outcome.change = 'record'
-        outcome.recordBeforeKg = records.heaviest?.weightKg
-      } else if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
+      if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
         outcome.change = 'record'
         const best = now.sets.filter((_, i) => marks[i].includes('e1rm')).at(-1)!
         outcome.e1rmRecord = { before: records.bestE1rm.set, now: best }
