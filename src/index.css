@@ -178,6 +178,17 @@ h3 {
   font-size: 28px;
 }
 
+.status-bar-cover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top);
+  z-index: 6;
+  background: var(--bg);
+  pointer-events: none;
+}
+
 /* Every page at least as tall as the screen with the browser's bars hidden (lvh). In a phone
    browser, a page shorter than that cannot scroll, so after a long page had hidden the browser's
    bottom bar, its space stayed empty and the tab bar floated above it. */
@@ -2282,6 +2293,13 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.summary-unit {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .summary-heading {
   margin: 6px 0 0;
   font-size: 13px;
@@ -2641,6 +2659,35 @@ textarea {
 /* Lift the number clear of its dots. */
 .calendar-day.trained:not(.many) {
   padding-bottom: 5px;
+}
+
+/* The day whose workouts are on screen below: filled, so today's ring still shows on it. */
+.calendar-day.selected {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.history-day-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 4px 12px;
+}
+
+.history-day-title h2 {
+  font: inherit;
+}
+
+.history-day-title .link-button {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 13px;
+  white-space: nowrap;
+  /* room around it, and a bigger target for the thumb */
+  padding: 8px 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 /* Too many workouts to count in dots: ring the day instead. */

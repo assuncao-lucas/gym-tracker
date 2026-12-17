@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { parseDecimal } from '../domain/calc'
 
 /** A panel that slides up from the bottom, over the current screen. */
@@ -28,6 +28,16 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
     return () => {
       view.removeEventListener('resize', fit)
       view.removeEventListener('scroll', fit)
+    }
+  }, [])
+  // Closing with the keyboard up (a search result tapped): it is put away before its field goes,
+  // which on the iPhone could otherwise leave the screen short, the bottom bars mid-screen. A layout
+  // effect's cleanup runs while the sheet is still on the page.
+  useLayoutEffect(() => {
+    const el = backdrop.current
+    return () => {
+      const field = document.activeElement
+      if (el && field instanceof HTMLElement && el.contains(field)) field.blur()
     }
   }, [])
   return (

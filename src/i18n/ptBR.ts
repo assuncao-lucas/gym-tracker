@@ -153,6 +153,7 @@ export const ptBR: Messages = {
   'history.summary': 'Resumo',
   'history.latest': 'Último treino',
   'history.latestDay': 'Treinos do último dia',
+  'history.backToLatest': 'Voltar ao último',
   'history.dayCount': '{count} treinos',
   'history.monthCount': 'Treinos no mês: {count}',
   'history.prevMonth': 'Mês anterior',

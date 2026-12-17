@@ -11,9 +11,13 @@ import { OtherAccountPrompt } from './ui/AccountData.tsx'
 import { registerSW } from 'virtual:pwa-register'
 import { connectUpdates, markUpdateReady } from './update'
 import './install' // catches Chrome's install prompt, which fires early
+import { installViewportHeal } from './viewportHeal'
 
 // Ask the browser not to evict our data. Safari grants this to apps installed on the home screen.
 void navigator.storage?.persist?.()
+
+// the iPhone's keyboard may leave the screen short, the bottom bars mid-screen (see viewportHeal.ts)
+installViewportHeal()
 
 // A new version downloads in the background and waits until the person taps Update (see update.ts).
 const activateWaiting = registerSW({

@@ -9,7 +9,6 @@ import { usePrefs } from '../prefsContext'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { EditWorkoutSheet } from '../ui/EditWorkoutSheet'
 import { DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
-import { Sheet } from '../ui/common'
 import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
 import { askConfirm } from '../dialog'
 import { SaveWorkoutAsRoutine } from '../ui/SaveWorkoutAsRoutine'
@@ -18,10 +17,14 @@ const NO_RECORDS = new Map<string, Set<string>>()
 
 type Contents = { workoutExercises: WorkoutExercise[]; sets: SetEntry[] }
 
-/** The exercises and sets of these workouts, live. */
-function useWorkoutContents(workouts: readonly Workout[]): Contents | undefined {
-  const ids = workouts.map((w) => w.id).join(',')
-  return useLiveQuery(() => repo.workoutContents(ids.split(',').filter(Boolean)), [ids])
+/**
+ * These workouts with their exercises and sets, live. Read together, so while another day's are
+ * loading, the day on screen stays whole (the last result is kept until the next one comes).
+ */
+function useWorkoutsWithContents(workouts: readonly Workout[]): { workouts: readonly Workout[]; contents: Contents } | undefined {
+  // a workout edited (its time) reads again, as one added or removed
+  const key = workouts.map((w) => `${w.id}:${w.updatedAt}`).join(',')
+  return useLiveQuery(async () => ({ workouts, contents: await repo.workoutContents(workouts.map((w) => w.id)) }), [key])
 }
 
 /** The workouts started on the same day as `at` (none without it). */
@@ -45,17 +48,18 @@ export function HistoryScreen() {
     return { workouts, records, exerciseById: new Map(exercises.map((e) => [e.id, e])) }
   }, [])
   const [summaryOf, setSummaryOf] = useState<string>()
+  // the day picked on the calendar; its workouts show below it, in place of the latest day's
   const [editingId, setEditingId] = useState<string>()
   const [month, setMonth] = useState<Month>()
   const [day, setDay] = useState<number>()
   const [today] = useState(Date.now)
   const records = data?.records ?? NO_RECORDS
-  // finishedWorkouts() lists the newest first: the latest day's workouts, and the day picked
-  const latestDay = sameDay(data?.workouts ?? [], data?.workouts[0]?.startedAt)
-  const dayWorkouts = sameDay(data?.workouts ?? [], day)
-  // read apart, so picking a day leaves the latest day's cards on screen while its sets load
-  const latestContents = useWorkoutContents(latestDay)
-  const dayContents = useWorkoutContents(dayWorkouts)
+  // finishedWorkouts() lists the newest first. The day shown: the one picked while it still has
+  // workouts (they may be deleted), else the latest.
+  const all = data?.workouts ?? []
+  const picked = sameDay(all, day)
+  const selected = picked.length > 0 ? day : all[0]?.startedAt
+  const shownDay = useWorkoutsWithContents(picked.length > 0 ? picked : sameDay(all, all[0]?.startedAt))
   const days = useMemo(() => {
     const byDay = new Map<string, TrainedDay>()
     const withRecord = new Set([...records.values()].flatMap((ids) => [...ids]))
@@ -74,40 +78,50 @@ export function HistoryScreen() {
 
   const latest = data.workouts[0]
   const shown = month ?? monthOf(latest.startedAt)
-  const card = (contents: Contents | undefined) => (w: Workout) =>
-    contents && (
-      <HistoryCard
-        key={w.id}
-        workout={w}
-        data={{ ...contents, exerciseById: data.exerciseById }}
-        records={records}
-        onSummary={() => setSummaryOf(w.id)}
-        onEdit={() => setEditingId(w.id)}
-      />
-    )
+  const card = (contents: Contents) => (w: Workout) => (
+    <HistoryCard
+      key={w.id}
+      workout={w}
+      data={{ ...contents, exerciseById: data.exerciseById }}
+      records={records}
+      onSummary={() => setSummaryOf(w.id)}
+      onEdit={() => setEditingId(w.id)}
+    />
+  )
+  // the workouts on screen (the previous day's, for a moment, while a picked day's load)
+  const listed = shownDay?.workouts ?? []
+  const isLatest = listed.length > 0 && dayKey(listed[0].startedAt) === dayKey(latest.startedAt)
 
   return (
     <div>
       {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
       {editingId && <EditWorkoutSheet workoutId={editingId} onClose={() => setEditingId(undefined)} />}
-      {day !== undefined && dayWorkouts.length > 0 && !summaryOf && !editingId && (
-        <Sheet title={prefs.date(day)} onClose={() => setDay(undefined)}>
-          <ChartHint />
-          {dayWorkouts.map(card(dayContents))}
-        </Sheet>
-      )}
       <MonthCalendar
         month={shown}
         first={monthOf(data.workouts[data.workouts.length - 1].startedAt)}
         last={monthOf(today)}
         today={today}
+        selected={selected}
         days={days}
         onMonth={setMonth}
         onPick={setDay}
       />
-      <h2 className="section-title">{t(latestDay.length > 1 ? 'history.latestDay' : 'history.latest')}</h2>
+      <div className="section-title history-day-title">
+        <h2>{isLatest ? t(listed.length > 1 ? 'history.latestDay' : 'history.latest') : listed.length > 0 && prefs.date(listed[0].startedAt)}</h2>
+        {!isLatest && listed.length > 0 && (
+          <button
+            className="link-button"
+            onClick={() => {
+              setDay(undefined)
+              setMonth(undefined)
+            }}
+          >
+            {t('history.backToLatest')}
+          </button>
+        )}
+      </div>
       <ChartHint />
-      {latestDay.map(card(latestContents))}
+      {shownDay && listed.map(card(shownDay.contents))}
     </div>
   )
 }

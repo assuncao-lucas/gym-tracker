@@ -91,6 +91,9 @@ export default function App() {
     <NavContext.Provider value={nav}>
       <TourContext.Provider value={startTour}>
       <div className="app">
+        {/* a solid strip behind the status bar: with it, iOS 26 edges the top of the screen cleanly
+            instead of dimming and blurring what lies under it, the screen's title among it */}
+        <div className="status-bar-cover" aria-hidden="true" />
         {exerciseId ? (
           <ExerciseProgressScreen key={exerciseId} exerciseId={exerciseId} onBack={() => setExerciseId(null)} />
         ) : (

@@ -153,6 +153,7 @@ export const es: Messages = {
   'history.summary': 'Resumen',
   'history.latest': 'Último entrenamiento',
   'history.latestDay': 'Entrenamientos del último día',
+  'history.backToLatest': 'Volver al último',
   'history.dayCount': '{count} entrenamientos',
   'history.monthCount': 'Entrenamientos este mes: {count}',
   'history.prevMonth': 'Mes anterior',

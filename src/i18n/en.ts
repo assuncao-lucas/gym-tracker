@@ -153,6 +153,7 @@ export const en = {
   'history.summary': 'Summary',
   'history.latest': 'Latest workout',
   'history.latestDay': "Latest day's workouts",
+  'history.backToLatest': 'Back to the latest',
   'history.dayCount': '{count} workouts',
   'history.monthCount': 'Workouts this month: {count}',
   'history.prevMonth': 'Previous month',

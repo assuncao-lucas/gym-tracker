@@ -19,6 +19,7 @@ export function MonthCalendar({
   first,
   last,
   today,
+  selected,
   days,
   onMonth,
   onPick,
@@ -29,6 +30,8 @@ export function MonthCalendar({
   last: Month
   /** Today's local midnight or any time today. */
   today: number
+  /** Any time on the day whose workouts are on screen, marked apart from today. */
+  selected?: number
   days: ReadonlyMap<string, TrainedDay>
   onMonth(month: Month): void
   onPick(dayMs: number): void
@@ -45,6 +48,7 @@ export function MonthCalendar({
   }, [lang, month, weekStart])
   const weeks = monthGrid(month, weekStart)
   const todayKey = dayKey(today)
+  const selectedKey = selected === undefined ? undefined : dayKey(selected)
   const count = weeks.flat().reduce<number>((n, d) => n + (d === null ? 0 : (days.get(dayKey(d))?.workouts ?? 0)), 0)
 
   return (
@@ -86,11 +90,17 @@ export function MonthCalendar({
             trained?.record && 'record',
             many && 'many',
             key === todayKey && 'today',
+            key === selectedKey && 'selected',
           ]
             .filter(Boolean)
             .join(' ')
           return trained ? (
-            <button key={key} className={className} onClick={() => onPick(d)} aria-label={trained.workouts > 1 ? `${prefs.date(d)} · ${t('history.dayCount', { count: trained.workouts })}` : prefs.date(d)}
+            <button
+              key={key}
+              className={className}
+              onClick={() => onPick(d)}
+              aria-pressed={key === selectedKey}
+              aria-label={trained.workouts > 1 ? `${prefs.date(d)} · ${t('history.dayCount', { count: trained.workouts })}` : prefs.date(d)}
             >
               {label}
               <span className="calendar-mark" aria-hidden="true">

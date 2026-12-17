@@ -153,6 +153,7 @@ export const fr: Messages = {
   'history.summary': 'Résumé',
   'history.latest': 'Dernière séance',
   'history.latestDay': 'Séances du dernier jour',
+  'history.backToLatest': 'Revenir à la dernière',
   'history.dayCount': '{count} séances',
   'history.monthCount': 'Séances ce mois-ci : {count}',
   'history.prevMonth': 'Mois précédent',

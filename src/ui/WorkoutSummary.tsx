@@ -136,7 +136,10 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
           </div>
           <div>
             <dt>{t('summary.volume')}</dt>
-            <dd>{prefs.weight(summary.volumeKg)}</dd>
+            {/* the unit, smaller, may go under the number when the tile is narrow, but never splits */}
+            <dd>
+              {prefs.weightValue(summary.volumeKg)} <span className="summary-unit">{unit}</span>
+            </dd>
           </div>
         </dl>
 
