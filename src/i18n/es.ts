@@ -241,7 +241,6 @@ export const es: Messages = {
   'tenRm.title': '¿Qué es el 10RM?',
   'tenRm.what': 'El 10RM estimado es el peso con el que podrías hacer 10 repeticiones hasta el fallo. Se calcula a partir de las series que ya haces (fórmula de Epley): nunca tienes que probarlo.',
   'tenRm.why': 'Convierte series con pesos y repeticiones distintos en un solo número para compararlas: 70 kg × 8 y 65 kg × 11 dan casi lo mismo. Sube cuando te haces más fuerte, con más peso o con más repeticiones.',
-  'tenRm.safe': 'Antes la app mostraba el 1RM (el peso para una sola repetición). El 10RM mide el mismo progreso en un rango más cercano al entrenamiento diario, y la app ya no sugiere cargas casi máximas.',
   'pr.badge': 'PR',
   'pr.badgeReps': 'PR reps',
   'pr.weight': 'Nuevo peso máximo',

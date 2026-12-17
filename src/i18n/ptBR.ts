@@ -241,7 +241,6 @@ export const ptBR: Messages = {
   'tenRm.title': 'O que é o 10RM?',
   'tenRm.what': 'O 10RM estimado é a carga com que você conseguiria fazer 10 repetições até a falha. Ele é calculado a partir das séries que você já faz (fórmula de Epley): você nunca precisa testá-lo.',
   'tenRm.why': 'Serve para comparar séries com cargas e repetições diferentes num número só: 70 kg × 8 e 65 kg × 11 dão quase o mesmo. Ele sobe quando você fica mais forte, seja com mais carga, seja com mais repetições.',
-  'tenRm.safe': 'Antes o app mostrava o 1RM (a carga para uma única repetição). O 10RM mede o mesmo progresso numa faixa mais próxima do treino do dia a dia, e o app deixou de sugerir cargas quase máximas.',
   'pr.badge': 'PR',
   'pr.badgeReps': 'PR reps',
   'pr.weight': 'Nova maior carga',

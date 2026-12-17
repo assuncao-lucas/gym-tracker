@@ -241,7 +241,6 @@ export const fr: Messages = {
   'tenRm.title': 'Qu’est-ce que le 10RM ?',
   'tenRm.what': 'Le 10RM estimé est la charge que vous pourriez soulever 10 fois jusqu’à l’échec. Il est calculé à partir des séries que vous faites déjà (formule d’Epley) : vous n’avez jamais à le tester.',
   'tenRm.why': 'Il ramène des séries de charges et de répétitions différentes à un seul nombre, pour les comparer : 70 kg × 8 et 65 kg × 11 donnent presque la même chose. Il monte quand vous progressez, avec plus de charge ou plus de répétitions.',
-  'tenRm.safe': 'L’app affichait le 1RM (la charge pour une seule répétition). Le 10RM mesure le même progrès dans une zone plus proche de l’entraînement courant, et l’app ne suggère plus de charges quasi maximales.',
   'pr.badge': 'RP',
   'pr.badgeReps': 'PR rép.',
   'pr.weight': 'Nouvelle charge max.',

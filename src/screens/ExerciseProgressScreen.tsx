@@ -149,7 +149,6 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
                   <summary>{t('tenRm.title')}</summary>
                   <p>{t('tenRm.what')}</p>
                   <p>{t('tenRm.why')}</p>
-                  <p>{t('tenRm.safe')}</p>
                 </details>
               )}
             </section>

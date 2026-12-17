@@ -241,7 +241,6 @@ export const en = {
   'tenRm.title': 'What is the 10RM?',
   'tenRm.what': 'The estimated 10RM is the weight you could lift for 10 reps to failure. It is worked out from the sets you already do (Epley formula): you never have to try it.',
   'tenRm.why': 'It turns sets with different weights and reps into one number, so they can be compared: 70 kg × 8 and 65 kg × 11 give about the same. It goes up when you get stronger, whichever way you get there.',
-  'tenRm.safe': 'The app used to show the 1RM (the weight for a single rep). The 10RM measures the same progress in a range closer to everyday training, and the app no longer suggests near-maximal loads.',
   'pr.badge': 'PR',
   'pr.badgeReps': 'PR reps',
   'pr.weight': 'New heaviest weight',
