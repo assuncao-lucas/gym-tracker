@@ -297,3 +297,15 @@ describe('records need enough reps', () => {
     expect(records.bestE1rm?.set).toEqual({ weightKg: 10, reps: 10 })
   })
 })
+
+describe('sets of few reps', () => {
+  it('count for the top weight and the best set (weight × reps), not for the 10RM', () => {
+    const s = summarizeSession(session('a', 1, [[60, 10], [80, 3]]))!
+    expect(metricValue(s, 'topWeight')).toBe(80)
+    expect(s.topWeightReps).toBe(3)
+    expect(metricValue(s, 'bestSet')).toBe(600) // 60 × 10 beats 80 × 3 = 240
+    expect(metricValue(summarizeSession(session('b', 2, [[80, 4]]))!, 'bestSet')).toBe(320)
+    expect(s.bestE1rmSet).toEqual({ weightKg: 60, reps: 10 })
+    expect(personalRecords([s]).heaviest).toMatchObject({ weightKg: 80, reps: 3 })
+  })
+})
