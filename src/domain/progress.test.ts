@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   MIN_RECORD_REPS,
   repsFrontier,
-  withSets,
   repsToBeat,
   recordHints,
   markPersonalRecords,
@@ -269,18 +268,6 @@ describe('reps records', () => {
   })
 })
 
-describe('withSets', () => {
-  it('puts the sets done so far on top of the records, so the next one to beat follows them', () => {
-    const before = personalRecords(summarizeSessions([session('a', 1, [[70, 9], [65, 10]])]))
-    const live = withSets(before, [{ weightKg: 70, reps: 10 }], day(2))
-    expect(live.heaviest).toMatchObject({ weightKg: 70, reps: 10 })
-    expect(live.bestE1rm?.set).toEqual({ weightKg: 70, reps: 10 })
-    expect(repsToBeat(live.reps, 65)).toMatchObject({ weightKg: 70, reps: 10 })
-    // the records before are left as they were
-    expect(before.bestE1rm?.set).toEqual({ weightKg: 70, reps: 9 })
-  })
-})
-
 describe('records need enough reps', () => {
   it('a heavier load with few reps is no record; with enough reps it is', () => {
     const before = personalRecords(summarizeSessions([session('a', 1, [[10, 10]])]))
@@ -310,9 +297,8 @@ describe('sets of few reps', () => {
 })
 
 describe('best set record', () => {
-  it('is the most weight × reps in one set ever, and follows the sets done', () => {
+  it('is the most weight × reps in one set ever', () => {
     const records = personalRecords(summarizeSessions([session('a', 1, [[60, 10], [70, 5]]), session('b', 2, [[40, 20]])]))
     expect(records.bestSet?.set).toEqual({ weightKg: 40, reps: 20 }) // 800 beats 600
-    expect(withSets(records, [{ weightKg: 65, reps: 13 }], day(3)).bestSet?.set).toEqual({ weightKg: 65, reps: 13 }) // 845
   })
 })

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import { markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSessions, withSets, type PersonalRecords, type PrKind } from '../domain/progress'
+import { markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSessions, type PersonalRecords, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -769,24 +769,24 @@ function useExercisePast(members: Member[]): PastInfo[] {
   }, [loaded, unit])
   const info: PastInfo[] = members.map((m, j) => {
     const p = ready ? past[j] : undefined
+    // the records before this workout: the card and its hints keep to them all through it, so a
+    // record just set can be aimed at again in a later set, at other reps (the PR tags show it)
     const records = p?.records ?? NO_RECORDS
-    // the records with this workout's sets done so far: a record just set is the one to beat next
-    const live = withSets(records, m.sets.filter(isDone), 0)
     const toDo = m.sets.filter((s) => !s.drop && !isDone(s))
     return {
       previous: p?.previous,
-      records: live,
-      // a new record at the reps the sets still to do have, then more reps at the record's weight (or a step or two heavier)
+      records,
+      // the record at the reps the sets still to do have (or ways from the record's weight)
       hint:
-        p && live.bestE1rm && p.previous.length
+        p && records.bestE1rm && p.previous.length
           ? recordHints(
-              live.bestE1rm.valueKg,
+              records.bestE1rm.valueKg,
               (toDo.length ? toDo : m.sets.filter((s) => !s.drop)).map((s) => s.reps),
-              live.bestE1rm.set.weightKg,
+              records.bestE1rm.set.weightKg,
               p.step,
             )
           : [],
-      repsHint: p && p.previous.length ? repsHintFor(m.sets, live) : undefined,
+      repsHint: p && p.previous.length ? repsHintFor(m.sets, records) : undefined,
       prMarks: markPersonalRecords(
         m.sets.map((s) => (isDone(s) ? s : { ...s, reps: 0 })),
         records,
