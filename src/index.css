@@ -582,6 +582,16 @@ input[type='checkbox'] {
   font-size: 20px;
 }
 
+/* a sheet is open: the page behind it does not scroll */
+html.sheet-open {
+  overflow: hidden;
+}
+
+.sheet-backdrop,
+.sheet-body {
+  overscroll-behavior: contain;
+}
+
 .sheet-body {
   overflow-y: auto;
   padding: 4px 16px 24px;
@@ -596,6 +606,11 @@ input[type='checkbox'] {
 
 .create-row {
   width: 100%;
+}
+
+/* at the end of the swap list, apart from it */
+.swap-create {
+  margin-top: 8px;
 }
 
 /* In-app confirmations and alerts (askConfirm / showAlert), above everything else. */
@@ -636,6 +651,11 @@ input[type='checkbox'] {
 
 .dialog-buttons .button {
   flex: 1;
+}
+
+/* several actions: one under the other */
+.dialog-choices {
+  flex-direction: column;
 }
 
 @keyframes fade-in {
@@ -803,6 +823,33 @@ legend {
   justify-content: space-between;
   gap: 12px;
   margin: 4px 0 8px;
+}
+
+/* the exercise page: Edit and Merge side by side, then Add to workout across the width (or the In
+   workout tag, when it is there instead) */
+.action-row.exercise-actions-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.exercise-actions-row > .button.primary {
+  flex: 1 1 100%;
+}
+
+.action-buttons {
+  flex: 1 1 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.action-buttons .button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .list-item {
@@ -2668,10 +2715,61 @@ textarea {
 
 .history-day-title {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 4px 8px;
+}
+
+.history-day-title .link-button {
+  align-self: flex-end;
+}
+
+.history-day-title .link-button.placeholder {
+  visibility: hidden;
+}
+
+.trash-button .button-icon {
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+}
+
+.trash-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trash-item {
+  flex-direction: row;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 16px 4px 12px;
+  gap: 12px;
+  margin: 0;
+}
+
+.trash-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trash-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.trash-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .history-day-title h2 {
@@ -2683,8 +2781,8 @@ textarea {
   letter-spacing: normal;
   font-size: 13px;
   white-space: nowrap;
-  /* room around it, and a bigger target for the thumb */
-  padding: 8px 0;
+  /* a bigger target for the thumb */
+  padding: 4px 0;
   color: var(--accent);
   font-weight: 600;
   text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
@@ -3361,10 +3459,6 @@ textarea {
   font-weight: 600;
 }
 
-.merge-all {
-  margin-top: 16px;
-}
-
 .import-row.conflict {
   background: color-mix(in srgb, var(--danger) 7%, var(--surface));
   box-shadow: inset 3px 0 0 var(--danger);
@@ -3931,6 +4025,32 @@ textarea {
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
+}
+
+/* in a superset, each exercise's Swap and Remove line up with a card's of its own, which leave room
+   for the fold button at its right (40px, less its -4px margin, plus the header's 4px gap) */
+.superset-member-head .exercise-actions {
+  margin-right: 40px;
+}
+
+/* a folded card: the two icons side by side, small, so it stays low */
+.exercise-actions.compact {
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+}
+
+.card-action {
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+}
+
+.card-action.danger-text {
+  color: var(--danger);
 }
 
 /* the icons one under the other, on the left */
@@ -4625,3 +4745,7 @@ textarea {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+.merge-base { color: var(--accent); font-weight: 600; }
+.merge-about { margin-bottom: 0; }
+.merge-pick { margin-top: 8px; }

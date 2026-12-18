@@ -231,7 +231,6 @@ export function RoutineEditor({
       <SwapExerciseSheet
         exercise={exerciseById.get(swapping)!}
         inWorkout={new Set(visible)}
-        hasDone={false}
         inRoutine
         onPick={(to) => swap(swapping, to)}
         onClose={() => setSwapping(undefined)}

@@ -5,10 +5,14 @@ import type { MuscleGroup, SetEntry, Workout } from './types'
 
 type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
 
+/** Estimated 10RMs closer than this (kg) are the same. */
+const EPS = 0.01
+
 /**
  * How an exercise did against before: a new all-time record (as the workout's PR badges count them:
- * the best estimated 10RM, or more reps at a weight), or else its top weight
- * above last time, the same, below, or done for the first time.
+ * the best estimated 10RM, or more reps at a weight), or else against last time, above, the same or
+ * below (by the best estimated 10RM, so fewer kilos for more reps can still be a step up; by the top
+ * weight when either time had no set of enough reps for it), or done for the first time.
  */
 export type Change = 'record' | 'up' | 'same' | 'down' | 'first'
 
@@ -20,6 +24,8 @@ export interface ExerciseOutcome {
   change: Change
   /** The top weight last time, when there was a last time. */
   lastTopWeightKg?: number
+  /** Compared by the estimated 10RM (see Change): the best set last time, and now. */
+  bestSets?: { before: Lift; now: Lift }
   /** For a record of the estimated 1RM only: the best set before, and the set that beat it. */
   e1rmRecord?: { before: Lift; now: Lift }
   /** For a reps record only (the most reps at a weight): the record before, and the set that beat it. */
@@ -79,7 +85,14 @@ export function summarizeWorkout(
         outcome.change = 'record'
         if (beaten) outcome.repsRecord = { before: { weightKg: beaten.weightKg, reps: beaten.reps }, now: best }
       } else {
-        outcome.change = now.topWeightKg > last ? 'up' : now.topWeightKg < last ? 'down' : 'same'
+        const previous = past[past.length - 1]
+        if (now.bestE1rmSet && previous.bestE1rmSet) {
+          const diff = now.bestE1rmKg - previous.bestE1rmKg
+          outcome.change = diff > EPS ? 'up' : diff < -EPS ? 'down' : 'same'
+          outcome.bestSets = { before: previous.bestE1rmSet, now: now.bestE1rmSet }
+        } else {
+          outcome.change = now.topWeightKg > last ? 'up' : now.topWeightKg < last ? 'down' : 'same'
+        }
       }
     }
     outcomes.push(outcome)

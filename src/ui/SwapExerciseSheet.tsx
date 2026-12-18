@@ -1,12 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { repo } from '../data/instance'
-import type { Exercise } from '../domain/types'
+import type { Exercise, MuscleGroup } from '../domain/types'
 import { exerciseName, findExerciseNamed, findSimilarExercises, LANGUAGES } from '../i18n/translate'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
 import { ExerciseForm } from './ExerciseForm'
 import { groupByMuscle, matchesSearch, nameFromSearch } from './exerciseList'
+import { RoutineChips } from './RoutineChips'
 
 /**
  * Picks the exercise to do instead of `exercise` in the workout (the machine is taken), or in a
@@ -17,15 +18,15 @@ import { groupByMuscle, matchesSearch, nameFromSearch } from './exerciseList'
 export function SwapExerciseSheet({
   exercise,
   inWorkout,
-  hasDone,
+  doneNote,
   inRoutine,
   onPick,
   onClose,
 }: {
   exercise: Exercise
   inWorkout: ReadonlySet<string>
-  /** Some of its sets are done: they stay with it, the others move. */
-  hasDone: boolean
+  /** Some or all of its sets are done: what happens to them. */
+  doneNote?: string
   /** Swapping in a routine being edited, not in a workout. */
   inRoutine?: boolean
   /** `created`: just made with "Create and swap", so already confirmed. */
@@ -37,6 +38,9 @@ export function SwapExerciseSheet({
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
+  // the muscle group shown, as in the exercise catalogue: its own to start with (all of them when it
+  // has no exercise left to show, e.g. while searching)
+  const [group, setGroup] = useState<MuscleGroup | undefined>(exercise.muscleGroup)
   const name = prefs.exName(exercise)
 
   if (creating) {
@@ -67,13 +71,14 @@ export function SwapExerciseSheet({
 
   const candidates = exercises.filter((e) => !e.archived && e.id !== exercise.id)
   const searching = query.trim() !== ''
-  const similar = searching ? [] : findSimilarExercises(candidates, LANGUAGES.map((lang) => exerciseName(lang, exercise)), new Set(), 5)
-  const shown = new Set(similar.map((e) => e.id))
-  const sameGroup = searching ? [] : (groupByMuscle(prefs, candidates).find(([g]) => g === exercise.muscleGroup)?.[1] ?? []).filter((e) => !shown.has(e.id))
+  // shown while searching too: above the search, it must not vanish (and move the field) on typing
+  const similar = findSimilarExercises(candidates, LANGUAGES.map((lang) => exerciseName(lang, exercise)), new Set(), 5)
+  const inSimilar = new Set(similar.map((e) => e.id))
   const groups = groupByMuscle(
     prefs,
-    candidates.filter((e) => (searching ? matchesSearch(prefs, e, query) : !shown.has(e.id) && e.muscleGroup !== exercise.muscleGroup)),
+    candidates.filter((e) => !inSimilar.has(e.id) && matchesSearch(prefs, e, query)),
   )
+  const shownGroup = groups.some(([g]) => g === group) ? group : undefined
   const exactMatch = searching && findExerciseNamed(exercises, query)
   const row = (e: Exercise) => {
     const added = inWorkout.has(e.id)
@@ -90,10 +95,14 @@ export function SwapExerciseSheet({
   return (
     <Sheet title={t('swap.title')} onClose={onClose}>
       <p className="muted">{t(inRoutine ? 'swap.pickRoutine' : 'swap.pick', { name })}</p>
-      {hasDone && <p className="muted small">{t('swap.doneStay', { name })}</p>}
-      <button className="button primary create-row" onClick={() => setCreating(true)}>
-        + {searching && !exactMatch ? t('picker.createNamed', { name: query.trim() }) : t('picker.create')}
-      </button>
+      {doneNote && <p className="muted small">{doneNote}</p>}
+      {/* the likeliest first, before the search */}
+      {similar.length > 0 && (
+        <section>
+          <h3 className="group-title">{t('swap.similar')}</h3>
+          <ul className="list">{similar.map(row)}</ul>
+        </section>
+      )}
       <input
         className="search"
         type="search"
@@ -104,28 +113,18 @@ export function SwapExerciseSheet({
         // Search hides the keyboard, so the results can be read
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
-      {similar.length > 0 && (
-        <section>
-          <h3 className="group-title">{t('swap.similar')}</h3>
-          <ul className="list">{similar.map(row)}</ul>
-        </section>
-      )}
-      {sameGroup.length > 0 && (
-        <section>
-          <h3 className="group-title">
-            {t('swap.sameGroup')} · {t(`muscle.${exercise.muscleGroup}`)}
-          </h3>
-          <ul className="list">{sameGroup.map(row)}</ul>
-        </section>
-      )}
-      {!searching && groups.length > 0 && <h3 className="group-title merge-all">{t('swap.others')}</h3>}
       {searching && groups.length === 0 && <p className="muted">{t('picker.noResults')}</p>}
-      {groups.map(([group, list]) => (
+      <RoutineChips groups={groups.map(([g]) => g)} shown={shownGroup} onChange={setGroup} label={t('exercises.filter')} all={t('exercises.all')} />
+      {groups.filter(([g]) => !shownGroup || g === shownGroup).map(([group, list]) => (
         <section key={group}>
           <h3 className="group-title">{t(`muscle.${group}`)}</h3>
           <ul className="list">{list.map(row)}</ul>
         </section>
       ))}
+      {/* last: none of the list fits (named after the search, when there is one) */}
+      <button className="button primary create-row swap-create" onClick={() => setCreating(true)}>
+        + {searching && !exactMatch ? t('picker.createNamed', { name: query.trim() }) : t('picker.create')}
+      </button>
     </Sheet>
   )
 }

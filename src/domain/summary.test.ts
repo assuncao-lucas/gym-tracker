@@ -62,6 +62,28 @@ describe('summarizeWorkout', () => {
     ])
   })
 
+  it('compares with last time by the estimated 10RM: fewer kilos for many more reps is up', () => {
+    const before = new Map([
+      ['curl', [session(1 * day, [25, 10]), session(5 * day, [22.5, 8])]], // all-time 10RM 33.3; last 28.5
+      ['fly', [session(5 * day, [20, 10])]], // 26.7
+      ['press', [session(5 * day, [30, 3])]], // no set of 5 reps: by the top weight
+    ])
+    const s = summarizeWorkout(
+      workout,
+      [
+        { exerciseId: 'curl', muscleGroup: 'arms', sets: [{ weightKg: 20, reps: 15 }] }, // 30: up from last time, no record
+        { exerciseId: 'fly', muscleGroup: 'chest', sets: [{ weightKg: 22.5, reps: 5 }] }, // 26.25: down, though heavier
+        { exerciseId: 'press', muscleGroup: 'shoulders', sets: [{ weightKg: 27.5, reps: 10 }] },
+      ],
+      before,
+    )
+    expect(s.exercises.map((e) => [e.exerciseId, e.change, e.bestSets])).toEqual([
+      ['curl', 'up', { before: { weightKg: 22.5, reps: 8 }, now: { weightKg: 20, reps: 15 } }],
+      ['fly', 'down', { before: { weightKg: 20, reps: 10 }, now: { weightKg: 22.5, reps: 5 } }],
+      ['press', 'down', undefined],
+    ])
+  })
+
   it('counts more reps at a weight (a better estimated 1RM) as a record, like the PR badges', () => {
     const before = new Map([['bench', [session(1 * day, [60, 8]), session(5 * day, [60, 8])]]])
     const s = summarizeWorkout(

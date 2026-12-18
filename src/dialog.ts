@@ -10,7 +10,10 @@ export interface DialogRequest {
   message: string
   /** The confirm button's label, naming the action ("Delete", "Discard"…); default OK. */
   confirmLabel?: string
-  resolve(ok: boolean): void
+  /** Instead of one action, several to pick from (askChoice), each with the value it answers. */
+  choices?: readonly { value: string; label: string }[]
+  /** false: cancelled; true: confirmed; a string: the choice picked. */
+  resolve(answer: boolean | string): void
 }
 
 let queue: readonly DialogRequest[] = []
@@ -18,7 +21,7 @@ let nextId = 1
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
-function ask(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
+function ask(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean | string> {
   return new Promise((resolve) => {
     const id = nextId++
     queue = [
@@ -26,10 +29,10 @@ function ask(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
       {
         ...request,
         id,
-        resolve: (ok) => {
+        resolve: (answer) => {
           queue = queue.filter((r) => r.id !== id)
           emit()
-          resolve(ok)
+          resolve(answer)
         },
       },
     ]
@@ -38,8 +41,14 @@ function ask(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
 }
 
 /** Asks to confirm: true for the action (`confirmLabel`, else OK), false for Cancel. */
-export function askConfirm(message: string, options: { confirmLabel?: string } = {}): Promise<boolean> {
-  return ask({ kind: 'confirm', message, ...options })
+export async function askConfirm(message: string, options: { confirmLabel?: string } = {}): Promise<boolean> {
+  return (await ask({ kind: 'confirm', message, ...options })) === true
+}
+
+/** Asks to pick one of several actions (the first is the main one): its value, or undefined for Cancel. */
+export async function askChoice<T extends string>(message: string, choices: readonly { value: T; label: string }[]): Promise<T | undefined> {
+  const answer = await ask({ kind: 'confirm', message, choices })
+  return typeof answer === 'string' ? (answer as T) : undefined
 }
 
 /** Tells something, with a single OK. */

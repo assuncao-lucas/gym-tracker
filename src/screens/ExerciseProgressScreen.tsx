@@ -16,6 +16,8 @@ import { usePrefs } from '../prefsContext'
 import { LineChart } from '../ui/chart/LineChart'
 import { byDay } from '../ui/chart/scale'
 import { ExerciseEditSheet } from '../ui/ExerciseEditSheet'
+import { MergeExerciseSheet } from '../ui/MergeExerciseSheet'
+import { MergeIcon, PencilIcon } from '../ui/icons'
 import { LoadEstimate } from '../ui/LoadEstimate'
 import { useExercisesInWorkout } from '../ui/useExercisesInWorkout'
 import { useToast } from '../ui/useToast'
@@ -46,6 +48,7 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
   const [metric, setMetric] = useState<Metric>('e1rm')
   const [range, setRange] = useState<Range>('all')
   const [editing, setEditing] = useState(false)
+  const [merging, setMerging] = useState(false)
   // the workouts listed under the chart, newest first: a page at a time
   const [shown, setShown] = useState(SESSIONS_PAGE)
   const [toast, setToast] = useToast()
@@ -104,7 +107,15 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
       </header>
 
       <main className="app-main progress">
-        <div className="action-row">
+        <div className="action-row exercise-actions-row">
+          <div className="action-buttons">
+            <button className="button" onClick={() => setEditing(true)}>
+              <PencilIcon /> {t('common.edit')}
+            </button>
+            <button className="button" onClick={() => setMerging(true)}>
+              <MergeIcon /> {t('exercises.merge')}
+            </button>
+          </div>
           {exercise.archived ? (
             <span className="tag">{t('exercises.archived')}</span>
           ) : inWorkout.has(exercise.id) ? (
@@ -114,17 +125,10 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
               + {t('exercises.addToWorkout')}
             </button>
           )}
-          <button className="button" onClick={() => setEditing(true)}>
-            {t('common.edit')}
-          </button>
         </div>
 
-        {sessions && summaries.length === 0 && (
-          <>
-            <p className="muted center">{t('progress.empty')}</p>
-            <LoadEstimate />
-          </>
-        )}
+        {/* no history yet: nothing to estimate loads from (the estimate shows once there is) */}
+        {sessions && summaries.length === 0 && <p className="muted center">{t('progress.empty')}</p>}
 
         {summaries.length > 0 && (
           <>
@@ -287,8 +291,15 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
           exercise={exercise}
           allExercises={exercises}
           onClose={() => setEditing(false)}
+        />
+      )}
+      {merging && (
+        <MergeExerciseSheet
+          exercise={exercise}
+          allExercises={exercises}
+          onClose={() => setMerging(false)}
           onMerged={(keptId) => {
-            setEditing(false)
+            setMerging(false)
             if (keptId === exerciseId) setToast(t('merge.done'))
             else nav.openExercise(keptId)
           }}

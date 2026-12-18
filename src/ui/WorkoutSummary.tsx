@@ -89,6 +89,13 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
         ? `${load(now.weightKg)}\u00a0${unit} · ${t('summary.moreReps', { from: before.reps, to: now.reps })}`
         : `${lift(before)} → ${lift(now)}\u00a0${unit}`
     }
+    // compared by the estimated 10RM: the best set each time (fewer kilos may be more reps)
+    if (e.bestSets) {
+      const { before, now } = e.bestSets
+      return e.change === 'same' || (before.weightKg === now.weightKg && before.reps === now.reps)
+        ? `${lift(now)}\u00a0${unit}`
+        : `${lift(before)} → ${lift(now)}\u00a0${unit}`
+    }
     if (e.change === 'first' || e.change === 'same' || e.lastTopWeightKg === undefined) return `${load(e.topWeightKg)}\u00a0${unit}`
     return `${load(e.lastTopWeightKg)} → ${load(e.topWeightKg)}\u00a0${unit}`
   }
@@ -185,8 +192,12 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
             </li>
           ))}
         </ul>
-        {/* a 10RM record: what that number is (the exercise page explains more) */}
-        {summary.exercises.some((e) => e.e1rmRecord) && <p className="muted small">{t('summary.tenRmNote')}</p>}
+        {/* compared by the 10RM, or a 10RM record: what that number is (the exercise page explains more) */}
+        {summary.exercises.some((e) => e.bestSets) ? (
+          <p className="muted small">{t('summary.compareNote')}</p>
+        ) : (
+          summary.exercises.some((e) => e.e1rmRecord) && <p className="muted small">{t('summary.tenRmNote')}</p>
+        )}
 
         {offerRoutine && (
           <div className="summary-save-routine">

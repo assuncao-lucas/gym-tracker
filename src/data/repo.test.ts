@@ -258,6 +258,44 @@ describe('Repo.swapWorkoutExercise', () => {
     ])
   })
 
+  it('as a correction, the entry changes exercise in place with its sets done as they were', async () => {
+    const bench = await exerciseId('benchPress')
+    const incline = await exerciseId('inclineBenchPress')
+    const squat = await exerciseId('squat')
+    await history(incline, [[30, 10]])
+    const w = await repo.startWorkout()
+    const we = await planned(w.id, bench, [[80, 10], [80, 8], [80, 6]], 1)
+    await planned(w.id, squat, [[100, 5]])
+
+    const swapped = await repo.swapWorkoutExercise(we.id, incline, 'all')
+    expect(swapped?.id).toBe(we.id)
+    expect(await rows(w.id)).toEqual([
+      { exerciseId: incline, supersetId: undefined, sets: [[true, 80, 10, false], [true, 30, 8, true], [true, 30, 6, true]] },
+      { exerciseId: squat, supersetId: undefined, sets: [[true, 100, 5, true]] },
+    ])
+    // the sets done count for the new exercise only
+    expect((await repo.db.sets.where({ workoutId: w.id }).toArray()).every((x) => x.exerciseId !== bench)).toBe(true)
+  })
+
+  it('as a correction in a superset, the exercise stays in it, in its place', async () => {
+    const bench = await exerciseId('benchPress')
+    const fly = await exerciseId('dumbbellFly')
+    const incline = await exerciseId('inclineBenchPress')
+    const w = await repo.startWorkout()
+    const a = await planned(w.id, bench, [[80, 10], [80, 8]], 2)
+    await planned(w.id, fly, [[14, 12], [14, 12]], 2)
+    await repo.linkWithNext(a.id, true)
+    const supersetId = (await repo.workoutExercises(w.id))[0].supersetId
+
+    await repo.swapWorkoutExercise(a.id, incline, 'all')
+    const after = await rows(w.id)
+    expect(after.map((r) => [r.exerciseId, r.supersetId])).toEqual([
+      [incline, supersetId],
+      [fly, supersetId],
+    ])
+    expect(after[0].sets).toEqual([[true, 80, 10, false], [true, 80, 8, false]])
+  })
+
   it('in a superset with sets done, the new exercise goes on its own, after the superset', async () => {
     const bench = await exerciseId('benchPress')
     const fly = await exerciseId('dumbbellFly')
@@ -911,5 +949,74 @@ describe('Records after deleting or correcting history', () => {
     await repo.correctSets({ update: [{ id: raised.setId, weightKg: 67.5, reps: 8 }], remove: [], add: [] })
     await vi.waitFor(() => expect(values.at(-1)).toEqual([60, 67.5]))
     sub.unsubscribe()
+  })
+
+  it('keeps deleted workouts in the trash and restores them as they were', async () => {
+    const bench = await exerciseId('benchPress')
+    const w = await repo.startWorkout()
+    const we = await repo.addExerciseToWorkout(w.id, bench)
+    const first = await repo.addSet(we.id)
+    await repo.updateSet(first.id, { weightKg: 60, reps: 8 })
+    await repo.setDone(first.id, true)
+    await repo.addSet(we.id) // not done: dropped when the workout is finished
+    await repo.finishWorkout(w.id)
+    const before = await repo.workoutContents([w.id])
+    expect(before.sets).toHaveLength(1)
+
+    const since = Date.now() - 1000
+    expect(await repo.deletedWorkouts(since)).toEqual([])
+    await new Promise((r) => setTimeout(r, 5))
+    await repo.deleteWorkout(w.id)
+    expect(await repo.finishedWorkouts()).toEqual([])
+    const trash = await repo.deletedWorkouts(since)
+    expect(trash.map((d) => [d.workout.id, d.exerciseIds, d.sets])).toEqual([[w.id, [bench], 1]])
+    // older than the trash keeps
+    expect(await repo.deletedWorkouts(Date.now() + 1000)).toEqual([])
+
+    await repo.restoreWorkout(w.id)
+    expect((await repo.finishedWorkouts()).map((x) => x.id)).toEqual([w.id])
+    const after = await repo.workoutContents([w.id])
+    expect(after.sets.map((s) => [s.id, s.weightKg, s.reps])).toEqual(before.sets.map((s) => [s.id, s.weightKg, s.reps]))
+    expect(after.workoutExercises.map((we) => we.id)).toEqual(before.workoutExercises.map((we) => we.id))
+    expect(await repo.deletedWorkouts(since)).toEqual([])
+    // restored as a change to sync
+    expect((await repo.db.workouts.get(w.id)) as unknown as Record<string, unknown>).toHaveProperty('syncPending', 1)
+  })
+
+  it('deletes workouts in the trash for good: their loads and reps are erased, and they leave it', async () => {
+    const bench = await exerciseId('benchPress')
+    const since = Date.now() - 1000
+    const log = async () => {
+      const w = await repo.startWorkout()
+      const s = await repo.addSet((await repo.addExerciseToWorkout(w.id, bench)).id)
+      await repo.updateSet(s.id, { weightKg: 50, reps: 10 })
+      await repo.setDone(s.id, true)
+      await repo.finishWorkout(w.id)
+      return w
+    }
+    const [a, b, kept] = [await log(), await log(), await log()]
+    await repo.purgeWorkouts([kept.id]) // not in the trash: untouched
+    await repo.deleteWorkout(a.id)
+    await repo.deleteWorkout(b.id)
+    expect((await repo.deletedWorkouts(since)).length).toBe(2)
+
+    await repo.purgeWorkouts([a.id])
+    expect((await repo.deletedWorkouts(since)).map((d) => d.workout.id)).toEqual([b.id])
+    expect((await repo.db.sets.where({ workoutId: a.id }).toArray()).map((s) => [s.weightKg, s.reps])).toEqual([[0, 0]])
+    await repo.restoreWorkout(a.id) // nothing left to bring back
+    expect((await repo.finishedWorkouts()).map((w) => w.id)).toEqual([kept.id])
+    expect((await repo.workoutContents([kept.id])).sets.map((s) => s.reps)).toEqual([10])
+
+    await repo.purgeWorkouts([b.id])
+    expect(await repo.deletedWorkouts(since)).toEqual([])
+  })
+
+  it('leaves workouts discarded with nothing done, or never finished, out of the trash', async () => {
+    const bench = await exerciseId('benchPress')
+    const since = Date.now() - 1000
+    const empty = await repo.startWorkout()
+    await repo.addSet((await repo.addExerciseToWorkout(empty.id, bench)).id)
+    expect(await repo.finishWorkout(empty.id)).toBe('discarded')
+    expect(await repo.deletedWorkouts(since)).toEqual([])
   })
 })

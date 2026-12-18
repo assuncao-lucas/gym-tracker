@@ -88,6 +88,15 @@ export function SwapLabel({ children }: { children: ReactNode }) {
   )
 }
 
+/** Two paths joining into one, for merging an exercise with another. */
+export function MergeIcon() {
+  return (
+    <svg className="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5h3.5l5 7h7.5M4 19h3.5l5-7M17 9l3 3-3 3" />
+    </svg>
+  )
+}
+
 /** A pencil, for edit buttons. */
 export function PencilIcon() {
   return (

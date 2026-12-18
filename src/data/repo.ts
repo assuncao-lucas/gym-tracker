@@ -208,8 +208,72 @@ export class Repo {
     const gone = { deletedAt: now, updatedAt: now }
     await this.db.transaction('rw', [this.db.workouts, this.db.workoutExercises, this.db.sets], async () => {
       await this.db.workouts.update(workoutId, gone)
-      await this.db.workoutExercises.where({ workoutId }).modify(gone)
-      await this.db.sets.where({ workoutId }).modify(gone)
+      // what is still there: sets dropped earlier (left undone at the end) keep their own time, so
+      // restoring the workout from the trash does not bring them back
+      await this.db.workoutExercises.where({ workoutId }).filter(alive).modify(gone)
+      await this.db.sets.where({ workoutId }).filter(alive).modify(gone)
+    })
+  }
+
+  /**
+   * The trash: finished workouts deleted since `since` (epoch ms), the latest deleted first, each
+   * with what its deletion took (the exercises in order and the sets done). A workout discarded
+   * with no set done, or one never finished, is not in it.
+   */
+  async deletedWorkouts(since: number): Promise<{ workout: Workout; exerciseIds: string[]; sets: number }[]> {
+    const gone = (await this.db.workouts.toArray()).filter(
+      (w) => w.deletedAt !== undefined && w.deletedAt >= since && w.finishedAt !== undefined,
+    )
+    if (gone.length === 0) return []
+    const ids = gone.map((w) => w.id)
+    const [wes, sets] = await Promise.all([
+      this.db.workoutExercises.where('workoutId').anyOf(ids).toArray(),
+      this.db.sets.where('workoutId').anyOf(ids).toArray(),
+    ])
+    return gone
+      .map((workout) => {
+        // what went with it: deleted at the same moment (sets left empty at its end went earlier)
+        const took = <T extends { workoutId: string; deletedAt?: number }>(r: T) => r.workoutId === workout.id && r.deletedAt === workout.deletedAt
+        const done = sets.filter((s) => took(s) && isDone(s))
+        const exerciseIds = [...new Set(wes.filter(took).sort(byOrder).map((we) => we.exerciseId))].filter((id) =>
+          done.some((s) => s.exerciseId === id),
+        )
+        return { workout, exerciseIds, sets: done.length }
+      })
+      .filter((d) => d.sets > 0)
+      .sort((a, b) => b.workout.deletedAt! - a.workout.deletedAt!)
+  }
+
+  /** Brings a deleted workout back (see deletedWorkouts): it, its exercises and its sets. */
+  async restoreWorkout(workoutId: string): Promise<void> {
+    await this.db.transaction('rw', [this.db.workouts, this.db.workoutExercises, this.db.sets], async () => {
+      const workout = await this.db.workouts.get(workoutId)
+      if (!workout?.deletedAt) return
+      const gone = workout.deletedAt
+      // only sets done: workouts deleted before the trash also stamped those dropped undone at the end
+      const sets = this.db.sets.where({ workoutId }).filter((s) => s.deletedAt === gone && isDone(s))
+      if ((await sets.count()) === 0) return // deleted for good: nothing to bring back
+      const back = { deletedAt: undefined, updatedAt: Date.now() }
+      await this.db.workoutExercises.where({ workoutId }).filter((we) => we.deletedAt === gone).modify(back)
+      await sets.modify(back)
+      await this.db.workouts.update(workoutId, back)
+    })
+  }
+
+  /**
+   * Deletes for good workouts in the trash: what they held (loads, reps, notes) is erased. Their
+   * rows stay, empty and deleted, as the sync needs them to carry this to the account's other phones
+   * (the server keeps no deletes); with no set left done, they are no longer in the trash.
+   */
+  async purgeWorkouts(workoutIds: readonly string[]): Promise<void> {
+    await this.db.transaction('rw', [this.db.workouts, this.db.sets], async () => {
+      const now = Date.now()
+      for (const workoutId of workoutIds) {
+        const workout = await this.db.workouts.get(workoutId)
+        if (!workout?.deletedAt) continue // only from the trash
+        await this.db.sets.where({ workoutId }).modify({ weightKg: 0, reps: 0, updatedAt: now })
+        await this.db.workouts.update(workoutId, { notes: undefined, updatedAt: now })
+      }
     })
   }
 
@@ -370,8 +434,12 @@ export class Repo {
    * position, so the new one goes on its own. The routine is not changed. The new exercise may
    * already be in the workout (done now, here, as well): it then has two entries. Returns the entry
    * that now holds the new exercise.
+   *
+   * `mode: 'all'` is a correction (the exercise done was the other one, by mistake): the entry
+   * changes exercise in place, superset and all, its sets done keep their loads and reps, and those
+   * still to do take the new exercise's loads of last time.
    */
-  async swapWorkoutExercise(workoutExerciseId: string, exerciseId: string): Promise<WorkoutExercise | undefined> {
+  async swapWorkoutExercise(workoutExerciseId: string, exerciseId: string, mode: 'rest' | 'all' = 'rest'): Promise<WorkoutExercise | undefined> {
     return this.db.transaction('rw', [this.db.workoutExercises, this.db.sets], async () => {
       const we = await this.db.workoutExercises.get(workoutExerciseId)
       if (!alive(we)) return undefined
@@ -412,6 +480,17 @@ export class Repo {
         const swapped: WorkoutExercise = { ...we, exerciseId, target, updatedAt: now }
         await this.db.workoutExercises.put(swapped)
         await move(swapped)
+        return swapped
+      }
+      if (mode === 'all') {
+        // a correction (the other exercise was the one done): in place, every set done as it was,
+        // with its loads and reps; those still to do take the new exercise's loads of last time
+        const swapped: WorkoutExercise = { ...we, exerciseId, target, updatedAt: now }
+        await this.db.workoutExercises.put(swapped)
+        for (const group of done) for (const s of group) await this.db.sets.update(s.id, { exerciseId, updatedAt: now })
+        for (const [i, group] of toDo.entries()) {
+          for (const [k, s] of group.entries()) await this.db.sets.update(s.id, { exerciseId, weightKg: load(done.length + i, k), updatedAt: now })
+        }
         return swapped
       }
       const links = linksFromSupersetIds(all)

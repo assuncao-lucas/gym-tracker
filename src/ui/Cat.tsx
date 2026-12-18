@@ -473,8 +473,9 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
         {/* (under a costume, the ears are tucked in) */}
         {!costume && (
           <>
-            <path d="M22 70 L21 54 L32 62 Z M44 62 L46 50 L52 63 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
-            <path d="M24.5 66 L24 58 L29.5 63 Z M45.5 62 L46.5 55 L49.5 62 Z" fill={coat.earInner} />
+            {/* their bases inside the head, which is drawn over them, so they grow out of it */}
+            <path d="M22 70 L21 54 L32.5 64 Z M41.5 65 L46.5 51.5 L50 69.5 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
+            <path d="M24.5 66 L24 58 L29.5 63.5 Z M43.4 63.6 L46.3 56.2 L48.4 66.5 Z" fill={coat.earInner} />
           </>
         )}
         <ellipse cx="36" cy="76" rx="17" ry="14" fill={coat.fur} />

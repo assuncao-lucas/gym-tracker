@@ -27,6 +27,19 @@ export function DialogHost() {
     <div className="dialog-backdrop" onClick={() => dialog.resolve(false)}>
       <div className="dialog" role={dialog.kind === 'confirm' ? 'alertdialog' : 'dialog'} aria-modal="true" aria-describedby="dialog-message" onClick={(e) => e.stopPropagation()}>
         <p id="dialog-message">{dialog.message}</p>
+        {dialog.choices ? (
+          // several actions: one under the other, the main one first, then Cancel
+          <div className="dialog-buttons dialog-choices">
+            {dialog.choices.map((c, i) => (
+              <button key={c.value} type="button" ref={i === 0 ? ok : undefined} className={i === 0 ? 'button primary' : 'button'} onClick={() => dialog.resolve(c.value)}>
+                {c.label}
+              </button>
+            ))}
+            <button type="button" className="button" onClick={() => dialog.resolve(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        ) : (
         <div className="dialog-buttons">
           {dialog.kind === 'confirm' && (
             <button type="button" className="button" onClick={() => dialog.resolve(false)}>
@@ -43,6 +56,7 @@ export function DialogHost() {
             )}
           </button>
         </div>
+        )}
       </div>
     </div>
   )

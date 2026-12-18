@@ -12,6 +12,10 @@ import { DumbbellIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
 import { askConfirm } from '../dialog'
 import { SaveWorkoutAsRoutine } from '../ui/SaveWorkoutAsRoutine'
+import { createPortal } from 'react-dom'
+import { useHeaderSlot } from '../ui/headerSlot'
+import { TrashSheet } from '../ui/TrashSheet'
+import { trashSince } from '../ui/trash'
 
 const NO_RECORDS = new Map<string, Set<string>>()
 
@@ -53,6 +57,10 @@ export function HistoryScreen() {
   const [month, setMonth] = useState<Month>()
   const [day, setDay] = useState<number>()
   const [today] = useState(Date.now)
+  const [trashOpen, setTrashOpen] = useState(false)
+  const headerSlot = useHeaderSlot()
+  // the trash's button shows while it holds something
+  const inTrash = useLiveQuery(async () => (await repo.deletedWorkouts(trashSince(today))).length, [today], 0)
   const records = data?.records ?? NO_RECORDS
   // finishedWorkouts() lists the newest first. The day shown: the one picked while it still has
   // workouts (they may be deleted), else the latest.
@@ -73,8 +81,28 @@ export function HistoryScreen() {
     return byDay
   }, [data, records])
 
+  const trash = (
+    <>
+      {headerSlot &&
+        inTrash > 0 &&
+        createPortal(
+          <button className="help-button trash-button" onClick={() => setTrashOpen(true)}>
+            <TrashIcon />
+            {t('trash.button', { count: inTrash })}
+          </button>,
+          headerSlot,
+        )}
+      {trashOpen && <TrashSheet since={trashSince(today)} onClose={() => setTrashOpen(false)} />}
+    </>
+  )
   if (!data) return null
-  if (data.workouts.length === 0) return <p className="muted center">{t('history.empty')}</p>
+  if (data.workouts.length === 0)
+    return (
+      <>
+        {trash}
+        <p className="muted center">{t('history.empty')}</p>
+      </>
+    )
 
   const latest = data.workouts[0]
   const shown = month ?? monthOf(latest.startedAt)
@@ -94,6 +122,7 @@ export function HistoryScreen() {
 
   return (
     <div>
+      {trash}
       {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
       {editingId && <EditWorkoutSheet workoutId={editingId} onClose={() => setEditingId(undefined)} />}
       <MonthCalendar
@@ -107,10 +136,14 @@ export function HistoryScreen() {
         onPick={setDay}
       />
       <div className="section-title history-day-title">
-        <h2>{isLatest ? t(listed.length > 1 ? 'history.latestDay' : 'history.latest') : listed.length > 0 && prefs.date(listed[0].startedAt)}</h2>
-        {!isLatest && listed.length > 0 && (
+        {/* above the date, on its own line: the date and the button both run long. Kept, hidden, on
+            the latest day too, so the list below does not move between days. */}
+        {listed.length > 0 && (
           <button
-            className="link-button"
+            className={isLatest ? 'link-button placeholder' : 'link-button'}
+            aria-hidden={isLatest || undefined}
+            tabIndex={isLatest ? -1 : undefined}
+            disabled={isLatest}
             onClick={() => {
               setDay(undefined)
               setMonth(undefined)
@@ -119,6 +152,7 @@ export function HistoryScreen() {
             {t('history.backToLatest')}
           </button>
         )}
+        <h2>{isLatest ? t(listed.length > 1 ? 'history.latestDay' : 'history.latest') : listed.length > 0 && prefs.date(listed[0].startedAt)}</h2>
       </div>
       <ChartHint />
       {shownDay && listed.map(card(shownDay.contents))}

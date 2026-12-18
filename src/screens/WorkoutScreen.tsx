@@ -11,13 +11,13 @@ import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { NumberField } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
-import { ChevronIcon, DumbbellIcon, SwapLabel, TrashLabel } from '../ui/icons'
+import { ChevronIcon, DumbbellIcon, SwapIcon, SwapLabel, TrashIcon, TrashLabel } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { Prescription } from '../ui/Prescription'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { unlockAudio } from '../bell'
 import { restSecondsAfter, restsAfter, roundDone, roundReady, supersetRounds } from '../domain/superset'
-import { askConfirm } from '../dialog'
+import { askChoice, askConfirm } from '../dialog'
 import { blocksOf, doneToTop, exerciseDone, moveBlock, workoutDoneAfter } from '../domain/workoutOrder'
 import { useToast } from '../ui/useToast'
 import { setWorkoutHelpOpen } from '../ui/workoutHelp'
@@ -919,44 +919,58 @@ function CollapseToggle({ collapsed, name, onToggle }: { collapsed: boolean; nam
 }
 
 /**
- * "Swap": another exercise instead of this one, e.g. when the machine is taken (see
- * Repo.swapWorkoutExercise), once confirmed. With sets done, the new exercise gets a card of its
- * own, and the screen goes to it.
+ * "Swap": another exercise instead of this one, e.g. when the machine is taken, or as a correction
+ * when the other one was done (see Repo.swapWorkoutExercise), once confirmed. Done, it is a
+ * correction: its sets go to the new exercise as they were. Partly done, the person picks: a
+ * correction, or only the sets left (they get a card of their own, and the screen goes to it).
+ * `compact`: just the arrows (on a folded card).
  */
-function SwapButton({ member, workoutExercises }: { member: Member; workoutExercises: WorkoutExercise[] }) {
+function SwapButton({ member, workoutExercises, compact }: { member: Member; workoutExercises: WorkoutExercise[]; compact?: boolean }) {
   const prefs = usePrefs()
   const { t } = prefs
   const [open, setOpen] = useState(false)
   const inWorkout = new Set(workoutExercises.map((we) => we.exerciseId))
   const hasDone = member.sets.some((s) => !s.pending)
+  const allDone = hasDone && member.sets.every((s) => !s.pending)
+  const name = prefs.exName(member.exercise)
   return (
     <>
-      <button className="button small swap-exercise" onClick={() => setOpen(true)}>
-        <SwapLabel>{t('swap.button')}</SwapLabel>
-      </button>
+      {compact ? (
+        <button className="icon-button card-action" onClick={() => setOpen(true)} aria-label={`${t('swap.button')}: ${name}`}>
+          <SwapIcon />
+        </button>
+      ) : (
+        <button className="button small swap-exercise" onClick={() => setOpen(true)}>
+          <SwapLabel>{t('swap.button')}</SwapLabel>
+        </button>
+      )}
       {open &&
         // on the page, not in the card: touches in the sheet must not reach the card's hold-to-drag
         createPortal(
           <SwapExerciseSheet
             exercise={member.exercise}
             inWorkout={inWorkout}
-            hasDone={hasDone}
+            doneNote={allDone ? t('swap.allDoneNote') : hasDone ? t('swap.someDoneNote') : undefined}
             onClose={() => setOpen(false)}
             onPick={async (exerciseId, created) => {
-              if (!created) {
-                const from = prefs.exName(member.exercise)
-                const picked = (await repo.listExercises()).find((e) => e.id === exerciseId)
-                const to = picked ? prefs.exName(picked) : ''
-                const message = [
-                  t('swap.confirm', { from, to }),
-                  hasDone && t('swap.doneStay', { name: from }),
-                  inWorkout.has(exerciseId) && t('swap.alsoThere', { name: to }),
-                ]
-                  .filter(Boolean)
-                  .join('\n\n')
-                if (!(await askConfirm(message, { confirmLabel: t('swap.button') }))) return
-              }
-              const swapped = await repo.swapWorkoutExercise(member.workoutExercise.id, exerciseId)
+              const from = name
+              const picked = (await repo.listExercises()).find((e) => e.id === exerciseId)
+              const to = picked ? prefs.exName(picked) : ''
+              const message = (...lines: (string | false)[]) =>
+                [t('swap.confirm', { from, to }), ...lines, inWorkout.has(exerciseId) && t('swap.alsoThere', { name: to })].filter(Boolean).join('\n\n')
+              let mode: 'rest' | 'all' = 'rest'
+              if (allDone) {
+                if (!(await askConfirm(message(t('swap.moveAll', { name: to })), { confirmLabel: t('swap.button') }))) return
+                mode = 'all'
+              } else if (hasDone) {
+                const choice = await askChoice(message(t('swap.choiceHelp', { from, to })), [
+                  { value: 'all', label: t('swap.fixAll') },
+                  { value: 'rest', label: t('swap.restOnly') },
+                ] as const)
+                if (!choice) return
+                mode = choice
+              } else if (!created && !(await askConfirm(message(), { confirmLabel: t('swap.button') }))) return
+              const swapped = await repo.swapWorkoutExercise(member.workoutExercise.id, exerciseId, mode)
               setOpen(false)
               if (swapped && swapped.id !== member.workoutExercise.id) setTimeout(() => follow(swapped.id, 120), 350)
             }}
@@ -964,6 +978,27 @@ function SwapButton({ member, workoutExercises }: { member: Member; workoutExerc
           document.body,
         )}
     </>
+  )
+}
+
+/** Swap and Remove for an exercise: one above the other with their names, or `compact`, side by side as icons. */
+function CardActions({ member, name, workoutExercises, compact }: { member: Member; name: string; workoutExercises: WorkoutExercise[]; compact: boolean }) {
+  const { t } = usePrefs()
+  const remove = () => void removeFromWorkout(member, name, t)
+  return compact ? (
+    <div className="exercise-actions compact">
+      <SwapButton member={member} workoutExercises={workoutExercises} compact />
+      <button className="icon-button card-action danger-text" onClick={remove} aria-label={`${t('workout.removeExercise')}: ${name}`}>
+        <TrashIcon />
+      </button>
+    </div>
+  ) : (
+    <div className="exercise-actions">
+      <SwapButton member={member} workoutExercises={workoutExercises} />
+      <button className="button small danger-text" onClick={remove}>
+        <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
+      </button>
+    </div>
   )
 }
 
@@ -1020,15 +1055,8 @@ function ExerciseCard({
             {name}
           </button>
         </h2>
-        {/* one above the other, so a long name keeps the width */}
-        {!collapsed && (
-          <div className="exercise-actions">
-            {!done && <SwapButton member={member} workoutExercises={workoutExercises} />}
-            <button className="button small danger-text" onClick={() => void removeFromWorkout(member, name, t)}>
-              <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
-            </button>
-          </div>
-        )}
+        {/* one above the other, so a long name keeps the width; folded, just their icons */}
+        <CardActions member={member} name={name} workoutExercises={workoutExercises} compact={collapsed} />
         <CollapseToggle collapsed={collapsed} name={name} onToggle={onToggle} />
       </div>
       {collapsed ? (
@@ -1193,14 +1221,7 @@ function SupersetCard({
             </h3>
             {/* in a superset, an exercise is separated from it on a divider; on its own, it can be removed */}
             {/* as on an exercise of its own, and as in the routine editor: swap, and remove */}
-            {!collapsed && (
-              <div className="exercise-actions">
-                {!done && <SwapButton member={m} workoutExercises={workoutExercises} />}
-                <button className="button small danger-text" onClick={() => void removeFromWorkout(m, names[j], t)}>
-                  <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
-                </button>
-              </div>
-            )}
+            <CardActions member={m} name={names[j]} workoutExercises={workoutExercises} compact={collapsed} />
           </div>
           {!collapsed && <PastLines target={m.workoutExercise.target} past={past[j]} />}
         </div>

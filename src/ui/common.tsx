@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { parseDecimal } from '../domain/calc'
 
+/** How many sheets are open (one may open over another). */
+let openSheets = 0
+
 /** A panel that slides up from the bottom, over the current screen. */
 export function Sheet({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
   useEffect(() => {
@@ -8,6 +11,14 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+  // While a sheet is open the page behind it stays still: dragging a sheet too short to scroll
+  // would otherwise scroll the page (its scroll bar showing through)
+  useEffect(() => {
+    if (openSheets++ === 0) document.documentElement.classList.add('sheet-open')
+    return () => {
+      if (--openSheets === 0) document.documentElement.classList.remove('sheet-open')
+    }
+  }, [])
   // With the keyboard up, the sheet fits in the part of the screen still visible (iOS lays the
   // keyboard over the page instead of shrinking it), so the list is not hidden under it; there it
   // takes all that room and its bottom action bar steps aside (.keyboard-up), back when it closes.
