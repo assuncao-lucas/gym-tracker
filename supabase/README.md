@@ -83,7 +83,7 @@ and its pending alarm; a `pg_cron` job, every second, hands the due alarms to th
    paste `functions/send-rest-alarms/index.ts`, turn **Verify JWT off** (the shared secret
    protects it), and deploy. Opening `https://<project>.supabase.co/functions/v1/send-rest-alarms`
    in a browser should show `{"publicKey":"B…"}`.
-6. **Migration.** Run `migrations/20261218120000_rest_alarms.sql`.
+6. **Migrations.** Run `migrations/20261218120000_rest_alarms.sql`, then `20261218130000_rest_alarms_fix.sql`.
 7. **`pump-dev` only:** `node scripts/check-push-schema.mjs <pump-dev url> <pump-dev publishable key>`.
    Every line should start with `ok`.
 

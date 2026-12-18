@@ -179,7 +179,7 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 
 **M7 — Rest alarm in other apps (Web Push)**
 
-*Status: shipped in v0.43.0 (2026-12-18), set up on pump-dev and pump; to check on the iPhone.* It was on hold from 2026-12-11, waiting for the native app (AlarmKit: offline, no server, rings in silent mode; see *Later: native iPhone app*); resumed because the native app is not coming soon. The same Web Push also covers Android.
+*Status: shipped in v0.43.0 (2026-12-18), set up on pump-dev and pump; working on the iPhone since the job fix (migration 20261218130000: the first version of send_due_rest_alarms() dropped every alarm, because UPDATE … RETURNING gave back fire_at already cleared).* It was on hold from 2026-12-11, waiting for the native app (AlarmKit: offline, no server, rings in silent mode; see *Later: native iPhone app*); resumed because the native app is not coming soon. The same Web Push also covers Android.
 
 *Spike results (iPhone, pump-dev, cron every second):* the push arrived 3 s after the alarm time (about 1 s waiting for the cron, 1 s in the function, 1 s for Apple). In silent mode it did not vibrate, and Spotify's music did not dip; I am fine with that (the notification still shows). `npm:web-push` runs in the Edge Function when its `generateRequestDetails` builds the request and Deno's `fetch` sends it (its own sender needs Node sockets).
 
