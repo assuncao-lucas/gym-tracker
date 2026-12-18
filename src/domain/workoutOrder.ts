@@ -1,15 +1,15 @@
 // The order of a workout's exercises on screen: blocks (an exercise, or a superset kept together),
 // when an exercise counts as done, and how blocks move (dragged, or done ones to the top).
 import { linksFromSupersetIds } from './superset'
-import { isDone, type SetEntry, type WorkoutExercise } from './types'
+import { type SetEntry, type WorkoutExercise } from './types'
 
 /**
- * An exercise is done when at least one of its sets is done and no planned set is left (a planned
- * set has reps; an empty extra row does not hold it back). It follows the sets only: unticking a
- * set makes it not done again.
+ * An exercise is done when it has sets and every one is ticked off. It follows the ticks only, not
+ * the reps: they are saved while typing, so a field cleared to type another number is 0 for a
+ * moment. Unticking a set makes it not done again.
  */
-export function exerciseDone(sets: readonly Pick<SetEntry, 'pending' | 'reps'>[]): boolean {
-  return sets.some(isDone) && !sets.some((s) => s.pending && s.reps > 0)
+export function exerciseDone(sets: readonly Pick<SetEntry, 'pending'>[]): boolean {
+  return sets.length > 0 && sets.every((s) => !s.pending)
 }
 
 /**
@@ -17,7 +17,7 @@ export function exerciseDone(sets: readonly Pick<SetEntry, 'pending' | 'reps'>[]
  * follows, the workout is ready to finish.
  */
 export function workoutDoneAfter(
-  sets: readonly Pick<SetEntry, 'id' | 'workoutExerciseId' | 'pending' | 'reps'>[],
+  sets: readonly Pick<SetEntry, 'id' | 'workoutExerciseId' | 'pending'>[],
   workoutExercises: readonly Pick<WorkoutExercise, 'id'>[],
   ticked: readonly string[],
 ): boolean {

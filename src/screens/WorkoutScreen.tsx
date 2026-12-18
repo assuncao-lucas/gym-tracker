@@ -513,7 +513,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
   const finish = async () => {
     unlockAudio() // inside the tap, so that a record's celebration may sound
     const done = sets.filter(isDone).length
-    const planned = sets.filter((s) => s.pending && s.reps > 0).length
+    const planned = sets.filter((s) => s.pending).length
     if (done === 0) {
       if (!(await askConfirm(t('workout.confirmFinishEmpty'), { confirmLabel: t('common.discard') }))) return
     } else if (!(await askConfirm(planned > 0 ? t('workout.confirmFinishPending', { count: planned }) : t('workout.confirmFinish'), { confirmLabel: t('common.finish') }))) {
@@ -1043,7 +1043,7 @@ function ExerciseCard({
   const groupDone = (g: SetEntry[]) => g.every((x) => !x.pending)
   // counted as sets: a set with its drops is one
   const setsDone = groups.filter((g) => groupDone(g) && g.some(isDone)).length
-  const setsPlanned = groups.filter((g) => g.some((x) => !x.pending || x.reps > 0)).length
+  const setsPlanned = groups.length
 
   return (
     <section className={collapsed ? 'card collapsed' : 'card'}>
@@ -1147,7 +1147,7 @@ function SupersetCard({
   const at = new Map(members.map((m, j) => [m.workoutExercise.id, j]))
   const stepKg = fromDisplayWeight(WEIGHT_STEP[unit], unit)
   const roundsDone = rounds.filter(roundDone).length
-  const roundsPlanned = rounds.filter((r) => r.parts.some((p) => p.sets.some((s) => !s.pending || s.reps > 0))).length
+  const roundsPlanned = rounds.length
 
   // rounds go in order: one waits for those above it, and a done one stays while one below is started
   const undoLocked = (k: number) => roundDone(rounds[k]) && rounds.slice(k + 1).some((r) => r.parts.some((p) => p.sets.some((s) => !s.pending)))

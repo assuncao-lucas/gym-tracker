@@ -4,14 +4,15 @@ import { blocksOf, doneToTop, exerciseDone, moveBlock, workoutDoneAfter } from '
 const we = (id: string, supersetId?: string) => ({ id, supersetId })
 
 describe('exerciseDone', () => {
-  it('is done when a set is done and no planned set is left', () => {
-    expect(exerciseDone([{ pending: false, reps: 10 }, { pending: false, reps: 8 }])).toBe(true)
-    expect(exerciseDone([{ pending: false, reps: 10 }, { pending: true, reps: 8 }])).toBe(false)
-  })
-  it('ignores an empty extra row, but needs one done set', () => {
-    expect(exerciseDone([{ pending: false, reps: 10 }, { pending: true, reps: 0 }])).toBe(true)
-    expect(exerciseDone([{ pending: true, reps: 0 }])).toBe(false)
+  const set = (pending: boolean, reps: number) => ({ pending, reps })
+  it('is done when every set is ticked off', () => {
+    expect(exerciseDone([set(false, 10), set(false, 8)])).toBe(true)
+    expect(exerciseDone([set(false, 10), set(true, 8)])).toBe(false)
     expect(exerciseDone([])).toBe(false)
+  })
+  it('does not follow the reps, which are 0 while another number is being typed', () => {
+    expect(exerciseDone([set(false, 10), set(true, 0)])).toBe(false)
+    expect(exerciseDone([set(false, 0)])).toBe(true)
   })
 })
 
@@ -48,9 +49,9 @@ describe('workoutDoneAfter', () => {
     expect(workoutDoneAfter(sets, wes, [])).toBe(false)
     expect(workoutDoneAfter(sets, wes, ['b2'])).toBe(true)
   })
-  it('ignores empty planned sets (no reps)', () => {
+  it('is not done while a set with no reps yet is left', () => {
     const sets = [set('a1', 'a', true), set('a2', 'a', true, 0), set('b1', 'b', false)]
-    expect(workoutDoneAfter(sets, wes, ['a1'])).toBe(true)
+    expect(workoutDoneAfter(sets, wes, ['a1'])).toBe(false)
   })
   it('is not done while an exercise has nothing ticked', () => {
     const sets = [set('a1', 'a', true), set('b1', 'b', true, 0)]
