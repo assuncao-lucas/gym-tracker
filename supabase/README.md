@@ -60,3 +60,33 @@ app (Settings → Accounts). Set up once per project, **`pump-dev` first**:
 
 To approve by hand instead (e.g. without the app):
 `update public.profiles set status = 'approved', reviewed_at = now() where email = '<e-mail>';`
+
+## Rest alarm in other apps (migration 20261218120000, M7)
+
+When a rest ends while Pump is frozen (another app, a locked screen), the server sends a push.
+Each phone that turns it on (Settings → Rest) has a row in `push_devices` with its subscription
+and its pending alarm; a `pg_cron` job, every second, hands the due alarms to the Edge Function
+`send-rest-alarms`, which sends them. Set up once per project, **`pump-dev` first**:
+
+1. **Extensions.** Database → Extensions: turn on `pg_cron` and `pg_net`.
+2. **Keys.** On your computer: `npx web-push generate-vapid-keys` (a different pair per project).
+   Also a long random text for the job, e.g.
+   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+3. **Function secrets.** Edge Functions → **Secrets**: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+   (the pair) and `REST_ALARM_SECRET` (the random text).
+4. **Vault.** In the SQL Editor, with the project's own URL and the same random text:
+   ```sql
+   select vault.create_secret('https://<project>.supabase.co', 'project_url');
+   select vault.create_secret('<the random text>', 'rest_alarm_secret');
+   ```
+5. **Function.** Edge Functions → Deploy a new function → via editor, named `send-rest-alarms`:
+   paste `functions/send-rest-alarms/index.ts`, turn **Verify JWT off** (the shared secret
+   protects it), and deploy. Opening `https://<project>.supabase.co/functions/v1/send-rest-alarms`
+   in a browser should show `{"publicKey":"B…"}`.
+6. **Migration.** Run `migrations/20261218120000_rest_alarms.sql`.
+7. **`pump-dev` only:** `node scripts/check-push-schema.mjs <pump-dev url> <pump-dev publishable key>`.
+   Every line should start with `ok`.
+
+To see what happened: `select * from net._http_response order by created desc limit 10;` (the
+function's answers: 201 = the push service took it) and `select * from cron.job_run_details order
+by start_time desc limit 10;`.

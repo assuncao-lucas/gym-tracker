@@ -25,9 +25,9 @@ export default defineConfig({
       // pdf.js (~1.8 MB, only for importing a routine from a PDF) is fetched when needed instead.
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff}'],
-        // push-spike/ is the M7.0 test page, a separate little web app with its own service worker
-        globIgnores: ['**/pdf*', 'push-spike/**'],
-        navigateFallbackDenylist: [/\/push-spike\//],
+        globIgnores: ['**/pdf*'],
+        // the rest alarm in other apps (M7): shows the pushes the server sends
+        importScripts: ['push-sw.js'],
       },
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg'],
       manifest: {

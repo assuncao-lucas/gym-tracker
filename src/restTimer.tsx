@@ -9,6 +9,8 @@ import { ChevronIcon } from './ui/icons'
 import { useWorkoutHelpOpen } from './ui/workoutHelp'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
+import { useAccount } from './accountContext'
+import { refreshRestPush, screenCancelDelay, setRestAlarm, SCREEN_LEAD_MS } from './restPush'
 
 const STORAGE_KEY = 'gym-tracker.rest'
 /** The workout whose cat panel is open (it starts minimized, to the workout line). */
@@ -69,12 +71,52 @@ function useWakeLock(active: boolean) {
  * and keeps the screen on; the bar rings the bell when the rest is over.
  */
 export function RestTimerProvider({ children }: { children: ReactNode }) {
-  const { restSeconds } = usePrefs()
+  const { restSeconds, t } = usePrefs()
+  const { user } = useAccount()
   const [rest, setRest] = useState(loadRest)
   const [record, setRecord] = useState<RecordCelebration | null>(null)
   const recordTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
   const keepAwake = useWakeLock(rest !== null)
   useEffect(watchAudio, [])
+  // browsers renew a push subscription now and then: save it again once the account is known
+  const userId = user?.id
+  useEffect(() => {
+    if (userId) void refreshRestPush()
+  }, [userId])
+
+  // The alarm in other apps (restPush.ts) follows the rest: set on start and ±15 s, cleared at its
+  // end. On screen near the end, the bell rings here, so the push is called off; leaving the app
+  // after that, before the end, sets it again.
+  const alarmSet = useRef(false)
+  useEffect(() => {
+    if (!rest) {
+      if (alarmSet.current) setRestAlarm(null)
+      alarmSet.current = false
+      return
+    }
+    const { endAt } = rest
+    const text = { title: t('push.restTitle'), body: t('push.restBody') }
+    setRestAlarm(endAt, text)
+    alarmSet.current = true
+    let calledOff = false
+    const check = () => {
+      const visible = document.visibilityState === 'visible'
+      const near = Date.now() >= endAt - SCREEN_LEAD_MS
+      if (visible && near && !calledOff && Date.now() < endAt + 1000) {
+        setRestAlarm(null)
+        calledOff = true
+      } else if (!visible && calledOff && Date.now() < endAt) {
+        setRestAlarm(endAt, text)
+        calledOff = false
+      }
+    }
+    const lead = setTimeout(check, screenCancelDelay(endAt, Date.now()))
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearTimeout(lead)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [rest, t])
 
   const update = useCallback((next: { endAt: number; duration: number } | null) => {
     if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next))

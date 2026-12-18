@@ -1,0 +1,143 @@
+import { supabase } from './data/supabase'
+import { detectDevice, isInstalled } from './install'
+
+/**
+ * The rest alarm in other apps (M7). While the app is on screen the bell rings; when the phone
+ * has frozen it (another app, a locked screen) only a push sent by the server can reach it. So
+ * each rest also writes its end time to this phone's row in `push_devices`, and a server job sends
+ * the push at that time (supabase/migrations/20261218120000_rest_alarms.sql). Turned on per phone
+ * in Settings → Rest; it needs a signed-in account. Every failure is silent: no network only
+ * means no push, and the bell still rings on screen.
+ */
+
+const ON_KEY = 'gym-tracker.restPush'
+const DEVICE_KEY = 'gym-tracker.deviceId'
+const FUNCTION = 'send-rest-alarms'
+
+/**
+ * How long before the end of a rest the app, if it is on screen, calls the push off: the bell
+ * rings there, and the push would come on top of it. The request must reach the server before
+ * the job takes the alarm (at the end time, checked every second).
+ */
+export const SCREEN_LEAD_MS = 2500
+
+export type RestPushAvailability = 'ok' | 'install' | 'unsupported' | 'blocked'
+
+/** Whether this phone can get the pushes: an iPhone only from the home-screen app, and with notifications allowed. */
+export function restPushAvailability(env: {
+  hasPush: boolean
+  installed: boolean
+  ios: boolean
+  permission: NotificationPermission | 'none'
+}): RestPushAvailability {
+  if (env.ios && !env.installed) return 'install'
+  if (!env.hasPush || env.permission === 'none') return 'unsupported'
+  if (env.permission === 'denied') return 'blocked'
+  return 'ok'
+}
+
+export function currentAvailability(): RestPushAvailability {
+  return restPushAvailability({
+    hasPush: 'serviceWorker' in navigator && 'PushManager' in window,
+    installed: isInstalled(),
+    ios: detectDevice().platform === 'ios',
+    permission: 'Notification' in window ? Notification.permission : 'none',
+  })
+}
+
+/** When, from now, the app on screen should call the push off (0 = at once). */
+export function screenCancelDelay(endAt: number, now: number): number {
+  return Math.max(0, endAt - SCREEN_LEAD_MS - now)
+}
+
+export const restPushOn = () => localStorage.getItem(ON_KEY) === 'on'
+
+function deviceId(): string {
+  let id = localStorage.getItem(DEVICE_KEY)
+  if (!id) {
+    id = crypto.randomUUID()
+    localStorage.setItem(DEVICE_KEY, id)
+  }
+  return id
+}
+
+async function userId(): Promise<string | null> {
+  return (await supabase?.auth.getSession())?.data.session?.user.id ?? null
+}
+
+/** Subscribes this phone to push (asking permission when needed) and saves the subscription. */
+async function saveSubscription(ask: boolean): Promise<'on' | 'denied' | 'error'> {
+  if (!supabase) return 'error'
+  if (ask && Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') return 'denied'
+  const user = await userId()
+  if (!user) return 'error'
+  const registration = await navigator.serviceWorker.ready
+  let subscription = await registration.pushManager.getSubscription()
+  if (!subscription) {
+    // a plain GET (no headers, so no CORS preflight): the function answers it with the public key
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${FUNCTION}`)
+    const { publicKey } = (await res.json()) as { publicKey?: string }
+    if (!publicKey) return 'error'
+    const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+    subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  }
+  const { endpoint, keys } = subscription.toJSON()
+  const { error } = await supabase.from('push_devices').upsert({
+    user_id: user,
+    device_id: deviceId(),
+    endpoint,
+    p256dh: keys?.p256dh,
+    auth: keys?.auth,
+    updated_at: new Date().toISOString(),
+  })
+  return error ? 'error' : 'on'
+}
+
+/** Turns the pushes on for this phone. Call it from a tap: iOS asks for permission only then. */
+export async function enableRestPush(): Promise<'on' | 'denied' | 'error'> {
+  try {
+    const result = await saveSubscription(true)
+    if (result === 'on') localStorage.setItem(ON_KEY, 'on')
+    return result
+  } catch {
+    return 'error'
+  }
+}
+
+export async function disableRestPush(): Promise<void> {
+  localStorage.removeItem(ON_KEY)
+  try {
+    await supabase?.from('push_devices').delete().eq('device_id', deviceId())
+    await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe()
+  } catch {
+    // offline: the row stays, but nothing schedules alarms on it any more
+  }
+}
+
+/** Saves the subscription again, once the account is known: browsers renew it now and then. */
+export async function refreshRestPush(): Promise<void> {
+  if (!restPushOn() || currentAvailability() !== 'ok') return
+  await saveSubscription(false).catch(() => {})
+}
+
+// One write at a time, in order: quick taps on ±15 s must not land out of order.
+let queue: Promise<unknown> = Promise.resolve()
+
+/** Sets this phone's alarm (or clears it, with null). Does nothing unless the pushes are on. */
+export function setRestAlarm(fireAt: number | null, text?: { title: string; body: string }): void {
+  if (!supabase || !restPushOn()) return
+  const client = supabase
+  queue = queue
+    .then(() =>
+      client
+        .from('push_devices')
+        .update({
+          fire_at: fireAt === null ? null : new Date(fireAt).toISOString(),
+          title: fireAt === null ? null : text?.title,
+          body: fireAt === null ? null : text?.body,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('device_id', deviceId()),
+    )
+    .catch(() => {})
+}

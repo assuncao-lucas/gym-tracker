@@ -14,6 +14,7 @@ import { UpdateNotice } from '../ui/UpdateNotice'
 import { applyUpdate, checkForUpdate, type CheckResult } from '../update'
 import { InstallSection } from '../ui/InstallGuide'
 import { PodiumArt } from '../ui/PodiumArt'
+import { RestPushSetting } from '../ui/RestPushSetting'
 
 export function SettingsScreen() {
   const { t, lang, setLang, unit, setUnit, restSeconds, setRestSeconds, restAuto, setRestAuto, doneToTop, setDoneToTop, theme, setTheme, appearance, setAppearance, cat, setCat, catStage, setCatStage } =
@@ -114,6 +115,7 @@ export function SettingsScreen() {
         >
           {t('settings.restTest')}
         </button>
+        <RestPushSetting />
       </fieldset>
 
       <fieldset>
