@@ -1,0 +1,4 @@
+{
+  "pump": { "ref": "nijvtcjznjkrhqhqruck", "host": "aws-0-ca-central-1.pooler.supabase.com" },
+  "pump-dev": { "ref": "umrpglhvelqfgllbmgqe", "host": "aws-0-us-west-2.pooler.supabase.com" }
+}

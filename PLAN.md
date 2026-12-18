@@ -135,11 +135,11 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 - The backup section stays (export, CSV, restore). The reminder to back up turns off while sync is working.
 
 *Operations*
-- **Project:** created by me in the Supabase dashboard, region São Paulo (`sa-east-1`).
+- **Project:** created by me in the Supabase dashboard (`pump` in `ca-central-1`, `pump-dev` in `us-west-2`).
   - Free plan limits: 2 active projects, 500 MB database. A set row takes a few hundred bytes, so this holds millions of sets.
   - Use two projects: `pump` (real data) and `pump-dev` (testing). The URL and key come from Vite env vars (`VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`), set as GitHub Actions variables for the deploy. Without them, the app builds with sync off.
-- **Pausing:** free projects pause after 7 days of low activity. The data is kept, but the project has to be restored from the dashboard. Regular training keeps it active; the backup job below also queries it every few days.
-- **Backups** (the free plan has no automatic database backups): a scheduled GitHub Action runs every 3 days.
+- **Pausing:** free projects pause after 7 days of low activity. The data is kept, but the project has to be restored from the dashboard. Regular training keeps it active; the backup job below also queries it every day.
+- **Backups** (the free plan has no automatic database backups): a scheduled GitHub Action runs every day.
   - It runs `pg_dump` with the connection string from a GitHub secret.
   - It **encrypts** the dump (e.g. with `age`) before saving it, because artifacts of a public repo are visible to others. It keeps the last few dumps.
   - The restore steps get written down and tested once.
@@ -174,7 +174,7 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
    - deletions;
    - interrupted pushes.
 5. **M6.4 First sync and migration:** link the existing phone data to the account (built-in id re-mapping). Tested with a copy of my real backup in `pump-dev` before pointing the app at `pump`. (done: first sync in v0.6.0; another account and sign-out choices in v0.30.0)
-6. **M6.5 Operations:** the encrypted backup Action, with a restore drill. *In the backlog (decided 2026-12-15): see "Backlog: encrypted database backups".*
+6. **M6.5 Operations:** the encrypted backup Action, with a restore drill. *In the backlog (decided 2026-12-15): see "Encrypted database backups".*
 7. **M6.6 Multi-user readiness:** the checklist above. Do this only when someone else is going to use it.
 
 **M7 — Rest alarm in other apps (Web Push)**
@@ -367,15 +367,17 @@ The measuring script is e2e/perf.mjs in the scratchpad (`node perf.mjs <label> <
   in two different ways (labels, button styles and weights, where actions sit, confirmations, how
   sheets close and go back, icons such as the pencil and the trash) and unify them.
 
-## Backlog: encrypted database backups (M6.5, decided 2026-12-15, not started)
+## Encrypted database backups (M6.5, decided 2026-12-15, built 2026-12-18)
+
+*Where it stands.* Built and tested locally with made-up data: `.github/workflows/backup.yml`, `scripts/backup/` and `docs/restore.md`. The secret is the database password alone, `PUMP_DB_PASSWORD` (host and user are in `projects.json`); each copy is loaded into an empty database before it is saved. Agreed order: (1) a first backup by hand; (2) the drill on pump-dev; (3) move `pump` from Canada to a new project in São Paulo by restoring the backup there (everyone signs in again); (4) publish the app on the new project with new terms of use that tell about the copies, and only then turn the daily schedule on; (5) keep the old project paused for a few weeks, then delete it.
 
 *Why.* The data is not public: row-level security lets each signed-in account read and write only its own rows, and only I have full access (dashboard). But the free plan has no downloadable backups, so there is one copy of everyone's data. A sync bug, a wrong migration, SQL run on the wrong project, or a project left paused too long would lose it; phones keep only their own data. The backup has to be encrypted because GitHub Actions artifacts of a public repo can be downloaded by anyone signed in to GitHub. Alternatives weighed and set aside: Supabase Pro (US$ 25/month, daily backups), a private repo (Pages then needs a paid GitHub plan), a manual dump now and then (depends on remembering), the in-app export (only each person's own data).
 
 *Design (agreed)*
-- **Workflow `backup.yml`:** every 3 days at night, and "Run workflow" by hand. It reads the server's Postgres version and runs the same version's `pg_dump` (official Docker image), so a Supabase upgrade does not break it. A failure e-mails me (GitHub).
+- **Workflow `backup.yml`:** every day at night, and "Run workflow" by hand. It reads the server's Postgres version and runs the same version's `pg_dump` (official Docker image), so a Supabase upgrade does not break it. A failure e-mails me (GitHub).
 - **Contents:** the data of every app table plus the accounts (`auth.users`, `auth.identities`: same ids, password hashes only), and the `public` schema as a safety copy (it is also in the migrations). No sessions or tokens.
-- **Encryption:** `age` with a key pair. Only the **public** key (`age1…`) goes in the repo; it can only encrypt. The private key stays with me, in the password manager; Claude never sees it. Not even GitHub can read the backups.
-- **Retention:** 30 days per artifact (about 10 copies; GitHub allows up to 90).
+- **Encryption:** `age` with a key pair. Only the **public** key (`age1…`) goes in the repo; it can only encrypt. The private key stays with me, in the password manager; Claude never sees it. Not even GitHub can read the saved backups (while a copy is being made, its machine does see the data and the database password).
+- **Retention:** 30 days per artifact (about 30 copies; GitHub allows up to 90).
 - **Connection:** the `postgres` user through the **Session pooler** (GitHub runners have no IPv6; the direct connection is IPv6 only), from the secret `PUMP_DB_URL`. A read-only backup user is a later hardening: it would need BYPASSRLS to see the rows.
 - **Restore:** `docs/restore.md` and a script that decrypts a backup and loads it into a project with triggers off during the load (`session_replication_role = replica`, as Supabase's own restore guide does).
 - **Drill:** restore the latest backup into **pump-dev** (emptied first), compare row counts, sign in with my account on the dev app; then empty pump-dev again (it would hold a copy of the real data).

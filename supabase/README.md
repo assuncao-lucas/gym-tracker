@@ -1,6 +1,6 @@
 # Supabase (cloud sync, M6)
 
-Two projects, both in São Paulo:
+Two projects (`pump` in Canada, `ca-central-1`; `pump-dev` in Oregon, `us-west-2`):
 
 | Project | Use | URL |
 |---|---|---|

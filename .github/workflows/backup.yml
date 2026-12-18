@@ -1,0 +1,68 @@
+name: Database backup
+
+# An encrypted copy of pump's database (M6.5; see docs/restore.md). Only the private key, which is
+# not here nor in GitHub, opens it: the artifacts of a public repository can be downloaded by anyone.
+# This log is public too, so nothing here prints data.
+on:
+  # by hand only, until the new terms of use (which tell people about these copies) are published
+  # schedule:
+  #   - cron: '23 6 * * *' # every day, 03:23 in São Paulo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connection
+        run: |
+          grep -q '^age1' scripts/backup/recipient.txt || { echo '::error::scripts/backup/recipient.txt has no public key'; exit 1; }
+          # the Session pooler: GitHub's machines cannot reach the direct connection (IPv6 only)
+          {
+            echo "PGHOST=$(jq -er '.pump.host | select(. != "")' scripts/backup/projects.json)"
+            echo "PGUSER=postgres.$(jq -er .pump.ref scripts/backup/projects.json)"
+            echo 'PGPORT=5432'
+            echo 'PGDATABASE=postgres'
+            echo 'PGSSLMODE=require'
+          } >> "$GITHUB_ENV"
+
+      - name: Dump and check
+        env:
+          PGPASSWORD: ${{ secrets.PUMP_DB_PASSWORD }}
+        run: |
+          [ -n "$PGPASSWORD" ] || { echo '::error::the secret PUMP_DB_PASSWORD is missing'; exit 1; }
+          pass=(-e PGHOST -e PGUSER -e PGPORT -e PGDATABASE -e PGSSLMODE -e PGPASSWORD)
+          # pg_dump must be at least as new as the server: use the server's own version
+          version=$(docker run --rm "${pass[@]}" postgres:17 psql -XAtc 'show server_version_num')
+          mkdir -m 777 "$RUNNER_TEMP/out"
+          docker run --rm --user postgres "${pass[@]}" -e OUT=/out \
+            -v "$RUNNER_TEMP/out:/out" -v "$PWD/scripts/backup:/backup:ro" \
+            "postgres:$((version / 10000))" bash /backup/dump.sh
+
+      - name: Encrypt
+        run: |
+          # the official build: Ubuntu's is too old for the key (post-quantum, age 1.3 on)
+          curl -sfL -o "$RUNNER_TEMP/age.tar.gz" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          mkdir encrypted
+          for f in data schema; do
+            gzip -9 -c "$RUNNER_TEMP/out/$f.sql" | "$RUNNER_TEMP/age/age" --recipients-file scripts/backup/recipient.txt --output "encrypted/$f.sql.gz.age"
+          done
+          echo "name=pump-$(date -u +%Y-%m-%d-%H%M)" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.name }}
+          path: encrypted/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
