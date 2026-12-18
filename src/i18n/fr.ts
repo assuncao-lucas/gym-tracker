@@ -169,6 +169,7 @@ export const fr: Messages = {
   'trash.confirmPurgeOne': 'Supprimer définitivement la séance du {date} ? Elle ne pourra pas être restaurée.',
   'trash.empty.button': 'Vider la corbeille',
   'trash.confirmEmpty': 'Supprimer définitivement les {count} séances de la corbeille ? Elles ne pourront pas être restaurées.',
+  'trash.confirmEmptyOne': 'Supprimer définitivement la séance de la corbeille ? Elle ne pourra pas être restaurée.',
   'history.dayCount': '{count} séances',
   'history.monthCount': 'Séances ce mois-ci : {count}',
   'history.prevMonth': 'Mois précédent',

@@ -169,6 +169,7 @@ export const es: Messages = {
   'trash.confirmPurgeOne': '¿Eliminar para siempre el entreno del {date}? No se podrá restaurar.',
   'trash.empty.button': 'Vaciar papelera',
   'trash.confirmEmpty': '¿Eliminar para siempre los {count} entrenos de la papelera? No se podrán restaurar.',
+  'trash.confirmEmptyOne': '¿Eliminar para siempre el entreno de la papelera? No se podrá restaurar.',
   'history.dayCount': '{count} entrenamientos',
   'history.monthCount': 'Entrenamientos este mes: {count}',
   'history.prevMonth': 'Mes anterior',

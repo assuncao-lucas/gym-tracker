@@ -17,8 +17,18 @@ export function TrashSheet({ since, onClose }: { since: number; onClose(): void 
     return { deleted, names }
   }, [since])
   if (!data) return null
+  // an empty trash has nothing left to say: it closes once its last workout is gone
+  const closeIfEmpty = async () => {
+    if ((await repo.deletedWorkouts(since)).length === 0) onClose()
+  }
   const purge = async (ids: string[], message: string) => {
-    if (await askConfirm(message, { confirmLabel: t('trash.purge') })) await repo.purgeWorkouts(ids)
+    if (!(await askConfirm(message, { confirmLabel: t('trash.purge') }))) return
+    await repo.purgeWorkouts(ids)
+    await closeIfEmpty()
+  }
+  const restore = async (id: string) => {
+    await repo.restoreWorkout(id)
+    await closeIfEmpty()
   }
   return (
     <Sheet title={t('trash.title')} onClose={onClose}>
@@ -30,7 +40,7 @@ export function TrashSheet({ since, onClose }: { since: number; onClose(): void 
           onClick={() =>
             void purge(
               data.deleted.map((d) => d.workout.id),
-              t('trash.confirmEmpty', { count: data.deleted.length }),
+              data.deleted.length === 1 ? t('trash.confirmEmptyOne') : t('trash.confirmEmpty', { count: data.deleted.length }),
             )
           }
         >
@@ -54,7 +64,7 @@ export function TrashSheet({ since, onClose }: { since: number; onClose(): void 
                 </span>
               </div>
               <div className="trash-actions">
-                <button className="button small" onClick={() => void repo.restoreWorkout(w.id)}>
+                <button className="button small" onClick={() => void restore(w.id)}>
                   {t('trash.restore')}
                 </button>
                 <button

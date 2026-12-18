@@ -169,6 +169,7 @@ export const ptBR: Messages = {
   'trash.confirmPurgeOne': 'Apagar de vez o treino de {date}? Não será possível restaurá-lo.',
   'trash.empty.button': 'Esvaziar lixeira',
   'trash.confirmEmpty': 'Apagar de vez os {count} treinos da lixeira? Não será possível restaurá-los.',
+  'trash.confirmEmptyOne': 'Apagar de vez o treino da lixeira? Não será possível restaurá-lo.',
   'history.dayCount': '{count} treinos',
   'history.monthCount': 'Treinos no mês: {count}',
   'history.prevMonth': 'Mês anterior',

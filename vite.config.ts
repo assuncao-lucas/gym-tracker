@@ -23,7 +23,12 @@ export default defineConfig({
       injectRegister: false,
       // Precache the embedded handwriting font too, so it works offline.
       // pdf.js (~1.8 MB, only for importing a routine from a PDF) is fetched when needed instead.
-      workbox: { globPatterns: ['**/*.{js,css,html,woff}'], globIgnores: ['**/pdf*'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff}'],
+        // push-spike/ is the M7.0 test page, a separate little web app with its own service worker
+        globIgnores: ['**/pdf*', 'push-spike/**'],
+        navigateFallbackDenylist: [/\/push-spike\//],
+      },
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg'],
       manifest: {
         name: 'Pump',

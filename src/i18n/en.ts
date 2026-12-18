@@ -169,6 +169,7 @@ export const en = {
   'trash.confirmPurgeOne': 'Delete the workout of {date} for good? It cannot be restored.',
   'trash.empty.button': 'Empty the trash',
   'trash.confirmEmpty': 'Delete the {count} workouts in the trash for good? They cannot be restored.',
+  'trash.confirmEmptyOne': 'Delete the workout in the trash for good? It cannot be restored.',
   'history.dayCount': '{count} workouts',
   'history.monthCount': 'Workouts this month: {count}',
   'history.prevMonth': 'Previous month',
