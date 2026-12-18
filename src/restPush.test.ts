@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { restPushAvailability, screenCancelDelay, SCREEN_LEAD_MS } from './restPush'
+import { pickPhrase, restPushAvailability, restPushOffer, screenCancelDelay, SCREEN_LEAD_MS } from './restPush'
 
 describe('restPushAvailability', () => {
   const env = { hasPush: true, installed: true, ios: true, permission: 'default' as const }
@@ -26,5 +26,30 @@ describe('screenCancelDelay', () => {
   it('at once when the end is already that near (or past)', () => {
     expect(screenCancelDelay(100_000, 99_000)).toBe(0)
     expect(screenCancelDelay(100_000, 120_000)).toBe(0)
+  })
+})
+
+describe('restPushOffer', () => {
+  const env = { offered: false, on: false, availability: 'ok' as const, permission: 'default' as const }
+  it('asks once, when notifications were never asked for', () => {
+    expect(restPushOffer(env)).toBe('ask')
+    expect(restPushOffer({ ...env, offered: true })).toBe('none')
+  })
+  it('just turns on when notifications are already allowed', () => {
+    expect(restPushOffer({ ...env, permission: 'granted' })).toBe('enable')
+  })
+  it('leaves it alone when on, or when it cannot work here yet', () => {
+    expect(restPushOffer({ ...env, on: true })).toBe('none')
+    expect(restPushOffer({ ...env, availability: 'install' })).toBe('none')
+    expect(restPushOffer({ ...env, availability: 'blocked', permission: 'denied' })).toBe('none')
+  })
+})
+
+describe('pickPhrase', () => {
+  it('picks one line of the list', () => {
+    expect(pickPhrase('a\nb\nc', 0)).toBe('a')
+    expect(pickPhrase('a\nb\nc', 0.5)).toBe('b')
+    expect(pickPhrase('a\nb\nc', 0.9999)).toBe('c')
+    expect(pickPhrase('only', 0.7)).toBe('only')
   })
 })

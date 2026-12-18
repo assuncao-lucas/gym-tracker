@@ -10,6 +10,8 @@ export interface DialogRequest {
   message: string
   /** The confirm button's label, naming the action ("Delete", "Discard"…); default OK. */
   confirmLabel?: string
+  /** The cancel button's label ("Not now"…); default Cancel. */
+  cancelLabel?: string
   /** Instead of one action, several to pick from (askChoice), each with the value it answers. */
   choices?: readonly { value: string; label: string }[]
   /** false: cancelled; true: confirmed; a string: the choice picked. */
@@ -40,8 +42,8 @@ function ask(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean | 
   })
 }
 
-/** Asks to confirm: true for the action (`confirmLabel`, else OK), false for Cancel. */
-export async function askConfirm(message: string, options: { confirmLabel?: string } = {}): Promise<boolean> {
+/** Asks to confirm: true for the action (`confirmLabel`, else OK), false for Cancel (`cancelLabel`). */
+export async function askConfirm(message: string, options: { confirmLabel?: string; cancelLabel?: string } = {}): Promise<boolean> {
   return (await ask({ kind: 'confirm', message, ...options })) === true
 }
 

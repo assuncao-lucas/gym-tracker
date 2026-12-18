@@ -12,6 +12,8 @@ import { detectDevice, isInstalled } from './install'
 
 const ON_KEY = 'gym-tracker.restPush'
 const DEVICE_KEY = 'gym-tracker.deviceId'
+/** Set once this phone has been offered the alarm (turned on by itself, or asked once). */
+const OFFERED_KEY = 'gym-tracker.restPushOffered'
 const FUNCTION = 'send-rest-alarms'
 
 /**
@@ -51,6 +53,39 @@ export function screenCancelDelay(endAt: number, now: number): number {
 }
 
 export const restPushOn = () => localStorage.getItem(ON_KEY) === 'on'
+
+/**
+ * What to do for a signed-in account that has never been offered the alarm on this phone: it is
+ * on by default, so with notifications already allowed it just turns on; otherwise the app asks
+ * once (iOS shows its permission prompt only after a tap). Nothing while it cannot work here yet
+ * (e.g. an iPhone outside the home-screen app): it is offered once it can.
+ */
+export function restPushOffer(env: {
+  offered: boolean
+  on: boolean
+  availability: RestPushAvailability
+  permission: NotificationPermission | 'none'
+}): 'none' | 'enable' | 'ask' {
+  if (env.offered || env.on || env.availability !== 'ok') return 'none'
+  return env.permission === 'granted' ? 'enable' : 'ask'
+}
+
+export function currentOffer() {
+  return restPushOffer({
+    offered: localStorage.getItem(OFFERED_KEY) === 'yes',
+    on: restPushOn(),
+    availability: currentAvailability(),
+    permission: 'Notification' in window ? Notification.permission : 'none',
+  })
+}
+
+export const markRestPushOffered = () => localStorage.setItem(OFFERED_KEY, 'yes')
+
+/** One of the push's phrases (one per line in the translation), picked at random. */
+export function pickPhrase(lines: string, random = Math.random()): string {
+  const list = lines.split('\n').filter(Boolean)
+  return list[Math.min(list.length - 1, Math.floor(random * list.length))] ?? ''
+}
 
 function deviceId(): string {
   let id = localStorage.getItem(DEVICE_KEY)

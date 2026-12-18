@@ -36,14 +36,14 @@ export function DialogHost() {
               </button>
             ))}
             <button type="button" className="button" onClick={() => dialog.resolve(false)}>
-              {t('common.cancel')}
+              {dialog.cancelLabel ?? t('common.cancel')}
             </button>
           </div>
         ) : (
         <div className="dialog-buttons">
           {dialog.kind === 'confirm' && (
             <button type="button" className="button" onClick={() => dialog.resolve(false)}>
-              {t('common.cancel')}
+              {dialog.cancelLabel ?? t('common.cancel')}
             </button>
           )}
           <button type="button" ref={ok} className="button primary" onClick={() => dialog.resolve(true)}>

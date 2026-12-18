@@ -13,6 +13,7 @@ import { HomeScreen } from './screens/HomeScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { TabIcon } from './ui/icons'
 import { TermsGate } from './ui/Terms'
+import { RestPushOffer } from './ui/RestPushOffer'
 import { Tour } from './ui/Tour'
 import { TOUR_DONE_KEY, TourContext } from './tourContext'
 import { takeUpdateResult } from './update'
@@ -140,6 +141,7 @@ export default function App() {
       </div>
       {touring && <Tour onDone={endTour} />}
       <TermsGate />
+      <RestPushOffer touring={touring} />
       <DialogHost />
       </TourContext.Provider>
     </NavContext.Provider>

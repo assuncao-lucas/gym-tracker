@@ -10,7 +10,7 @@ import { useWorkoutHelpOpen } from './ui/workoutHelp'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
 import { useAccount } from './accountContext'
-import { refreshRestPush, screenCancelDelay, setRestAlarm, SCREEN_LEAD_MS } from './restPush'
+import { pickPhrase, refreshRestPush, screenCancelDelay, setRestAlarm, SCREEN_LEAD_MS } from './restPush'
 
 const STORAGE_KEY = 'gym-tracker.rest'
 /** The workout whose cat panel is open (it starts minimized, to the workout line). */
@@ -95,7 +95,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       return
     }
     const { endAt } = rest
-    const text = { title: t('push.restTitle'), body: t('push.restBody') }
+    // a phrase picked for each rest, so the notice does not always say the same
+    const text = { title: t('push.restTitle'), body: pickPhrase(t('push.restBodies')) }
     setRestAlarm(endAt, text)
     alarmSet.current = true
     let calledOff = false
