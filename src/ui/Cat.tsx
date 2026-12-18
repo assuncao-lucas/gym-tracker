@@ -38,6 +38,8 @@ interface Coat {
   whisker: string
   /** A thin line around the coat, for one that would vanish into a light or a dark page. */
   outline?: string
+  /** A chubby cat: how much wider its body is (and higher, lying down) than the others' (1). */
+  girth?: number
   lift: Marks
   sleep: Marks
 }
@@ -138,7 +140,9 @@ const TORTIE: Coat = {
   },
 }
 
-/* ---- the white one: white with a brown tabby cap, saddle and tail, and a mustache under the nose ----------- */
+/* ---- the white one: white with a brown tabby cap, saddle and tail; its own marks: a mustache
+   under the nose, a smudge on the chin and, on its right side (left in the drawing), a brown patch from
+   the cheek down the neck. A little chubby ----------- */
 const TABBY = '#9b7b5c'
 const TABBY_STRIPE = '#5d4431'
 /** A mustache-like patch on each side under the nose, mirrored about the nose's x. */
@@ -149,6 +153,9 @@ const mustache = (d: string, mirrorX: number) => (
   </>
 )
 const MUSTACHE = '#a9845c'
+const CHIN = '#8f7b6f'
+const NECK = '#a27a52'
+const NECK_DARK = '#76553c'
 const WHITE_TABBY: Coat = {
   fur: '#fbfaf7',
   limb: '#fbfaf7',
@@ -160,11 +167,12 @@ const WHITE_TABBY: Coat = {
   abs: '#d9d1c7',
   paw: '#ffffff',
   nose: '#e8a08c',
-  iris: '#c8d23a',
+  iris: '#b3bf4e',
   lid: INK,
   mouth: '#4e3828',
   whisker: '#a89888',
   outline: '#cfc8bf',
+  girth: 1.16,
   lift: {
     head: (
       <>
@@ -173,15 +181,27 @@ const WHITE_TABBY: Coat = {
           fill={TABBY}
         />
         {stripes('M51 26 l1 5 M69 26 l-1 5 M44 31 l2.5 4 M76 31 l-2.5 4 M40 39 l4 1 M80 39 l-4 1', TABBY_STRIPE, 1.8)}
+        {/* its right cheek: the patch that goes on down the neck */}
+        <path d="M40 50.6 C43 49 47.4 50 50 52.2 C52.6 54.4 53.8 57 54 60 L40 60 Z" fill={NECK} />
+        <path d="M44 52.2 C46.4 51.8 49.4 53.4 50.6 56 C48.6 56.4 45.8 55 44 52.2 Z" fill={NECK_DARK} />
       </>
     ),
     body: (
       <>
         <ellipse cx="42" cy="68" rx="9" ry="15" fill={TABBY} />
         {stripes('M37 61 l7 1.5 M36 68 l8 0.5 M37 75 l7 -0.5', TABBY_STRIPE, 2)}
+        {/* the cheek's patch, down the neck */}
+        <path d="M44 54 L55 54 C57 58.6 56.6 63.4 53.4 68.4 C51.6 65.4 48 62 44 60 Z" fill={NECK} />
       </>
     ),
-    face: mustache('M59.9 47.7 C58.9 46.6 55.4 46.4 53.5 47.7 C52.2 48.7 52.3 50.8 53.6 51.6 C55.1 52.5 57.8 51.7 59.1 50.3 C59.9 49.5 60.1 48.4 59.9 47.7 Z', 60),
+    face: (
+      <>
+        {mustache('M59.9 47.7 C58.9 46.6 55.4 46.4 53.5 47.7 C52.2 48.7 52.3 50.8 53.6 51.6 C55.1 52.5 57.8 51.7 59.1 50.3 C59.9 49.5 60.1 48.4 59.9 47.7 Z', 60)}
+        <path d="M 56.2 52.4 C 57.4 52.3 58.1 53.2 59.3 52.9 C 60.2 52.4 61.4 52.5 62.1 53.0 C 63.1 53.4 62.9 54.8 61.6 55.0 C 60.6 55.6 59.5 54.8 58.5 54.7 C 57.4 54.5 56.4 53.6 56.2 52.4 Z" fill={CHIN} />
+        <circle cx="63.8" cy="53.3" r="0.47" fill={CHIN} />
+        <circle cx="55.9" cy="54.1" r="0.38" fill={CHIN} />
+      </>
+    ),
     tail: stripes('M92 76 l5 -1 M95 68 l4 2 M86 85 l2 4', TABBY_STRIPE, 2),
   },
   sleep: {
@@ -192,6 +212,8 @@ const WHITE_TABBY: Coat = {
           fill={TABBY}
         />
         {stripes('M29 64.5 l1 4 M44 64.5 l-1 4', TABBY_STRIPE, 1.8)}
+        <path d="M17 81 C21.4 79.6 26.4 81.2 28 84.4 C28.8 86.4 28.6 89 28 91 L17 91 Z" fill={NECK} />
+        <path d="M22 83 C24.4 82.6 26.6 83.8 27.2 86 C25.6 87 23.4 86 22 83 Z" fill={NECK_DARK} />
       </>
     ),
     body: (
@@ -200,7 +222,14 @@ const WHITE_TABBY: Coat = {
         {stripes('M62 55 l1 6 M72 54 l1 7 M82 56 l0 6', TABBY_STRIPE, 2)}
       </>
     ),
-    face: mustache('M35.9 80.8 C35.1 79.9 32.3 79.7 30.8 80.8 C29.8 81.6 29.9 83.2 30.9 83.8 C32.1 84.5 34.2 83.9 35.2 82.8 C35.8 82.2 36 81.4 35.9 80.8 Z', 36),
+    face: (
+      <>
+        {mustache('M35.9 80.8 C35.1 79.9 32.3 79.7 30.8 80.8 C29.8 81.6 29.9 83.2 30.9 83.8 C32.1 84.5 34.2 83.9 35.2 82.8 C35.8 82.2 36 81.4 35.9 80.8 Z', 36)}
+        <path d="M 32.9 84.3 C 33.8 84.2 34.5 84.9 35.4 84.7 C 36.2 84.3 37.1 84.4 37.7 84.8 C 38.5 85.1 38.4 86.3 37.3 86.4 C 36.5 86.9 35.6 86.3 34.8 86.2 C 33.8 86.0 33.1 85.3 32.9 84.3 Z" fill={CHIN} />
+        <circle cx="39.2" cy="85.0" r="0.39" fill={CHIN} />
+        <circle cx="32.6" cy="85.6" r="0.31" fill={CHIN} />
+      </>
+    ),
     tail: stripes('M70 92 l1 4.5 M80 91.5 l1 4.5', TABBY_STRIPE, 2),
   },
 }
@@ -464,8 +493,10 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
           <ellipse cx="36" cy="76" rx="17" ry="14" />
         </clipPath>
         {/* body, curled up */}
-        <path d="M30 90 C26 66 50 56 70 58 C92 60 100 76 96 90 Z" fill={coat.fur} {...edge(coat)} />
-        <g clipPath={`url(#${id}body)`}>{coat.sleep.body}</g>
+        <g transform={coat.girth ? `translate(0 90) scale(1 ${coat.girth}) translate(0 -90)` : undefined}>
+          <path d="M30 90 C26 66 50 56 70 58 C92 60 100 76 96 90 Z" fill={coat.fur} {...edge(coat)} />
+          <g clipPath={`url(#${id}body)`}>{coat.sleep.body}</g>
+        </g>
         {coat.outline && <path d={tail} fill="none" stroke={coat.outline} strokeWidth="8.4" strokeLinecap="round" />}
         <path d={tail} fill="none" stroke={coat.tail ?? coat.limb} strokeWidth="6.5" strokeLinecap="round" />
         {coat.sleep.tail}
@@ -594,6 +625,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
       <path d={tail} fill="none" stroke={coat.tail ?? coat.limb} strokeWidth="6" strokeLinecap="round" />
       {coat.lift.tail}
       {/* body */}
+      <g transform={coat.girth ? `translate(60 0) scale(${coat.girth} 1) translate(-60 0)` : undefined}>
       <ellipse cx="60" cy="74" rx="21" ry="20" fill={coat.fur} {...edge(coat)} />
       <g clipPath={`url(#${id}body)`}>
         <ellipse cx="60" cy="78" rx="11" ry="14" fill={coat.belly} />
@@ -606,6 +638,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
           <path d="M54.4 81.2 Q57 82.5 60 81.6 Q63 82.5 65.6 81.2" />
           <path d="M55.6 86.8 Q57.6 87.8 60 87.2 Q62.4 87.8 64.4 86.8" />
         </g>
+      </g>
       </g>
       <ellipse cx="50" cy="93" rx="7" ry="4" fill={coat.paw} {...edge(coat, 1)} />
       <ellipse cx="70" cy="93" rx="7" ry="4" fill={coat.paw} {...edge(coat, 1)} />

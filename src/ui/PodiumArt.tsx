@@ -82,7 +82,7 @@ function layout() {
   // back to front; the third cat starts a little later, so it is not in step with the winner
   const cats = [
     sleeping('dilute', steps[2].x2 + 96, FLOOR + 2, 196),
-    lifting('whiteTabby', 1, 178, 0, false, 0.45),
+    lifting('whiteTabby', 1, 213, 0, false, 0.45),
     lifting('tortie', 2, 200, 1, true),
     lifting('orange', 0, 226, 2),
   ]

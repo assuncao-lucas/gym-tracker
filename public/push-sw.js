@@ -12,11 +12,10 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'Pump', {
       body: data.body || '',
       icon: 'pwa-192x192.png',
-      tag: 'rest',
-      renotify: true,
     })
-  // Only the latest one stays. The shared tag should be enough, but iPhones pile them up all the
-  // same: close the earlier ones first. Whatever happens there, the new one is shown.
+  // Only the latest one stays: the earlier ones are closed first. No shared tag: iPhones do not
+  // replace by it (WebKit bug 258922), and getNotifications() then lists only one of those sharing
+  // it, so the others could never be closed. Whatever happens there, the new one is shown.
   event.waitUntil(
     self.registration
       .getNotifications()

@@ -938,7 +938,9 @@ describe('Records after deleting or correcting history', () => {
 
   it('the start screen numbers can be read in a live query, which reruns when a set changes', async () => {
     const bench = await exerciseId('benchPress')
-    await logWorkout(bench, 60, 8)
+    const first = await logWorkout(bench, 60, 8)
+    // a day apart: started in the same millisecond, the two could come in either order
+    await repo.db.workouts.update(first.workoutId, { startedAt: Date.now() - 86400000 })
     const raised = await logWorkout(bench, 65, 8)
     const values: number[][] = []
     const sub = liveQuery(() => repo.recentProgressions()).subscribe({
