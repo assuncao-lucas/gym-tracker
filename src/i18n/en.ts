@@ -478,7 +478,7 @@ export const en = {
   'settings.restTest': 'Test the bell',
   'push.restTitle': '🔔 Rest over!',
   'push.restBodies': 'Time for the next set 💪\nCome on, the bar is waiting 🏋️\nThe cat is awake. Are you? 🐱\nRest done, next set! 🔥\nCaught your breath? Your turn 💪\nOne more set, a bit stronger 🚀\nThe weights won’t lift themselves 😼\nBack to it! 🐾',
-  'push.offer': 'Would you like a notice when a rest ends, even with Pump closed or the screen locked? The phone will then ask to allow notifications. You can change it later in Settings → Rest.',
+  'push.offer': 'Would you like a notice when a rest ends, even with Pump closed or the screen locked?\nYou can change it later in Settings → Rest.',
   'push.offerYes': 'Turn on',
   'push.offerNo': 'Not now',
   'push.testBody': 'Test: this is how the end of a rest is announced 💪',

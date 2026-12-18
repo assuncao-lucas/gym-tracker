@@ -477,7 +477,7 @@ export const fr: Messages = {
   'settings.restTest': 'Tester la cloche',
   'push.restTitle': '🔔 Fin du repos !',
   'push.restBodies': 'C’est l’heure de la série suivante 💪\nAllez, la barre vous attend 🏋️\nLe chat est réveillé. Et vous ? 🐱\nRepos terminé, série suivante ! 🔥\nSouffle repris ? À vous 💪\nEncore une série, encore plus fort 🚀\nLes poids ne vont pas se soulever tout seuls 😼\nOn y retourne ! 🐾',
-  'push.offer': 'Voulez-vous être prévenu à la fin du repos, même quand Pump est fermé ou l’écran verrouillé ? Le téléphone demandera ensuite d’autoriser les notifications. Vous pourrez changer cela dans Réglages → Repos.',
+  'push.offer': 'Voulez-vous être prévenu à la fin du repos, même quand Pump est fermé ou l’écran verrouillé ?\nVous pourrez changer cela dans Réglages → Repos.',
   'push.offerYes': 'Activer',
   'push.offerNo': 'Plus tard',
   'push.testBody': 'Test : voici comment la fin du repos est annoncée 💪',

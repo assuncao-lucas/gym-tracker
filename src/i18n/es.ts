@@ -477,7 +477,7 @@ export const es: Messages = {
   'settings.restTest': 'Probar la campana',
   'push.restTitle': '🔔 ¡Descanso terminado!',
   'push.restBodies': 'Hora de la siguiente serie 💪\nVamos, la barra te espera 🏋️\nEl gatito ya despertó. ¿Y tú? 🐱\nDescanso hecho, ¡siguiente serie! 🔥\n¿Recuperaste el aliento? Te toca 💪\nUna serie más, más fuerza 🚀\nLas pesas no se levantan solas 😼\n¡De vuelta al entreno! 🐾',
-  'push.offer': '¿Quieres un aviso cuando termine el descanso, incluso con Pump cerrado o la pantalla bloqueada? Luego el teléfono pedirá permiso para las notificaciones. Puedes cambiarlo después en Ajustes → Descanso.',
+  'push.offer': '¿Quieres un aviso cuando termine el descanso, incluso con Pump cerrado o la pantalla bloqueada?\nPuedes cambiarlo después en Ajustes → Descanso.',
   'push.offerYes': 'Activar',
   'push.offerNo': 'Ahora no',
   'push.testBody': 'Prueba: así llega el aviso de fin del descanso 💪',

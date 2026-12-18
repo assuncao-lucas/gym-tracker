@@ -477,7 +477,7 @@ export const ptBR: Messages = {
   'settings.restTest': 'Testar o sino',
   'push.restTitle': '🔔 Descanso acabou!',
   'push.restBodies': 'Hora da próxima série 💪\nBora, a barra está te esperando 🏋️\nO gatinho já acordou. E você? 🐱\nDescanso feito, próxima série! 🔥\nRespirou? Agora é com você 💪\nMais uma série, mais força 🚀\nO peso não vai se levantar sozinho 😼\nDe volta ao treino! 🐾',
-  'push.offer': 'Quer um aviso quando o descanso acabar, mesmo com o Pump fechado ou a tela travada? Em seguida, o celular vai pedir permissão para as notificações. Dá para mudar depois em Ajustes → Descanso.',
+  'push.offer': 'Quer um aviso quando o descanso acabar, mesmo com o Pump fechado ou a tela travada?\nDá para mudar depois em Ajustes → Descanso.',
   'push.offerYes': 'Ativar',
   'push.offerNo': 'Agora não',
   'push.testBody': 'Teste: é assim que chega o aviso de fim do descanso 💪',
