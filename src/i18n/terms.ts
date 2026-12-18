@@ -5,7 +5,7 @@ import type { Language } from './translate'
  * TERMS_VERSION: signed-in accounts on an older version get a pop-up asking to accept the new one.
  * A plain, short text for a small app shared among friends; not legal advice.
  */
-export const TERMS_VERSION = '2026-12-13'
+export const TERMS_VERSION = '2026-12-18'
 
 export interface Terms {
   title: string
@@ -33,14 +33,15 @@ const ptBR: Terms = {
     {
       heading: 'Dados guardados',
       body: [
-        'Com uma conta, ficam guardados no Supabase (servidores em São Paulo): seu e-mail, seus treinos (datas, exercícios, séries, cargas, repetições e anotações) e suas rotinas. Seus dados são protegidos para que outros usuários não tenham acesso a eles.',
+        'Com uma conta, ficam guardados no Supabase, em servidores fora do Brasil: seu e-mail, seus treinos (datas, exercícios, séries, cargas, repetições e anotações) e suas rotinas. Seus dados são protegidos para que outros usuários não tenham acesso a eles.',
+        'Para evitar perdas, uma cópia de segurança criptografada desses dados é feita todos os dias e guardada por 30 dias no GitHub, também fora do Brasil. Só o responsável pelo app consegue abri-la. Se você excluir sua conta, seus dados saem do app na hora e das cópias em até 30 dias.',
       ],
     },
     {
       heading: 'Uso dos dados de treino',
       body: [
         'Ao aceitar estes termos, você autoriza o uso dos seus dados de treino, de forma anonimizada, apenas para melhorar o aplicativo: por exemplo, análises de uso e desempenho, frequência de treinos e progressão de cargas. Nessas análises, nada identifica você: sem e-mail, sem nome.',
-        'Seus dados não são vendidos nem compartilhados com terceiros, e não são usados para publicidade.',
+        'Seus dados não são vendidos nem usados para publicidade. O Supabase e o GitHub só os armazenam para o app; eles não são compartilhados com mais ninguém.',
       ],
     },
     {
@@ -78,14 +79,15 @@ const en: Terms = {
     {
       heading: 'Data stored',
       body: [
-        'With an account, Supabase (servers in São Paulo, Brazil) stores your e-mail address, your workouts (dates, exercises, sets, weights, reps and notes) and your routines. Your data is protected so that other users cannot access it.',
+        'With an account, Supabase stores, on servers outside Brazil, your e-mail address, your workouts (dates, exercises, sets, weights, reps and notes) and your routines. Your data is protected so that other users cannot access it.',
+        'To avoid losing it, an encrypted backup of this data is made every day and kept for 30 days on GitHub, also outside Brazil. Only the person responsible for the app can open it. If you delete your account, your data leaves the app right away and the backups within 30 days.',
       ],
     },
     {
       heading: 'Use of workout data',
       body: [
         'By accepting these terms, you allow your workout data to be used, in anonymised form, only to improve the app: for example, usage and performance analyses, workout frequency and weight progression. Nothing in these analyses identifies you: no e-mail, no name.',
-        'Your data is not sold or shared with third parties, and is not used for advertising.',
+        'Your data is not sold or used for advertising. Supabase and GitHub only store it for the app; it is not shared with anyone else.',
       ],
     },
     {
@@ -121,14 +123,15 @@ const fr: Terms = {
     {
       heading: 'Données conservées',
       body: [
-        'Avec un compte, Supabase (serveurs à São Paulo, Brésil) conserve votre adresse e-mail, vos séances (dates, exercices, séries, charges, répétitions et notes) et vos programmes. Vos données sont protégées afin que les autres utilisateurs n’y aient pas accès.',
+        'Avec un compte, Supabase conserve, sur des serveurs situés hors du Brésil, votre adresse e-mail, vos séances (dates, exercices, séries, charges, répétitions et notes) et vos programmes. Vos données sont protégées afin que les autres utilisateurs n’y aient pas accès.',
+        'Pour éviter toute perte, une copie de sauvegarde chiffrée de ces données est faite chaque jour et conservée 30 jours sur GitHub, également hors du Brésil. Seule la personne responsable de l’application peut l’ouvrir. Si vous supprimez votre compte, vos données quittent l’application immédiatement et les copies sous 30 jours.',
       ],
     },
     {
       heading: 'Utilisation des données d’entraînement',
       body: [
         'En acceptant ces conditions, vous autorisez l’utilisation de vos données d’entraînement, sous forme anonymisée, uniquement pour améliorer l’application : par exemple des analyses d’usage et de performance, la fréquence des séances et la progression des charges. Rien dans ces analyses ne vous identifie : ni e-mail, ni nom.',
-        'Vos données ne sont ni vendues ni partagées avec des tiers, et ne servent pas à la publicité.',
+        'Vos données ne sont ni vendues ni utilisées à des fins publicitaires. Supabase et GitHub ne font que les stocker pour l’application ; elles ne sont partagées avec personne d’autre.',
       ],
     },
     {
@@ -166,14 +169,15 @@ const es: Terms = {
     {
       heading: 'Datos guardados',
       body: [
-        'Con una cuenta, Supabase (servidores en São Paulo, Brasil) guarda tu correo, tus entrenamientos (fechas, ejercicios, series, pesos, repeticiones y notas) y tus rutinas. Tus datos están protegidos para que otros usuarios no puedan acceder a ellos.',
+        'Con una cuenta, Supabase guarda, en servidores fuera de Brasil, tu correo, tus entrenamientos (fechas, ejercicios, series, pesos, repeticiones y notas) y tus rutinas. Tus datos están protegidos para que otros usuarios no puedan acceder a ellos.',
+        'Para evitar pérdidas, cada día se hace una copia de seguridad cifrada de estos datos, que se guarda 30 días en GitHub, también fuera de Brasil. Solo la persona responsable de la aplicación puede abrirla. Si eliminas tu cuenta, tus datos salen de la aplicación al instante y de las copias en un máximo de 30 días.',
       ],
     },
     {
       heading: 'Uso de los datos de entrenamiento',
       body: [
         'Al aceptar estos términos, autorizas el uso de tus datos de entrenamiento, de forma anonimizada, solo para mejorar la aplicación: por ejemplo, análisis de uso y rendimiento, frecuencia de entrenamientos y progresión de pesos. Nada en esos análisis te identifica: ni correo, ni nombre.',
-        'Tus datos no se venden ni se comparten con terceros, y no se usan para publicidad.',
+        'Tus datos no se venden ni se usan para publicidad. Supabase y GitHub solo los almacenan para la aplicación; no se comparten con nadie más.',
       ],
     },
     {

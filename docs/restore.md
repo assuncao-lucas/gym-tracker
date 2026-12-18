@@ -58,4 +58,4 @@ already lost: what is there now cannot be brought back otherwise.
 4. For the schema checks to work again, in the SQL Editor of **`pump-dev`** (never `pump`):
    `insert into public.app_settings values ('auto_approve_anonymous', 'on');`
 
-Drills done: none yet.
+Drills done: 2026-12-18 (first backup, restored into `pump-dev`; counts and workouts checked).

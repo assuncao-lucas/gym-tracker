@@ -4,9 +4,8 @@ name: Database backup
 # not here nor in GitHub, opens it: the artifacts of a public repository can be downloaded by anyone.
 # This log is public too, so nothing here prints data.
 on:
-  # by hand only, until the new terms of use (which tell people about these copies) are published
-  # schedule:
-  #   - cron: '23 6 * * *' # every day, 03:23 in São Paulo
+  schedule:
+    - cron: '23 6 * * *' # every day, 03:23 in São Paulo
   workflow_dispatch:
 
 permissions:

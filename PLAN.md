@@ -160,7 +160,7 @@ Goal: losing or replacing the phone never loses data, with no manual backups, an
 - [ ] **Site URL.** Set Authentication → URL Configuration → Site URL to `https://assuncao-lucas.github.io/gym-tracker/`.
 - [ ] **Sign-in by e-mail code** in the app (OTP), replacing or alongside the password. Add "forgot password" if passwords stay.
 - [ ] **Turn "Confirm email" back on**, so nobody can create an account with someone else's address.
-- [ ] **Privacy page** (LGPD): what is stored, where (Supabase, São Paulo), why, for how long, and how to delete it.
+- [ ] **Privacy page** (LGPD): what is stored, where (Supabase), why, for how long, and how to delete it.
 - [ ] **"Delete my account"** in Settings: a `security definer` SQL function that deletes `auth.users` where `id = auth.uid()`; the cascade removes the user's rows. No server or service key needed.
 - [ ] **Usage.** Watch the free-plan limits (database size, e-mails, auth rate limits) on the dashboard.
 
@@ -369,7 +369,7 @@ The measuring script is e2e/perf.mjs in the scratchpad (`node perf.mjs <label> <
 
 ## Encrypted database backups (M6.5, decided 2026-12-15, built 2026-12-18)
 
-*Where it stands.* Built and tested locally with made-up data: `.github/workflows/backup.yml`, `scripts/backup/` and `docs/restore.md`. The secret is the database password alone, `PUMP_DB_PASSWORD` (host and user are in `projects.json`); each copy is loaded into an empty database before it is saved. Agreed order: (1) a first backup by hand; (2) the drill on pump-dev; (3) move `pump` from Canada to a new project in São Paulo by restoring the backup there (everyone signs in again); (4) publish the app on the new project with new terms of use that tell about the copies, and only then turn the daily schedule on; (5) keep the old project paused for a few weeks, then delete it.
+*Where it stands.* Built and tested locally with made-up data: `.github/workflows/backup.yml`, `scripts/backup/` and `docs/restore.md`. The secret is the database password alone, `PUMP_DB_PASSWORD` (host and user are in `projects.json`); each copy is loaded into an empty database before it is saved. First backup by hand on 2026-12-18. The drill on pump-dev worked the same day. The daily schedule went on with v0.44.5, whose terms of use tell about the copies. Moving `pump` from Canada to São Paulo was considered and dropped (2026-12-18).
 
 *Why.* The data is not public: row-level security lets each signed-in account read and write only its own rows, and only I have full access (dashboard). But the free plan has no downloadable backups, so there is one copy of everyone's data. A sync bug, a wrong migration, SQL run on the wrong project, or a project left paused too long would lose it; phones keep only their own data. The backup has to be encrypted because GitHub Actions artifacts of a public repo can be downloaded by anyone signed in to GitHub. Alternatives weighed and set aside: Supabase Pro (US$ 25/month, daily backups), a private repo (Pages then needs a paid GitHub plan), a manual dump now and then (depends on remembering), the in-app export (only each person's own data).
 
@@ -486,4 +486,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.44.3:** Rest notifications no longer share a `tag`: on iOS it hid all but one from `getNotifications()`, so the older ones could not be closed (WebKit bug 258922). To check on the iPhone. The white tabby has new markings (cheek and neck, chin), is a little rounder, and is bigger on the podium. A start screen test no longer depends on two workouts starting in different milliseconds.
 - **Server, after v0.44.3:** `send-rest-alarms` sends every alarm with the same `Topic` (`rest`). With it and the v0.44.3 app (no `tag`), the owner's iPhone keeps only the latest notification. The piled-up ones had all shown the time "now", so they probably arrived almost together (not proven).
 - **v0.44.4:** An exercise is done only when every set is ticked off, whatever its reps. Before, a set with no reps did not count, and clearing the reps to type another number (saved as 0 while typing) finished the exercise. The folded card's count and the warning when ending a workout include those sets too.
-- **Next:** the other holiday costumes (to draw). M6.5 (encrypted database backups) and the routine import by photo or PDF are in the backlog, designed but not started. M7 (rest alarm by Web Push) shipped in v0.43.0.
+- **v0.44.5:** New terms of use (accounts are asked to accept them): data is stored outside Brazil, and an encrypted backup is made every day and kept for 30 days on GitHub. M6.5 is done: the daily backup is on, and the restore drill on pump-dev worked.
+- **Next:** the other holiday costumes (to draw). The routine import by photo or PDF is in the backlog, designed but not started. M7 (rest alarm by Web Push) shipped in v0.43.0.
