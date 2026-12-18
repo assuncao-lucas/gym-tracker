@@ -49,6 +49,8 @@ Deno.serve(async (req) => {
         const r = webpush.generateRequestDetails({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, payload, {
           TTL: 60,
           urgency: 'high',
+          // the same for every alarm, so a newer one takes the place of the one before
+          topic: 'rest',
         })
         const res = await fetch(r.endpoint, { method: r.method, headers: r.headers, body: r.body })
         return { host, status: res.status, text: res.ok ? undefined : (await res.text()).slice(0, 200) }
