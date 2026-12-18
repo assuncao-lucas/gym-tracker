@@ -155,6 +155,16 @@ export async function refreshRestPush(): Promise<void> {
   await saveSubscription(false).catch(() => {})
 }
 
+/** Takes the rest notices off the notification list: back in the app, they have nothing left to say. */
+export async function clearRestNotices(): Promise<void> {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration()
+    for (const n of (await registration?.getNotifications()) ?? []) n.close()
+  } catch {
+    // not supported here: they stay until dismissed by hand
+  }
+}
+
 // One write at a time, in order: quick taps on ±15 s must not land out of order.
 let queue: Promise<unknown> = Promise.resolve()
 

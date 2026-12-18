@@ -8,13 +8,21 @@ self.addEventListener('push', (event) => {
   } catch {
     // keep the defaults
   }
-  event.waitUntil(
+  const show = () =>
     self.registration.showNotification(data.title || 'Pump', {
       body: data.body || '',
       icon: 'pwa-192x192.png',
       tag: 'rest',
       renotify: true,
-    }),
+    })
+  // Only the latest one stays. The shared tag should be enough, but iPhones pile them up all the
+  // same: close the earlier ones first. Whatever happens there, the new one is shown.
+  event.waitUntil(
+    self.registration
+      .getNotifications()
+      .then((old) => old.forEach((n) => n.close()))
+      .catch(() => {})
+      .then(show),
   )
 })
 

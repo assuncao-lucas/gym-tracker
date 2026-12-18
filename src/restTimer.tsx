@@ -10,7 +10,7 @@ import { useWorkoutHelpOpen } from './ui/workoutHelp'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
 import { useAccount } from './accountContext'
-import { pickPhrase, refreshRestPush, screenCancelDelay, setRestAlarm, SCREEN_LEAD_MS } from './restPush'
+import { clearRestNotices, pickPhrase, refreshRestPush, screenCancelDelay, setRestAlarm, SCREEN_LEAD_MS } from './restPush'
 
 const STORAGE_KEY = 'gym-tracker.rest'
 /** The workout whose cat panel is open (it starts minimized, to the workout line). */
@@ -83,6 +83,16 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId) void refreshRestPush()
   }, [userId])
+
+  // opening the app, or coming back to it, clears the notices of rests already over
+  useEffect(() => {
+    const clear = () => {
+      if (document.visibilityState === 'visible') void clearRestNotices()
+    }
+    clear()
+    document.addEventListener('visibilitychange', clear)
+    return () => document.removeEventListener('visibilitychange', clear)
+  }, [])
 
   // The alarm in other apps (restPush.ts) follows the rest: set on start and ±15 s, cleared at its
   // end. On screen near the end, the bell rings here, so the push is called off; leaving the app
