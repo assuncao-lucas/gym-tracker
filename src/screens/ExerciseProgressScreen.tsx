@@ -39,7 +39,16 @@ function rangeStart(range: Range, now = new Date()): number {
 /** How many workouts the list under the chart shows at first, and adds with each "show more". */
 const SESSIONS_PAGE = 10
 
-export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: string; onBack(): void }) {
+export function ExerciseProgressScreen({
+  exerciseId,
+  onBack,
+  onMerged,
+}: {
+  exerciseId: string
+  onBack(): void
+  /** Merged here with another exercise: the one kept (its page is to show next) and the one gone. */
+  onMerged?(keptId: string, goneId: string): void
+}) {
   const prefs = usePrefs()
   const { t, unit, lang } = prefs
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
@@ -298,10 +307,11 @@ export function ExerciseProgressScreen({ exerciseId, onBack }: { exerciseId: str
           exercise={exercise}
           allExercises={exercises}
           onClose={() => setMerging(false)}
-          onMerged={(keptId) => {
+          onMerged={(keptId, goneId) => {
             setMerging(false)
+            onMerged?.(keptId, goneId)
             if (keptId === exerciseId) setToast(t('merge.done'))
-            else nav.openExercise(keptId)
+            else if (!onMerged) nav.openExercise(keptId)
           }}
         />
       )}

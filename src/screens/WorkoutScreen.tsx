@@ -437,10 +437,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     handle.addEventListener('pointercancel', end)
   }
   // anywhere else on the card: hold the finger still for a moment, then drag (a swipe still
-  // scrolls the page; fields and buttons keep their own taps)
+  // scrolls the page; fields and buttons keep their own taps). The exercise's name too: a tap on it
+  // opens the exercise, a hold drags.
   const holdToDrag = (from: number, e: React.TouchEvent<HTMLElement>) => {
     if (drag || e.touches.length !== 1 || blocks.length < 2) return
-    if ((e.target as Element).closest('input, select, textarea, button, a, label, .drag-handle')) return
+    if ((e.target as Element).closest('input, select, textarea, button:not(.link-button), a, label, .drag-handle')) return
     const startX = e.touches[0].clientX
     const startY = e.touches[0].clientY
     let session: ReturnType<typeof beginDrag> = null
@@ -463,9 +464,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
       window.removeEventListener('touchend', end)
       window.removeEventListener('touchcancel', end)
     }
-    const end = () => {
+    const end = (ev: TouchEvent) => {
       stop()
-      session?.end()
+      if (!session) return
+      if (ev.cancelable) ev.preventDefault() // held, not tapped: the name under the finger does not open
+      session.end()
     }
     window.addEventListener('touchmove', move, { passive: false })
     window.addEventListener('touchend', end)

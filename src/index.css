@@ -538,6 +538,20 @@ input[type='checkbox'] {
   display: none;
 }
 
+/* a whole screen over an open sheet (an exercise's page, from the routine editor) */
+.screen-over {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+}
+
+.screen-over .app-main {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+}
+
 @keyframes slide-up {
   from {
     transform: translateY(40px);

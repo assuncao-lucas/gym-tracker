@@ -21,7 +21,7 @@ export function MergeExerciseSheet({
   exercise: Exercise
   allExercises: readonly Exercise[]
   onClose(): void
-  onMerged(keptId: string): void
+  onMerged(keptId: string, goneId: string): void
 }) {
   const prefs = usePrefs()
   const { t } = prefs
@@ -97,7 +97,7 @@ function ConfirmMerge({
   other: Exercise
   onBack(): void
   onClose(): void
-  onMerged(keptId: string): void
+  onMerged(keptId: string, goneId: string): void
 }) {
   const prefs = usePrefs()
   const { t } = prefs
@@ -154,7 +154,7 @@ function ConfirmMerge({
             onClick={async () => {
               setBusy(true)
               await repo.mergeExercises(gone.id, kept.id)
-              onMerged(kept.id)
+              onMerged(kept.id, gone.id)
             }}
           >
             {t('merge.confirm')}

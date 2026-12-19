@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { repo } from '../data/instance'
 import type { ExerciseTarget, Routine } from '../domain/types'
 import { usePrefs } from '../prefsContext'
+import { ExerciseProgressScreen } from '../screens/ExerciseProgressScreen'
 import { Sheet } from './common'
 import { ExercisePicker } from './ExercisePicker'
 import { prescriptionSummary } from './prescriptionSummary'
@@ -61,6 +62,8 @@ export function RoutineEditor({
   const [picking, setPicking] = useState(false)
   // the exercise being swapped for another
   const [swapping, setSwapping] = useState<string>()
+  // the exercise whose page is open over the editor, which stays as it is underneath
+  const [viewing, setViewing] = useState<string>()
   // exercises just added: the list scrolls down to them, at its end
   const scrollToEnd = useRef(false)
   useEffect(() => {
@@ -169,7 +172,7 @@ export function RoutineEditor({
   }
   const holdToDrag = (k: number, e: React.TouchEvent<HTMLElement>) => {
     if (drag || e.touches.length !== 1 || blockList.length < 2) return
-    if ((e.target as Element).closest('input, select, textarea, button, a, label, .drag-handle')) return
+    if ((e.target as Element).closest('input, select, textarea, button:not(.routine-exercise-name > *), a, label, .drag-handle')) return
     const startX = e.touches[0].clientX
     const startY = e.touches[0].clientY
     let session: ReturnType<typeof beginDrag> = null
@@ -192,9 +195,11 @@ export function RoutineEditor({
       window.removeEventListener('touchend', end)
       window.removeEventListener('touchcancel', end)
     }
-    const end = () => {
+    const end = (ev: TouchEvent) => {
       stop()
-      session?.end()
+      if (!session) return
+      if (ev.cancelable) ev.preventDefault() // held, not tapped: the name under the finger does not open
+      session.end()
     }
     window.addEventListener('touchmove', move, { passive: false })
     window.addEventListener('touchend', end)
@@ -215,15 +220,17 @@ export function RoutineEditor({
       const toName = exerciseById.get(to) ? prefs.exName(exerciseById.get(to)!) : ''
       if (!(await askConfirm(t('swap.alreadyInRoutine', { name: toName }), { confirmLabel: t('swap.button') }))) return
     }
-    const target = targets[from]
-    const { weightsPlan: _loads, ...kept } = target ?? {}
+    const { weightsPlan: _loads, ...kept } = targets[from] ?? {}
+    replace(from, to, targets[from] && kept)
+    setSwapping(undefined)
+  }
+  const replace = (from: string, to: string, target: ExerciseTarget | undefined) => {
     setIds(ids.flatMap((id) => (id === from ? [to] : id === to ? [] : [id])))
     setGroups(groups.map((g) => g.flatMap((id) => (id === from ? [to] : id === to ? [] : [id]))).filter((g) => g.length > 1))
     if (target) {
       const { [from]: _old, ...rest } = targets
-      setTargets({ ...rest, [to]: kept })
+      setTargets({ ...rest, [to]: target })
     }
-    setSwapping(undefined)
   }
 
   if (swapping && exerciseById.get(swapping)) {
@@ -261,6 +268,7 @@ export function RoutineEditor({
   }
 
   return (
+    <>
     <Sheet title={routine ? t('routines.edit') : draft ? t('routines.saveFromWorkout') : t('routines.new')} onClose={close}>
       <form
         className="form"
@@ -352,7 +360,9 @@ export function RoutineEditor({
                               blockList.length > 1 && <span className="drag-handle-space" />
                             )}
                             <span className="routine-exercise-name">
-                              {name}
+                              <button type="button" className="link-button" onClick={() => setViewing(id)}>
+                                {name}
+                              </button>
                               {draft?.notDone?.includes(id) && <span className="tag not-done-tag">{t('routines.notDoneTag')}</span>}
                             </span>
                             <span className="exercise-actions">
@@ -411,6 +421,22 @@ export function RoutineEditor({
         </div>
       </form>
     </Sheet>
+    {/* over the whole screen, so what is being edited is not lost */}
+    {viewing && (
+      <div className="screen-over" key={viewing}>
+        <ExerciseProgressScreen
+          exerciseId={viewing}
+          onBack={() => setViewing(undefined)}
+          // merged there: the exercise kept takes the other's place in the routine
+          onMerged={(kept, gone) => {
+            if (ids.includes(kept)) setIds(ids.filter((id) => id !== gone))
+            else if (ids.includes(gone)) replace(gone, kept, targets[gone])
+            setViewing(kept)
+          }}
+        />
+      </div>
+    )}
+    </>
   )
 }
 
