@@ -12,8 +12,8 @@ let lastData: LineData | undefined
 
 /**
  * One line under the start screen's greeting on the week's training: workouts (out of the weekly
- * plan's, if any), records and the largest load rise, e.g. "This week: 3 of 4 workouts · 2 records ·
- * Bench Press +5 kg". Last week's when nothing was done this week yet; nothing before any workout.
+ * plan's, if any), records and the 10RM record that rose the most, e.g. "This week: 3 of 4 workouts ·
+ * 2 records · biggest gain: Bench Press +5 kg on the 10RM". Last week's when nothing was done this week yet; nothing before any workout.
  * Tapping it opens the history.
  */
 export function WeekProgressLine() {
@@ -32,7 +32,7 @@ export function WeekProgressLine() {
   const progress = data?.progress
   if (!progress) return null
 
-  const { workouts: count, planned, records, jump } = progress
+  const { workouts: count, planned, records, rise } = progress
   const parts = [
     planned > 0 && count <= planned
       ? t(planned === 1 ? 'progress.week.workoutsOf.one' : 'progress.week.workoutsOf', { count, planned })
@@ -40,8 +40,9 @@ export function WeekProgressLine() {
   ]
   const recordsAt = records > 0 ? parts.length : -1
   if (records > 0) parts.push(t(records === 1 ? 'progress.week.records.one' : 'progress.week.records', { count: records }))
-  const name = jump && data.names.get(jump.exerciseId)
-  if (jump && name) parts.push(t('progress.week.jump', { name, weight: prefs.weight(jump.kg) }))
+  const name = rise && data.names.get(rise.exerciseId)
+  const riseAt = rise && name && rise.kg >= 0.05 ? parts.length : -1
+  if (rise && riseAt >= 0) parts.push(t('progress.week.rise', { name: name!, weight: prefs.weight(rise.kg, 1) }))
 
   return (
     <button className="week-progress" onClick={() => openTab('history')}>
@@ -49,7 +50,7 @@ export function WeekProgressLine() {
       {parts.map((part, i) => (
         <Fragment key={i}>
           {i > 0 && ' · '}
-          <span className="week-progress-part">
+          <span className={i === riseAt ? undefined : 'week-progress-part'}>
             {part}
             {i === recordsAt && (
               <span className="week-progress-star" aria-hidden="true">

@@ -539,7 +539,7 @@ export const es: Messages = {
   'progress.week.workoutsOf': '{count} de {planned} entrenamientos',
   'progress.week.records.one': '1 récord',
   'progress.week.records': '{count} récords',
-  'progress.week.jump': '{name} +{weight}',
+  'progress.week.rise': 'mayor progreso: {name} +{weight} en el 10RM',
   'home.step.routine': 'Crea tu rutina',
   'home.step.routineHint': 'Importa la ficha de tu entrenador o crea la tuya.',
   'home.step.create': 'Crear',

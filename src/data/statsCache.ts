@@ -11,7 +11,7 @@
 // localStorage (tests) they are kept in memory.
 
 /** Bumped whenever ExerciseDigest or how it is computed changes: every digest is then recomputed. */
-const VERSION = 3
+const VERSION = 4
 
 /** More dirty workouts than this, and everything is recomputed in one read instead. */
 const MAX_WORKOUTS = 200

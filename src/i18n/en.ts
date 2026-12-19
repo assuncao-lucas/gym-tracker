@@ -540,7 +540,7 @@ export const en = {
   'progress.week.workoutsOf': '{count} of {planned} workouts',
   'progress.week.records.one': '1 record',
   'progress.week.records': '{count} records',
-  'progress.week.jump': '{name} +{weight}',
+  'progress.week.rise': 'biggest gain: {name} +{weight} on the 10RM',
   'home.step.routine': 'Set up your routine',
   'home.step.routineHint': "Import your trainer's sheet or build your own.",
   'home.step.create': 'Create',

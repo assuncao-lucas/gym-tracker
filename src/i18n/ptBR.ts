@@ -539,7 +539,7 @@ export const ptBR: Messages = {
   'progress.week.workoutsOf': '{count} de {planned} treinos',
   'progress.week.records.one': '1 recorde',
   'progress.week.records': '{count} recordes',
-  'progress.week.jump': '{name} +{weight}',
+  'progress.week.rise': 'maior evolução: {name} +{weight} no 10RM',
   'home.step.routine': 'Monte sua rotina',
   'home.step.routineHint': 'Importe a ficha do personal ou crie a sua.',
   'home.step.create': 'Criar',

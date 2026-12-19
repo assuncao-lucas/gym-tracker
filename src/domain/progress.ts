@@ -1,5 +1,5 @@
 // Per-exercise progress: what one workout achieved for an exercise, and personal records.
-import { estimatedOneRepMax, volumeKg } from './calc'
+import { estimatedOneRepMax, tenRepMax, volumeKg } from './calc'
 import type { SetEntry } from './types'
 
 type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
@@ -288,28 +288,24 @@ export interface Progression {
 /**
  * What the start screen needs of one exercise's history, small enough to keep between visits (see
  * the stats cache in data/statsCache.ts) instead of reading every set again: the record sessions,
- * the latest sessions' top loads, and its latest run of records.
+ * the rises of its 10RM record, and its latest run of records.
  */
 export interface ExerciseDigest {
   /** When each session that set a record (as recordWorkoutIds: never the first one) took place. */
   recordDates: number[]
   /** The workouts of those sessions, in the same order (History's record tags and stars). */
   recordWorkoutIds: string[]
-  /** The last DIGEST_RECENT sessions, oldest first: when, and the top load. */
-  recent: { date: number; topWeightKg: number }[]
-  /** Whether `recent` holds every session. */
-  complete: boolean
+  /** Each session that raised the estimated 10RM record, oldest first: when, and the 10RM (kg) before and after. */
+  rises: { date: number; fromKg: number; toKg: number }[]
   /** The latest run of records of the same kind (see recentProgressions). */
   progression?: { values: NoteValue[]; lastRaiseAt: number }
 }
-
-/** Sessions kept in ExerciseDigest.recent: enough for a week and the session before it. */
-export const DIGEST_RECENT = 30
 
 /** One exercise's digest from its sessions (in any order), its progression up to `steps` values. */
 export function exerciseDigest(summaries: readonly SessionSummary[], steps = 3): ExerciseDigest {
   const recordDates: number[] = []
   const recordWorkoutIds: string[] = []
+  const rises: ExerciseDigest['rises'] = []
   const events: { kind: PrKind; before: NoteValue; now: NoteValue; at: number }[] = []
   const all = withRecordsBefore(summaries)
   for (const { session: s, before: records } of all) {
@@ -321,6 +317,7 @@ export function exerciseDigest(summaries: readonly SessionSummary[], steps = 3):
     if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
       const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
       const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
+      rises.push({ date: s.date, fromKg: tenRepMax(records.bestE1rm.valueKg), toKg: tenRepMax(estimatedOneRepMax(best.weightKg, best.reps)) })
       events.push({ kind: 'e1rm', before: lift(records.bestE1rm.set), now: lift(best), at: s.date })
     } else if (marks.some((k) => k.includes('reps'))) {
       const best = s.sets.filter((_, j) => marks[j].includes('reps')).at(-1)!
@@ -331,8 +328,7 @@ export function exerciseDigest(summaries: readonly SessionSummary[], steps = 3):
   const digest: ExerciseDigest = {
     recordDates,
     recordWorkoutIds,
-    recent: all.slice(-DIGEST_RECENT).map(({ session }) => ({ date: session.date, topWeightKg: session.topWeightKg })),
-    complete: all.length <= DIGEST_RECENT,
+    rises,
   }
   const last = events.at(-1)
   if (last) {
@@ -372,12 +368,12 @@ export interface WeekProgress {
   workouts: number
   /** Exercise sessions in the week that set a record (as recordWorkoutIds: never the first one). */
   records: number
-  /** The largest rise of an exercise's top load: its best this week over its last session before the week. */
-  jump?: { exerciseId: string; kg: number }
+  /** The exercise whose estimated 10RM record rose the most in the week, and by how much. */
+  rise?: { exerciseId: string; kg: number }
 }
 
 /**
- * The progress of the week [from, to): workouts, records and the largest load rise. `workoutStarts`
+ * The progress of the week [from, to): workouts, records and the largest rise of a 10RM record. `workoutStarts`
  * are the start times of all finished workouts; the summaries are every exercise's sessions.
  */
 export function weekProgress(
@@ -390,10 +386,7 @@ export function weekProgress(
   return weekProgressFromDigests(digests, workoutStarts, from, to)
 }
 
-/**
- * weekProgress from the exercises' digests. An exercise with more sessions in the week than its
- * digest keeps has no session before the week in it, so no load rise (not a case met in practice).
- */
+/** weekProgress from the exercises' digests. */
 export function weekProgressFromDigests(
   digests: ReadonlyMap<string, ExerciseDigest>,
   workoutStarts: readonly number[],
@@ -402,14 +395,13 @@ export function weekProgressFromDigests(
 ): WeekProgress {
   const inWeek = (ms: number) => ms >= from && ms < to
   let records = 0
-  let jump: WeekProgress['jump']
+  let rise: WeekProgress['rise']
   for (const [exerciseId, digest] of digests) {
     records += digest.recordDates.filter(inWeek).length
-    const before = digest.recent.filter((s) => s.date < from).at(-1)
-    const week = digest.recent.filter((s) => inWeek(s.date))
-    if (!before || !week.length) continue
-    const kg = Math.max(...week.map((s) => s.topWeightKg)) - before.topWeightKg
-    if (kg > 1e-9 && (!jump || kg > jump.kg)) jump = { exerciseId, kg }
+    const week = digest.rises.filter((r) => inWeek(r.date))
+    if (!week.length) continue
+    const kg = week.at(-1)!.toKg - week[0].fromKg
+    if (!rise || kg > rise.kg) rise = { exerciseId, kg }
   }
-  return { workouts: workoutStarts.filter(inWeek).length, records, jump }
+  return { workouts: workoutStarts.filter(inWeek).length, records, rise }
 }

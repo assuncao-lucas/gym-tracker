@@ -4228,7 +4228,7 @@ textarea {
   font-weight: 600;
 }
 
-/* Wrap between the parts, never inside one ("Supino reto com barra +5 kg" stays together). */
+/* Wrap between the parts, not inside one (but for the last, the biggest gain, which runs long). */
 .week-progress-part {
   white-space: nowrap;
 }
