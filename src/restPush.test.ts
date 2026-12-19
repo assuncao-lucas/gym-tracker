@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickPhrase, restPushAvailability, restPushOffer, screenCancelDelay, SCREEN_LEAD_MS } from './restPush'
+import { pickPhrase, restPushAvailability, restPushOffer, leadFor, LEAD_MAX_MS, LEAD_MIN_MS, screenCancelDelay } from './restPush'
 
 describe('restPushAvailability', () => {
   const env = { hasPush: true, installed: true, ios: true, permission: 'default' as const }
@@ -21,11 +21,11 @@ describe('restPushAvailability', () => {
 
 describe('screenCancelDelay', () => {
   it('calls the push off a little before the end of the rest', () => {
-    expect(screenCancelDelay(100_000, 10_000)).toBe(90_000 - SCREEN_LEAD_MS)
+    expect(screenCancelDelay(100_000, 10_000, 4000)).toBe(86_000)
   })
   it('at once when the end is already that near (or past)', () => {
-    expect(screenCancelDelay(100_000, 99_000)).toBe(0)
-    expect(screenCancelDelay(100_000, 120_000)).toBe(0)
+    expect(screenCancelDelay(100_000, 99_000, 4000)).toBe(0)
+    expect(screenCancelDelay(100_000, 120_000, 4000)).toBe(0)
   })
 })
 
@@ -51,5 +51,13 @@ describe('pickPhrase', () => {
     expect(pickPhrase('a\nb\nc', 0.5)).toBe('b')
     expect(pickPhrase('a\nb\nc', 0.9999)).toBe('c')
     expect(pickPhrase('only', 0.7)).toBe('only')
+  })
+})
+
+describe('leadFor', () => {
+  it('calls the push off earlier the slower the network, within limits', () => {
+    expect(leadFor(200)).toBe(LEAD_MIN_MS)
+    expect(leadFor(3000)).toBe(8000)
+    expect(leadFor(60_000)).toBe(LEAD_MAX_MS)
   })
 })

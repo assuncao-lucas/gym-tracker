@@ -19,9 +19,16 @@ const FUNCTION = 'send-rest-alarms'
 /**
  * How long before the end of a rest the app, if it is on screen, calls the push off: the bell
  * rings there, and the push would come on top of it. The request must reach the server before
- * the job takes the alarm (at the end time, checked every second).
+ * the job takes the alarm (at the end time, checked every second), so on a slow network (3G at
+ * the gym) it leaves earlier, by how long the last write took. Not always that early: leaving the
+ * app after calling it off has to set it again.
  */
-export const SCREEN_LEAD_MS = 2500
+export const LEAD_MIN_MS = 3500
+export const LEAD_MAX_MS = 15_000
+
+export function leadFor(writeMs: number): number {
+  return Math.min(LEAD_MAX_MS, Math.max(LEAD_MIN_MS, 2000 + 2 * writeMs))
+}
 
 export type RestPushAvailability = 'ok' | 'install' | 'unsupported' | 'blocked'
 
@@ -48,8 +55,8 @@ export function currentAvailability(): RestPushAvailability {
 }
 
 /** When, from now, the app on screen should call the push off (0 = at once). */
-export function screenCancelDelay(endAt: number, now: number): number {
-  return Math.max(0, endAt - SCREEN_LEAD_MS - now)
+export function screenCancelDelay(endAt: number, now: number, leadMs: number): number {
+  return Math.max(0, endAt - leadMs - now)
 }
 
 export const restPushOn = () => localStorage.getItem(ON_KEY) === 'on'
@@ -165,24 +172,62 @@ export async function clearRestNotices(): Promise<void> {
   }
 }
 
-// One write at a time, in order: quick taps on ±15 s must not land out of order.
-let queue: Promise<unknown> = Promise.resolve()
+// One write at a time, and only the latest one waiting: quick taps on ±15 s must not land out of
+// order, nor one stuck on a bad network hold the next ones back.
+interface AlarmWrite {
+  fireAt: number | null
+  text?: { title: string; body: string }
+}
+let waiting: AlarmWrite | undefined
+let sendingSince: number | undefined
+let lastWriteMs = 0
+const TRIES = 4
+const WRITE_TIMEOUT_MS = 6000
+
+/** How early to call the push off now (see leadFor): by the last write, or the one still on its way. */
+export function currentLeadMs(): number {
+  return leadFor(Math.max(lastWriteMs, sendingSince === undefined ? 0 : Date.now() - sendingSince))
+}
+
+async function writeAlarm({ fireAt, text }: AlarmWrite): Promise<boolean> {
+  try {
+    const { error } = await supabase!
+      .from('push_devices')
+      .update({
+        fire_at: fireAt === null ? null : new Date(fireAt).toISOString(),
+        title: fireAt === null ? null : text?.title,
+        body: fireAt === null ? null : text?.body,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('device_id', deviceId())
+      .abortSignal(AbortSignal.timeout(WRITE_TIMEOUT_MS))
+    return !error
+  } catch {
+    return false
+  }
+}
+
+async function sendAlarms(): Promise<void> {
+  if (sendingSince !== undefined) return
+  while (waiting) {
+    const next = waiting
+    waiting = undefined
+    // tried again while nothing newer waits: a lost one would let the push through (or lose it)
+    for (let i = 0; i < TRIES && !waiting; i++) {
+      if (next.fireAt !== null && next.fireAt < Date.now()) break
+      sendingSince = Date.now()
+      const ok = await writeAlarm(next)
+      lastWriteMs = Date.now() - sendingSince
+      if (ok) break
+      await new Promise((resolve) => setTimeout(resolve, 400))
+    }
+  }
+  sendingSince = undefined
+}
 
 /** Sets this phone's alarm (or clears it, with null). Does nothing unless the pushes are on. */
 export function setRestAlarm(fireAt: number | null, text?: { title: string; body: string }): void {
   if (!supabase || !restPushOn()) return
-  const client = supabase
-  queue = queue
-    .then(() =>
-      client
-        .from('push_devices')
-        .update({
-          fire_at: fireAt === null ? null : new Date(fireAt).toISOString(),
-          title: fireAt === null ? null : text?.title,
-          body: fireAt === null ? null : text?.body,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('device_id', deviceId()),
-    )
-    .catch(() => {})
+  waiting = { fireAt, text }
+  void sendAlarms()
 }

@@ -21,7 +21,10 @@ self.addEventListener('push', (event) => {
       .getNotifications()
       .then((old) => old.forEach((n) => n.close()))
       .catch(() => {})
-      .then(show),
+      .then(show)
+      // with the app on screen, where the bell rings, the page takes the notice down at once
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .then((pages) => pages.forEach((page) => page.postMessage({ type: 'rest-push' }))),
   )
 })
 

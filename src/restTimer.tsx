@@ -10,7 +10,7 @@ import { useWorkoutHelpOpen } from './ui/workoutHelp'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
 import { useAccount } from './accountContext'
-import { clearRestNotices, pickPhrase, refreshRestPush, screenCancelDelay, setRestAlarm, SCREEN_LEAD_MS } from './restPush'
+import { clearRestNotices, currentLeadMs, LEAD_MAX_MS, pickPhrase, refreshRestPush, screenCancelDelay, setRestAlarm } from './restPush'
 
 const STORAGE_KEY = 'gym-tracker.rest'
 /** The workout whose cat panel is open (it starts minimized, to the workout line). */
@@ -84,14 +84,24 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     if (userId) void refreshRestPush()
   }, [userId])
 
-  // opening the app, or coming back to it, clears the notices of rests already over
+  // opening the app, or coming back to it, clears the notices of rests already over; so does one
+  // that arrives with the app on screen (it was too late to call it off: see push-sw.js)
   useEffect(() => {
     const clear = () => {
       if (document.visibilityState === 'visible') void clearRestNotices()
     }
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type !== 'rest-push') return
+      clear()
+      setTimeout(clear, 1500) // again, in case the phone listed it only after
+    }
     clear()
     document.addEventListener('visibilitychange', clear)
-    return () => document.removeEventListener('visibilitychange', clear)
+    navigator.serviceWorker?.addEventListener('message', onMessage)
+    return () => {
+      document.removeEventListener('visibilitychange', clear)
+      navigator.serviceWorker?.removeEventListener('message', onMessage)
+    }
   }, [])
 
   // The alarm in other apps (restPush.ts) follows the rest: set on start and ±15 s, cleared at its
@@ -110,9 +120,14 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     setRestAlarm(endAt, text)
     alarmSet.current = true
     let calledOff = false
+    let lead: ReturnType<typeof setTimeout> | undefined
     const check = () => {
       const visible = document.visibilityState === 'visible'
-      const near = Date.now() >= endAt - SCREEN_LEAD_MS
+      // how early depends on the network, so it is looked at again as the end comes closer
+      const wait = screenCancelDelay(endAt, Date.now(), currentLeadMs())
+      const near = wait === 0
+      clearTimeout(lead)
+      if (!near) lead = setTimeout(check, Math.min(wait, Math.max(1000, screenCancelDelay(endAt, Date.now(), LEAD_MAX_MS))))
       if (visible && near && !calledOff && Date.now() < endAt + 1000) {
         setRestAlarm(null)
         calledOff = true
@@ -121,7 +136,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
         calledOff = false
       }
     }
-    const lead = setTimeout(check, screenCancelDelay(endAt, Date.now()))
+    check()
     document.addEventListener('visibilitychange', check)
     return () => {
       clearTimeout(lead)
