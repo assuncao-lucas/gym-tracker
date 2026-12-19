@@ -1022,3 +1022,31 @@ describe('Records after deleting or correcting history', () => {
     expect(await repo.deletedWorkouts(since)).toEqual([])
   })
 })
+
+describe('weekSummary', () => {
+  it('adds up a week against the one before, only up to the same day while it runs', async () => {
+    const bench = (await repo.listExercises()).find((e) => e.builtinKey === 'benchPress')!.id
+    const log = async (at: Date, kg: number) => {
+      const w = await repo.startWorkout()
+      const we = await repo.addExerciseToWorkout(w.id, bench)
+      const s = await repo.addSet(we.id)
+      await repo.updateSet(s.id, { weightKg: kg, reps: 8 })
+      await repo.setDone(s.id, true)
+      await repo.finishWorkout(w.id)
+      await repo.db.workouts.update(w.id, { startedAt: at.getTime() })
+    }
+    // weeks from Monday 7 and 14 December 2026
+    await log(new Date(2026, 11, 8, 10), 60)
+    await log(new Date(2026, 11, 9, 20), 60)
+    await log(new Date(2026, 11, 11, 10), 60)
+    await log(new Date(2026, 11, 15, 10), 65)
+    const from = new Date(2026, 11, 14).getTime()
+    const running = await repo.weekSummary(from, new Date(2026, 11, 16, 9).getTime())
+    expect(running).toMatchObject({ totals: { workouts: 1, sets: 1, volumeKg: 520 }, previous: { workouts: 2, sets: 2, volumeKg: 960 }, earlier: true })
+    expect(running.records).toMatchObject([{ exerciseId: bench, kind: 'e1rm', now: { weightKg: 65 } }])
+    expect(running.workouts).toHaveLength(1)
+    expect((await repo.weekSummary(from, new Date(2026, 11, 22).getTime())).previous?.workouts).toBe(3)
+    const first = await repo.weekSummary(new Date(2026, 11, 7).getTime(), new Date(2026, 11, 22).getTime())
+    expect(first).toMatchObject({ previous: undefined, earlier: false, records: [] })
+  })
+})

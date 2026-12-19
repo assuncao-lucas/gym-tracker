@@ -288,25 +288,37 @@ export interface Progression {
 /**
  * What the start screen needs of one exercise's history, small enough to keep between visits (see
  * the stats cache in data/statsCache.ts) instead of reading every set again: the record sessions,
- * the rises of its 10RM record, and its latest run of records.
+ * what each of them beat, and its latest run of records.
  */
 export interface ExerciseDigest {
   /** When each session that set a record (as recordWorkoutIds: never the first one) took place. */
   recordDates: number[]
   /** The workouts of those sessions, in the same order (History's record tags and stars). */
   recordWorkoutIds: string[]
-  /** Each session that raised the estimated 10RM record, oldest first: when, and the 10RM (kg) before and after. */
-  rises: { date: number; fromKg: number; toKg: number }[]
+  /** What each of those sessions beat, in the same order (the week's summary). */
+  records: SessionRecord[]
   /** The latest run of records of the same kind (see recentProgressions). */
   progression?: { values: NoteValue[]; lastRaiseAt: number }
+}
+
+/**
+ * A session's record: its best set of the 10RM record when it raised that, or else of the reps
+ * record, and the set that was the record before.
+ */
+export interface SessionRecord {
+  date: number
+  kind: PrKind
+  before: Lift
+  now: Lift
 }
 
 /** One exercise's digest from its sessions (in any order), its progression up to `steps` values. */
 export function exerciseDigest(summaries: readonly SessionSummary[], steps = 3): ExerciseDigest {
   const recordDates: number[] = []
   const recordWorkoutIds: string[] = []
-  const rises: ExerciseDigest['rises'] = []
+  const sessionRecords: SessionRecord[] = []
   const events: { kind: PrKind; before: NoteValue; now: NoteValue; at: number }[] = []
+  const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
   const all = withRecordsBefore(summaries)
   for (const { session: s, before: records } of all) {
     const marks = markPersonalRecords(s.sets, records)
@@ -316,19 +328,22 @@ export function exerciseDigest(summaries: readonly SessionSummary[], steps = 3):
     }
     if (marks.some((k) => k.includes('e1rm')) && records.bestE1rm) {
       const best = s.sets.filter((_, j) => marks[j].includes('e1rm')).at(-1)!
-      const lift = (l: Lift) => ({ weightKg: l.weightKg, reps: l.reps })
-      rises.push({ date: s.date, fromKg: tenRepMax(records.bestE1rm.valueKg), toKg: tenRepMax(estimatedOneRepMax(best.weightKg, best.reps)) })
+      sessionRecords.push({ date: s.date, kind: 'e1rm', before: lift(records.bestE1rm.set), now: lift(best) })
       events.push({ kind: 'e1rm', before: lift(records.bestE1rm.set), now: lift(best), at: s.date })
     } else if (marks.some((k) => k.includes('reps'))) {
-      const best = s.sets.filter((_, j) => marks[j].includes('reps')).at(-1)!
+      const at = marks.findLastIndex((k) => k.includes('reps'))
+      const best = s.sets[at]
       const beaten = repsToBeat(records.reps, best.weightKg)
+      // at a weight first lifted in this session, the record it beat was set earlier in it
+      const before = beaten ?? repsToBeat(s.sets.slice(0, at).reduce((list, x) => addRepsAt(list, x, 0), records.reps ?? []), best.weightKg)
+      if (before) sessionRecords.push({ date: s.date, kind: 'reps', before: lift(before), now: lift(best) })
       if (beaten) events.push({ kind: 'reps', before: { weightKg: beaten.weightKg, reps: beaten.reps }, now: { weightKg: best.weightKg, reps: best.reps }, at: s.date })
     }
   }
   const digest: ExerciseDigest = {
     recordDates,
     recordWorkoutIds,
-    rises,
+    records: sessionRecords,
   }
   const last = events.at(-1)
   if (last) {
@@ -368,12 +383,10 @@ export interface WeekProgress {
   workouts: number
   /** Exercise sessions in the week that set a record (as recordWorkoutIds: never the first one). */
   records: number
-  /** The exercise whose estimated 10RM record rose the most in the week, and by how much. */
-  rise?: { exerciseId: string; kg: number }
 }
 
 /**
- * The progress of the week [from, to): workouts, records and the largest rise of a 10RM record. `workoutStarts`
+ * The progress of the week [from, to): workouts and records. `workoutStarts`
  * are the start times of all finished workouts; the summaries are every exercise's sessions.
  */
 export function weekProgress(
@@ -395,13 +408,27 @@ export function weekProgressFromDigests(
 ): WeekProgress {
   const inWeek = (ms: number) => ms >= from && ms < to
   let records = 0
-  let rise: WeekProgress['rise']
-  for (const [exerciseId, digest] of digests) {
-    records += digest.recordDates.filter(inWeek).length
-    const week = digest.rises.filter((r) => inWeek(r.date))
-    if (!week.length) continue
-    const kg = week.at(-1)!.toKg - week[0].fromKg
-    if (!rise || kg > rise.kg) rise = { exerciseId, kg }
-  }
-  return { workouts: workoutStarts.filter(inWeek).length, records, rise }
+  for (const digest of digests.values()) records += digest.recordDates.filter(inWeek).length
+  return { workouts: workoutStarts.filter(inWeek).length, records }
+}
+
+/** A record of the week's summary. */
+export interface WeekRecord extends SessionRecord {
+  exerciseId: string
+  /** The estimated 10RM (kg) of the record before and of the new one. */
+  fromKg: number
+  toKg: number
+}
+
+/**
+ * The records set in [from, to), one per exercise and session (as weekProgress counts them): those
+ * of the 10RM first, the largest rise first, then the reps records, most reps gained first.
+ */
+export function weekRecordsFromDigests(digests: ReadonlyMap<string, ExerciseDigest>, from: number, to: number): WeekRecord[] {
+  const tenRm = (l: Lift) => tenRepMax(estimatedOneRepMax(l.weightKg, l.reps))
+  const list: WeekRecord[] = []
+  for (const [exerciseId, { records }] of digests)
+    for (const r of records) if (r.date >= from && r.date < to) list.push({ ...r, exerciseId, fromKg: tenRm(r.before), toKg: tenRm(r.now) })
+  const gain = (r: WeekRecord) => (r.kind === 'e1rm' ? r.toKg - r.fromKg : r.now.reps - r.before.reps)
+  return list.sort((a, b) => (a.kind === b.kind ? gain(b) - gain(a) || a.date - b.date : a.kind === 'e1rm' ? -1 : 1))
 }

@@ -2,11 +2,11 @@
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
 import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
-import { exerciseDigest, progressionsFromDigests, summarizeSessions, weekProgressFromDigests, type ExerciseDigest, type Progression, type Session, type SessionSummary, type WeekProgress } from '../domain/progress'
-import { addDays, plannedInWeek, startOfWeek } from '../domain/weekdays'
+import { exerciseDigest, progressionsFromDigests, summarizeSessions, weekProgressFromDigests, weekRecordsFromDigests, type ExerciseDigest, type Progression, type Session, type SessionSummary, type WeekProgress, type WeekRecord } from '../domain/progress'
+import { addDays, plannedInWeek, startOfDay, startOfWeek } from '../domain/weekdays'
 import { planFor, plannedDrops, plannedReps } from '../domain/routineImport'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
-import { weightForOtherReps } from '../domain/calc'
+import { volumeKg, weightForOtherReps } from '../domain/calc'
 import { planChanges, targetFromSets, type PlanChange } from '../domain/planUpdate'
 import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
 import { newId, withoutPending, type GymDB } from './db'
@@ -21,6 +21,26 @@ const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.orde
  */
 function outsideLiveQuery<T>(fn: () => Promise<T>): Promise<T> {
   return new Promise((resolve, reject) => setTimeout(() => fn().then(resolve, reject)))
+}
+
+/** A week's training, added up. */
+export interface WeekTotals {
+  workouts: number
+  sets: number
+  volumeKg: number
+}
+
+/** One week of training, for its summary screen. */
+export interface WeekSummary {
+  from: number
+  totals: WeekTotals
+  /** The week before; only up to the same day while this week still runs. None without a workout then. */
+  previous?: WeekTotals
+  records: WeekRecord[]
+  /** The week's finished workouts, oldest first. */
+  workouts: { workout: Workout; routineIds: string[]; sets: number }[]
+  /** Whether any workout was done before this week. */
+  earlier: boolean
 }
 
 export class Repo {
@@ -609,14 +629,47 @@ export class Repo {
    * workouts its weekly plans hold. The week before when nothing was done this week yet; undefined
    * when neither has a workout.
    */
-  async weekProgress(now: number, weekStart: 0 | 1): Promise<(WeekProgress & { planned: number; lastWeek: boolean }) | undefined> {
+  async weekProgress(now: number, weekStart: 0 | 1): Promise<(WeekProgress & { from: number; planned: number; lastWeek: boolean }) | undefined> {
     const [{ digests, workoutStarts }, routines] = await Promise.all([this.exerciseDigests(), this.listRoutines()])
     const thisWeek = startOfWeek(now, weekStart)
     for (const [from, lastWeek] of [[thisWeek, false], [addDays(thisWeek, -7), true]] as const) {
       const progress = weekProgressFromDigests(digests, workoutStarts, from, addDays(from, 7))
-      if (progress.workouts > 0) return { ...progress, planned: plannedInWeek(routines, from), lastWeek }
+      if (progress.workouts > 0) return { ...progress, from, planned: plannedInWeek(routines, from), lastWeek }
     }
     return undefined
+  }
+
+  /** The week starting at `from` (a startOfWeek): its totals against the week before, records and workouts. */
+  async weekSummary(from: number, now: number): Promise<WeekSummary> {
+    const to = addDays(from, 7)
+    const before = addDays(from, -7)
+    // a week still running compares with as many days of the one before
+    const beforeTo = now < to ? addDays(startOfDay(now), -6) : from
+    const [{ digests }, finished] = await Promise.all([this.exerciseDigests(), this.finishedWorkouts()])
+    const recent = finished.filter((w) => w.startedAt >= before && w.startedAt < to)
+    const { workoutExercises, sets } = await this.workoutContents(recent.map((w) => w.id))
+    const done = sets.filter(isDone)
+    const total = (start: number, end: number): WeekTotals => {
+      const ids = new Set(recent.filter((w) => w.startedAt >= start && w.startedAt < end).map((w) => w.id))
+      const own = done.filter((s) => ids.has(s.workoutId))
+      return { workouts: ids.size, sets: own.length, volumeKg: volumeKg(own) }
+    }
+    const previous = total(before, beforeTo)
+    return {
+      from,
+      totals: total(from, to),
+      previous: previous.workouts > 0 ? previous : undefined,
+      records: weekRecordsFromDigests(digests, from, to),
+      workouts: recent
+        .filter((w) => w.startedAt >= from)
+        .reverse()
+        .map((workout) => ({
+          workout,
+          routineIds: [...new Set(workoutExercises.filter((we) => we.workoutId === workout.id).flatMap((we) => we.routineId ?? []))],
+          sets: done.filter((s) => s.workoutId === workout.id).length,
+        })),
+      earlier: finished.some((w) => w.startedAt < from),
+    }
   }
 
   /** For each exercise, the workouts in which it set a record (History's tags and calendar stars). */

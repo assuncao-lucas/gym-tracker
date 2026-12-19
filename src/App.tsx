@@ -9,6 +9,7 @@ import { ExerciseProgressScreen } from './screens/ExerciseProgressScreen'
 import { ExercisesScreen } from './screens/ExercisesScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { WeekScreen } from './screens/WeekScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { TabIcon } from './ui/icons'
@@ -36,12 +37,15 @@ export default function App() {
   const [tab, setTab] = useState<TabId>(updated?.tab ?? 'home')
   // An exercise's progress page, shown over the current tab; Back returns to the tab.
   const [exerciseId, setExerciseId] = useState<string | null>(null)
+  // The week summed up over the current tab, under an exercise opened from it.
+  const [weekFrom, setWeekFrom] = useState<number | null>(null)
   const current = TABS.find((x) => x.id === tab)!
   const [touring, setTouring] = useState(false)
 
   const startTour = useCallback(() => {
     setTab('home')
     setExerciseId(null)
+    setWeekFrom(null)
     window.scrollTo(0, 0)
     setTouring(true)
   }, [])
@@ -79,9 +83,14 @@ export default function App() {
         setExerciseId(id)
         window.scrollTo(0, 0)
       },
+      openWeek(from) {
+        setWeekFrom(from)
+        window.scrollTo(0, 0)
+      },
       openTab(id) {
         setTab(id)
         setExerciseId(null)
+        setWeekFrom(null)
         window.scrollTo(0, 0)
       },
     }),
@@ -97,6 +106,8 @@ export default function App() {
         <div className="status-bar-cover" aria-hidden="true" />
         {exerciseId ? (
           <ExerciseProgressScreen key={exerciseId} exerciseId={exerciseId} onBack={() => setExerciseId(null)} />
+        ) : weekFrom !== null ? (
+          <WeekScreen from={weekFrom} onWeek={setWeekFrom} onBack={() => setWeekFrom(null)} />
         ) : (
           <>
             <header className="app-header">
@@ -120,11 +131,12 @@ export default function App() {
             <button
               key={x.id}
               data-tour={`tab-${x.id}`}
-              className={x.id === tab && !exerciseId ? 'tab selected' : 'tab'}
+              className={x.id === tab && !exerciseId && weekFrom === null ? 'tab selected' : 'tab'}
               aria-current={x.id === tab ? 'page' : undefined}
               onClick={() => {
                 setTab(x.id)
                 setExerciseId(null)
+                setWeekFrom(null)
                 // Each tab opens at its top (the Workout tab then returns to its exercise). Left
                 // scrolled down, a shorter page leaves iOS drawing the tab bar above the bottom.
                 window.scrollTo(0, 0)

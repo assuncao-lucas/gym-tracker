@@ -5,18 +5,9 @@ import type { Routine } from '../domain/types'
 import { startOfDay, WEEK_FROM_SUNDAY, WEEK_ORDER, weekdayName } from '../domain/weekdays'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
+import { saveWeekStart, useWeekStart } from './weekStart'
 import { askConfirm } from '../dialog'
 import { TrashLabel } from './icons'
-
-/** Where this phone keeps whether the planned week starts on Sunday (the default) or Monday. */
-const SUNDAY_KEY = 'gym-tracker.weekFromSunday'
-const readFromSunday = () => {
-  try {
-    return localStorage.getItem(SUNDAY_KEY) !== '0'
-  } catch {
-    return true
-  }
-}
 
 /** At most this many routines on one day of the plan. */
 const MAX_PER_DAY = 3
@@ -59,7 +50,9 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
   const prefs = usePrefs()
   const { t, lang } = prefs
   const [now] = useState(Date.now)
-  const [fromSunday, setFromSunday] = useState(readFromSunday)
+  // the first day of the week: part of the draft too
+  const savedStart = useWeekStart()
+  const [weekStart, setWeekStart] = useState(savedStart)
   // the saved plan when opened (or last saved), and the draft
   const [saved, setSaved] = useState(() => ({
     days: daysOf(routines),
@@ -148,7 +141,7 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
   }
 
   const anyPlanned = routines.some((r) => (days[r.id] ?? []).length > 0)
-  const changed = JSON.stringify([days, anyPlanned ? until : undefined]) !== JSON.stringify([saved.days, saved.until])
+  const changed = weekStart !== savedStart || JSON.stringify([days, anyPlanned ? until : undefined]) !== JSON.stringify([saved.days, saved.until])
   const ended = until !== undefined && startOfDay(now) > until
 
   // after Save: "Plan saved" for a moment in place of the buttons; the sheet stays open (Close or ✕ closes it)
@@ -160,6 +153,7 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
   }, [justSaved])
   const save = async () => {
     await repo.savePlan(days, until)
+    if (weekStart !== savedStart) saveWeekStart(weekStart)
     setSaved({ days, until })
     setJustSaved(true)
   }
@@ -189,20 +183,13 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
         <label className="week-from-sunday">
           <input
             type="checkbox"
-            checked={!fromSunday}
-            onChange={(e) => {
-              setFromSunday(!e.target.checked)
-              try {
-                localStorage.setItem(SUNDAY_KEY, e.target.checked ? '0' : '1')
-              } catch {
-                // private mode: just for now
-              }
-            }}
+            checked={weekStart === 1}
+            onChange={(e) => setWeekStart(e.target.checked ? 1 : 0)}
           />
           {t('week.fromMonday')}
         </label>
         <ol className="week-days">
-          {(fromSunday ? WEEK_FROM_SUNDAY : WEEK_ORDER).map((day) => {
+          {(weekStart === 0 ? WEEK_FROM_SUNDAY : WEEK_ORDER).map((day) => {
             const onDay = routines.filter((r) => on(r, day))
             const others = routines.filter((r) => !on(r, day))
             const name = capitalize(weekdayName(lang, day))

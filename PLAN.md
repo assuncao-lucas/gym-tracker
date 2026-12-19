@@ -491,4 +491,7 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.45.1:** In the routine editor an exercise's name opens its page, over the editor, so nothing being edited is lost (an exercise merged there is replaced in the routine). There and in a workout, holding the name drags the exercise, as holding the rest of the card does.
 - **v0.45.2:** The rest push no longer comes on top of the bell on a slow network: the app on screen calls it off earlier the slower the last write was (3.5 to 15 s before the end), and tries again when a write fails. One that still arrives with the app on screen is taken off the notification list at once.
 - **v0.45.3:** The week's line on the start screen names its last part, "biggest gain", and counts only a rise of an exercise's 10RM record (before, any load above the last time's, even after a light workout).
+- **v0.46.0:** the week's summary, a screen opened from the start screen's week line: totals against
+  the week before (up to the same day while the week runs), every record, the workouts, and arrows
+  through the weeks. The week starts on the day chosen in the week plan (now saved with its Save).
 - **Next:** the other holiday costumes (to draw). The routine import by photo or PDF is in the backlog, designed but not started. M7 (rest alarm by Web Push) shipped in v0.43.0.

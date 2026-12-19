@@ -13,6 +13,8 @@ import {
   summarizeSession,
   summarizeSessions,
   weekProgress,
+  weekRecordsFromDigests,
+  exerciseDigest,
   withRecordsBefore,
   withSets,
   recordTieKg,
@@ -228,7 +230,7 @@ describe('weekProgress', () => {
   const to = day(12)
   const summaries = (list: [string, number, [number, number][]][]) => summarizeSessions(list.map(([id, d, sets]) => session(id, d, sets)))
 
-  it('counts the workouts, the record sessions and the largest rise of a 10RM record in the week', () => {
+  it('counts the workouts and the record sessions in the week, and lists those records, largest rise first', () => {
     const bench = summaries([
       ['a', 1, [[60, 8]]],
       ['b', 6, [[65, 6]]],
@@ -238,28 +240,37 @@ describe('weekProgress', () => {
       ['a', 2, [[80, 5]]],
       ['b', 6, [[82.5, 5]]],
     ])
-    const progress = weekProgress(new Map([['bench', bench], ['squat', squat]]), [day(1), day(2), day(6), day(8), day(12)], from, to)
-    expect(progress).toMatchObject({ workouts: 2, records: 3, rise: { exerciseId: 'bench' } })
-    // from 60×8 before the week to 65×8: the 10RM 57 → 61.75
-    expect(progress.rise!.kg).toBeCloseTo(4.75)
+    expect(weekProgress(new Map([['bench', bench], ['squat', squat]]), [day(1), day(2), day(6), day(8), day(12)], from, to)).toEqual({ workouts: 2, records: 3 })
+    const list = weekRecordsFromDigests(new Map([['squat', exerciseDigest(squat)], ['bench', exerciseDigest(bench)]]), from, to)
+    expect(list.map((r) => [r.exerciseId, r.date])).toEqual([['bench', day(8)], ['squat', day(6)], ['bench', day(6)]])
+    // 65×6 → 65×8: the 10RM 58.5 → 61.75
+    expect(list[0]).toMatchObject({ kind: 'e1rm', before: { weightKg: 65, reps: 6 }, now: { weightKg: 65, reps: 8 } })
+    expect(list[0].fromKg).toBeCloseTo(58.5)
+    expect(list[0].toKg).toBeCloseTo(61.75)
   })
 
-  it('does not count more load than the last time when it is no 10RM record', () => {
-    const squat = summaries([
-      ['a', 1, [[100, 8]]],
-      ['b', 3, [[60, 8]]],
-      ['c', 6, [[80, 8]]],
+  it('lists the reps records after the 10RM ones, also one beaten within the same workout', () => {
+    const row = summaries([
+      ['a', 1, [[60, 8]]],
+      ['b', 6, [[40, 9], [40, 11]]], // 40 for the first time, then more reps at it
     ])
-    expect(weekProgress(new Map([['squat', squat]]), [day(6)], from, to).rise).toBeUndefined()
+    const curl = summaries([
+      ['a', 1, [[10, 10]]],
+      ['b', 7, [[10, 11]]],
+    ])
+    const digests = new Map([['row', exerciseDigest(row)], ['curl', exerciseDigest(curl)]])
+    const list = weekRecordsFromDigests(digests, from, to)
+    expect(list.map((r) => [r.exerciseId, r.kind])).toEqual([['curl', 'e1rm'], ['row', 'reps']])
+    expect(list[1]).toMatchObject({ before: { reps: 9 }, now: { reps: 11 } })
   })
 
-  it('has no records or rise for a first session or a lighter week', () => {
+  it('has no records for a first session or a lighter week', () => {
     const fresh = summaries([['b', 6, [[50, 10]]]])
     const lighter = summaries([
       ['a', 1, [[70, 5]]],
       ['b', 7, [[60, 5]]],
     ])
-    expect(weekProgress(new Map([['fresh', fresh], ['lighter', lighter]]), [day(6), day(7)], from, to)).toEqual({ workouts: 2, records: 0, rise: undefined })
+    expect(weekProgress(new Map([['fresh', fresh], ['lighter', lighter]]), [day(6), day(7)], from, to)).toEqual({ workouts: 2, records: 0 })
   })
 })
 

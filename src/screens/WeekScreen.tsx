@@ -1,0 +1,164 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { repo } from '../data/instance'
+import { toDisplayWeight } from '../domain/calc'
+import type { WeekRecord } from '../domain/progress'
+import { addDays, startOfWeek } from '../domain/weekdays'
+import { useNav } from '../nav'
+import { usePrefs } from '../prefsContext'
+import { useWeekStart } from '../ui/weekStart'
+import { WorkoutSummary } from '../ui/WorkoutSummary'
+
+/** A 10RM rise under this (kg) would show as no change. */
+const MIN_RISE = 0.05
+
+/**
+ * One week summed up (opened from the start screen's week line): totals against the week before,
+ * each record, the largest 10RM rise first, and the workouts. The arrows go through the weeks.
+ */
+export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from: number): void; onBack(): void }) {
+  const prefs = usePrefs()
+  const { t, lang, unit } = prefs
+  const { openExercise } = useNav()
+  const [now] = useState(() => Date.now())
+  const [summaryOf, setSummaryOf] = useState<string>()
+  const data = useLiveQuery(async () => {
+    const [week, exercises, routines] = await Promise.all([repo.weekSummary(from, now), repo.listExercises(), repo.listRoutines()])
+    return {
+      week,
+      names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])),
+      routineNames: new Map(routines.map((r) => [r.id, r.name])),
+    }
+  }, [from, now, lang])
+
+  const thisWeek = startOfWeek(now, useWeekStart())
+  const header = (
+    <header className="app-header detail-header">
+      <button className="back-button" onClick={onBack}>
+        ‹ {t('common.back')}
+      </button>
+      <h1>{t('weekSummary.title')}</h1>
+    </header>
+  )
+  if (!data) return header
+
+  // the week on screen: the one before, for a moment, while another loads
+  const { week, names, routineNames } = data
+  const { totals, previous, records, workouts } = week
+  const range = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(week.from, addDays(week.from, 6))
+  const label = week.from === thisWeek ? t('weekSummary.this') : week.from === addDays(thisWeek, -7) ? t('weekSummary.last') : undefined
+  const weekday = (ms: number) => new Intl.DateTimeFormat(lang, { weekday: 'long' }).format(ms)
+  const load = (kg: number) => prefs.num(toDisplayWeight(kg, unit), 1)
+  const delta = (diff: number, suffix = '') => (
+    <span className={diff > 0 ? 'week-delta up' : 'week-delta'}>{diff === 0 ? '=' : `${diff > 0 ? '↑' : '↓'} ${prefs.num(Math.abs(diff))}${suffix}`}</span>
+  )
+  const change = (r: WeekRecord) =>
+    r.kind === 'e1rm'
+      ? `${load(r.fromKg)} → ${load(r.toKg)}\u00a0${unit}`
+      : r.before.weightKg === r.now.weightKg
+        ? `${prefs.weight(r.now.weightKg)} · ${t('summary.moreReps', { from: r.before.reps, to: r.now.reps }).replaceAll(' ', '\u00a0')}`
+        : `${prefs.num(toDisplayWeight(r.before.weightKg, unit))}×${r.before.reps} → ${prefs.num(toDisplayWeight(r.now.weightKg, unit))}×${r.now.reps}\u00a0${unit}`
+
+  return (
+    <>
+      {header}
+      <main className="app-main week-screen">
+        <div className="calendar-header week-nav">
+          <button className="icon-button" onClick={() => onWeek(addDays(from, -7))} disabled={!week.earlier} aria-label={t('weekSummary.prev')}>
+            ‹
+          </button>
+          <h2>
+            {label ?? range}
+            {label && <small>{range}</small>}
+          </h2>
+          <button className="icon-button" onClick={() => onWeek(addDays(from, 7))} disabled={from >= thisWeek} aria-label={t('weekSummary.next')}>
+            ›
+          </button>
+        </div>
+
+        {workouts.length === 0 ? (
+          <p className="muted center">{t('weekSummary.empty')}</p>
+        ) : (
+          <>
+            <dl className="summary-stats week-stats">
+              <div>
+                <dt>{t('weekSummary.workouts')}</dt>
+                <dd>
+                  {totals.workouts}
+                  {previous && delta(totals.workouts - previous.workouts)}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('summary.sets')}</dt>
+                <dd>
+                  {totals.sets}
+                  {previous && delta(totals.sets - previous.sets)}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('summary.volume')}</dt>
+                <dd>
+                  {prefs.num(toDisplayWeight(totals.volumeKg, unit), 0)} <span className="summary-unit">{unit}</span>
+                  {previous && previous.volumeKg > 0 && delta(Math.round((totals.volumeKg / previous.volumeKg - 1) * 100), '%')}
+                </dd>
+              </div>
+            </dl>
+            {previous && <p className="muted small">{t(week.from === thisWeek ? 'weekSummary.comparedSoFar' : 'weekSummary.compared')}</p>}
+
+            <h3 className="summary-heading">
+              {t('weekSummary.records')}
+              {records.length > 0 && <span className="summary-count">{records.length}</span>}
+            </h3>
+            {records.length === 0 ? (
+              <p className="muted">{t('weekSummary.noRecords')}</p>
+            ) : (
+              <ul className="summary-exercises">
+                {records.map((r, i) => (
+                  <li key={`${r.exerciseId}-${r.date}`} className="change-record">
+                    <span className="summary-icon" aria-hidden="true">
+                      ★
+                    </span>
+                    <span className="summary-name">
+                      <button className="link-button" onClick={() => openExercise(r.exerciseId)}>
+                        {names.get(r.exerciseId)}
+                      </button>
+                      <span className="summary-sets">{weekday(r.date)}</span>
+                      {i === 0 && records.length > 1 && r.kind === 'e1rm' && r.toKg - r.fromKg >= MIN_RISE && (
+                        <span className="week-best">{t('weekSummary.best')}</span>
+                      )}
+                    </span>
+                    <span className="summary-load">
+                      {change(r)}
+                      <span className="summary-change">{t(r.kind === 'e1rm' ? 'summary.change.e1rmRecord' : 'summary.change.repsRecord')}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {records.some((r) => r.kind === 'e1rm') && <p className="muted small">{t('summary.tenRmNote')}</p>}
+
+            <h3 className="summary-heading">{t('weekSummary.workoutsHeading')}</h3>
+            <ul className="week-workouts">
+              {workouts.map(({ workout: w, routineIds, sets }) => (
+                <li key={w.id}>
+                  <button onClick={() => setSummaryOf(w.id)}>
+                    <span>
+                      {routineIds.flatMap((id) => routineNames.get(id) ?? []).join(' + ') || t('firstSteps.free')}
+                      <span className="summary-sets">
+                        {weekday(w.startedAt)} · {prefs.time(w.startedAt)} · <span className="nowrap">{t('history.sets', { count: sets })}</span>
+                      </span>
+                    </span>
+                    <span className="muted" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </main>
+      {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
+    </>
+  )
+}
