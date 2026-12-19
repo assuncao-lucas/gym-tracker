@@ -18,8 +18,14 @@
     <script>
       // Apply the saved colour theme before the first paint (the app re-applies it; see src/theme.ts).
       try {
-        document.documentElement.dataset.theme = localStorage.getItem('gym-tracker.theme') || 'orange'
-        document.documentElement.dataset.appearance = localStorage.getItem('gym-tracker.appearance') || 'auto'
+        // Lost on this phone: the copy that came with the sign-in (see restorePrefsFromSession).
+        let saved = (key) => localStorage.getItem(key)
+        if (!saved('gym-tracker.theme') || !saved('gym-tracker.appearance')) {
+          const account = JSON.parse(saved('gym-tracker.auth') || 'null')?.user?.user_metadata?.prefs?.values
+          saved = (key) => localStorage.getItem(key) || account?.[key]
+        }
+        document.documentElement.dataset.theme = saved('gym-tracker.theme') || 'orange'
+        document.documentElement.dataset.appearance = saved('gym-tracker.appearance') || 'auto'
       } catch {}
     </script>
   </head>

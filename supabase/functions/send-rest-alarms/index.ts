@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     alarms.map(async (a) => {
       const host = new URL(a.endpoint).hostname
       if (new URL(a.endpoint).protocol !== 'https:' || !PUSH_HOST.test(host)) return { host, status: -1 }
-      const payload = JSON.stringify({ title: a.title ?? '🔔', body: a.body ?? '', fireAt: a.fire_at })
+      const payload = JSON.stringify({ title: a.title ?? '😼', body: a.body ?? '', fireAt: a.fire_at })
       try {
         // web-push builds the encrypted request; Deno's own fetch sends it.
         const r = webpush.generateRequestDetails({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, payload, {

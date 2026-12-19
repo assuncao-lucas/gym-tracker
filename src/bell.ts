@@ -26,7 +26,8 @@ const RING_MS = 2700
 let ctx: AudioContext | null = null
 /** Set when the context can no longer be trusted to make sound. */
 let stale = false
-let ringing = false
+/** Until when a sound is playing: the audio is held at least that long. */
+let busyUntil = 0
 let releaseTimer: ReturnType<typeof setTimeout> | undefined
 
 function setSessionType(type: 'ambient'): void {
@@ -40,8 +41,15 @@ function setSessionType(type: 'ambient'): void {
 
 /** Holds no audio between bells. */
 function release(): void {
-  if (ringing) return
+  if (Date.now() < busyUntil) return
   void ctx?.suspend().catch(() => {})
+}
+
+/** Keeps the audio for a sound this long, or for one already playing that ends later, then lets it go. */
+function holdFor(ms: number): void {
+  busyUntil = Math.max(busyUntil, Date.now() + ms)
+  clearTimeout(releaseTimer)
+  releaseTimer = setTimeout(release, busyUntil - Date.now() + 20)
 }
 
 /**
@@ -69,8 +77,7 @@ export function unlockAudio(): void {
     src.buffer = ctx.createBuffer(1, 1, 22050)
     src.connect(ctx.destination)
     src.start()
-    clearTimeout(releaseTimer)
-    releaseTimer = setTimeout(release, 300)
+    holdFor(300)
   } catch {
     // no sound available: the countdown still works
   }
@@ -87,7 +94,7 @@ export function watchAudio(): () => void {
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') {
       stale = true
-      ringing = false
+      busyUntil = 0
     }
     release()
   }
@@ -108,7 +115,6 @@ export function watchAudio(): () => void {
 /** Rings the bell now, over any music: three strikes of a small bell. */
 export function ringBell(): void {
   if (!ctx) return
-  ringing = true
   setSessionType('ambient')
   void ctx
     .resume()
@@ -137,11 +143,64 @@ export function ringBell(): void {
       }
     })
     .catch(() => {})
-  clearTimeout(releaseTimer)
-  releaseTimer = setTimeout(() => {
-    ringing = false
-    release()
-  }, RING_MS)
+  holdFor(RING_MS)
+}
+
+/** A dry burst of noise around a pitch: the clicks and scratches of the ticks. */
+function burst(c: AudioContext, at: number, pitch: number, length: number, level: number): void {
+  const noise = c.createBuffer(1, Math.ceil(c.sampleRate * length), c.sampleRate)
+  const data = noise.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const src = c.createBufferSource()
+  const filter = c.createBiquadFilter()
+  const gain = c.createGain()
+  src.buffer = noise
+  filter.type = 'bandpass'
+  filter.frequency.value = pitch
+  gain.gain.setValueAtTime(level, at)
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
+  src.connect(filter).connect(gain).connect(c.destination)
+  src.start(at)
+}
+
+/**
+ * A set ticked or unticked (lower): a dry, quiet click, like a key, with a light tap of the phone
+ * (Android; on an iPhone the tap comes from the switch over the button, see CheckButton). Call it
+ * inside the tap: it also unlocks the audio for what the tick may bring (exercise done).
+ */
+export function playTick(on: boolean): void {
+  unlockAudio()
+  navigator.vibrate?.(12)
+  if (!ctx) return
+  const c = ctx
+  void c
+    .resume()
+    .then(() => burst(c, c.currentTime + 0.01, on ? 1800 : 1000, 0.018, 0.5))
+    .catch(() => {})
+  holdFor(500)
+}
+
+/** When the last celebration started: it takes the place of the sound below. */
+let celebratedAt = 0
+
+/**
+ * An exercise done during the workout: a quick pencil stroke, ticking it off the list. Not when its last set is a record, whose celebration sounds at the same moment. Needs the context unlocked by the tap.
+ */
+export function playExerciseDone(): void {
+  setTimeout(() => {
+    if (!ctx || Date.now() - celebratedAt < 1500) return
+    setSessionType('ambient')
+    void ctx
+      .resume()
+      .then(() => {
+        if (!ctx) return
+        const now = ctx.currentTime + 0.03
+        burst(ctx, now, 3000, 0.04, 0.22)
+        burst(ctx, now + 0.06, 4200, 0.09, 0.25)
+      })
+      .catch(() => {})
+    holdFor(600)
+  }, 200) // the record is found a moment after the tick
 }
 
 /**
@@ -149,8 +208,8 @@ export function ringBell(): void {
  * (C–E–G–C). Needs the context unlocked by the tap that finished the workout.
  */
 export function playCelebration(): void {
+  celebratedAt = Date.now()
   if (!ctx) return
-  ringing = true
   setSessionType('ambient')
   void ctx
     .resume()
@@ -210,11 +269,7 @@ export function playCelebration(): void {
       })
     })
     .catch(() => {})
-  clearTimeout(releaseTimer)
-  releaseTimer = setTimeout(() => {
-    ringing = false
-    release()
-  }, RING_MS)
+  holdFor(RING_MS)
 }
 
 /**
@@ -223,7 +278,6 @@ export function playCelebration(): void {
  */
 export function playSnack(gulpAfter: number): void {
   if (!ctx) return
-  ringing = true
   void ctx
     .resume()
     .then(() => {
@@ -260,12 +314,5 @@ export function playSnack(gulpAfter: number): void {
       osc.stop(t0 + 0.3)
     })
     .catch(() => {})
-  clearTimeout(releaseTimer)
-  releaseTimer = setTimeout(
-    () => {
-      ringing = false
-      release()
-    },
-    (gulpAfter + 1) * 1000,
-  )
+  holdFor((gulpAfter + 1) * 1000)
 }

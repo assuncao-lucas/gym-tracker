@@ -497,36 +497,10 @@ input[type='checkbox'] {
   font-weight: 600;
 }
 
-.history-exercises {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
-.history-exercises li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
-.history-exercise-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
 
-.history-exercises .chart-button {
-  margin-right: -8px;
-}
 
-.history-exercises span {
-  color: var(--muted);
-  font-size: 15px;
-}
 
 /* ---- sheet (bottom panel) ---------------------------------------------- */
 
@@ -868,11 +842,6 @@ legend {
   min-width: 48px;
 }
 
-.history-exercise-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
 .tag.pr {
   background: var(--accent);
@@ -1156,6 +1125,22 @@ legend {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.check-box {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* an iPhone's native switch, unseen over the ✓ (see CheckButton) */
+.check-switch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
 }
 
 .check-button {
@@ -2394,8 +2379,10 @@ textarea {
   border-radius: 12px;
 }
 
+/* the name keeps room for its longest word; a long comparison wraps beside it */
 .summary-exercises li {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.4em minmax(min-content, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
@@ -2453,12 +2440,21 @@ textarea {
   min-width: 0;
 }
 
+/* what was done, under the name and the comparison */
+.summary-sets {
+  grid-column: 2 / -1;
+  margin-top: -6px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .summary-load {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  text-align: right;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .week-progress-star {
@@ -2647,9 +2643,6 @@ textarea {
   color: var(--muted);
 }
 
-.history-hint {
-  margin: -4px 4px 10px;
-}
 
 .calendar-day {
   position: relative;
@@ -4618,23 +4611,21 @@ textarea {
   font-weight: 600;
 }
 
-.history-save-routine {
-  flex: 1;
-  min-width: 0;
+/* a history card: edit and delete beside the date, View details across the bottom */
+.history-actions {
+  display: flex;
+  margin: -8px -10px -8px 0;
 }
 
-.history-save-routine .button {
-  min-height: 36px;
-  padding: 6px 12px;
-  font-size: 14px;
-}
-
-/* a history card's footer: Save as routine, edit and delete, apart from the exercises */
-.routine-card-footer.history-footer {
+.history-actions .icon-button {
+  display: inline-flex;
   align-items: center;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+  justify-content: center;
+}
+
+.history-details {
+  width: 100%;
+  margin-top: 12px;
 }
 
 /* Routine editor: the exercises as cards, as in a workout (hold or pull the handle to drag) */

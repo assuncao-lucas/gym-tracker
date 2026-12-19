@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { playCelebration, playSnack } from '../bell'
 import { repo } from '../data/instance'
-import { toDisplayWeight } from '../domain/calc'
+import { summarizeSets, toDisplayWeight } from '../domain/calc'
 import type { Change, ExerciseOutcome } from '../domain/summary'
 import type { SetEntry } from '../domain/types'
 import { useNav } from '../nav'
@@ -26,8 +26,8 @@ const CONFETTI = ['#f5b301', '#e8590c', '#ff6b9a', '#4c8dff', '#3cc38a', '#ffd43
 const CHANGE_ICON: Record<Change, string> = { record: '★', up: '↑', same: '=', down: '↓', first: '•' }
 
 /**
- * What a finished workout achieved: totals, muscle groups, and each exercise's top weight against
- * last time. Right after finishing (`celebrate`), the cat lifts, with two extra plates when there
+ * What a finished workout achieved: totals, muscle groups, and each exercise's sets and how it did
+ * against last time (also opened from History, as the workout's details). Right after finishing (`celebrate`), the cat lifts, with two extra plates when there
  * is any record, and the records written on the log sheet beside it.
  */
 export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: string; celebrate?: boolean; onClose(): void }) {
@@ -36,9 +36,9 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
   const { openExercise } = useNav()
   const data = useLiveQuery(async () => {
     const [summary, exercises, draft] = await Promise.all([repo.workoutSummary(workoutId), repo.listExercises(), repo.routineDraftFromWorkout(workoutId)])
-    // a workout built on the spot (not only a saved routine's) can be kept as a routine
-    return { summary, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])), offerRoutine: !draft.fromRoutines && draft.exerciseIds.length > 0 }
-  }, [workoutId])
+    // any past workout can be kept as a routine; just finished, only one built on the spot (not a saved routine's)
+    return { summary, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])), offerRoutine: (!celebrate || !draft.fromRoutines) && draft.exerciseIds.length > 0 }
+  }, [workoutId, celebrate])
   const recordCount = data?.summary?.exercises.filter((e) => e.change === 'record').length ?? 0
   const art = useRef<HTMLDivElement>(null)
   const [bursts, setBursts] = useState<{ at: number; x: number; y: number; count?: number }[]>()
@@ -86,7 +86,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
     if (sets) {
       const { before, now } = sets
       return before.weightKg === now.weightKg
-        ? `${load(now.weightKg)}\u00a0${unit} · ${t('summary.moreReps', { from: before.reps, to: now.reps })}`
+        ? `${load(now.weightKg)}\u00a0${unit} · ${t('summary.moreReps', { from: before.reps, to: now.reps }).replaceAll(' ', '\u00a0')}`
         : `${lift(before)} → ${lift(now)}\u00a0${unit}`
     }
     // compared by the estimated 10RM: the best set each time (fewer kilos may be more reps)
@@ -174,7 +174,17 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
               <span className="summary-icon" aria-hidden="true">
                 {CHANGE_ICON[e.change]}
               </span>
-              <span className="summary-name">{names.get(e.exerciseId)}</span>
+              <span className="summary-name">
+                <button
+                  className="link-button"
+                  onClick={() => {
+                    onClose()
+                    openExercise(e.exerciseId)
+                  }}
+                >
+                  {names.get(e.exerciseId)}
+                </button>
+              </span>
               <span className="summary-load">
                 {change(e)}
                 <span className="summary-change">{t(e.repsRecord ? 'summary.change.repsRecord' : e.e1rmRecord ? 'summary.change.e1rmRecord' : `summary.change.${e.change}`)}</span>
@@ -189,6 +199,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
               >
                 <DumbbellIcon />
               </button>
+              <span className="summary-sets">{summarizeSets(e.lifts, (kg) => prefs.weight(kg))}</span>
             </li>
           ))}
         </ul>
@@ -201,7 +212,7 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
 
         {offerRoutine && (
           <div className="summary-save-routine">
-            <SaveWorkoutAsRoutine workoutId={workoutId} hint />
+            <SaveWorkoutAsRoutine workoutId={workoutId} />
           </div>
         )}
 

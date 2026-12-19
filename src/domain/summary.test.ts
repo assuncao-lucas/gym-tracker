@@ -103,4 +103,13 @@ describe('summarizeWorkout', () => {
     expect(s.exercises[0].change).toBe('record')
     expect(s.exercises[0].repsRecord).toEqual({ before: { weightKg: 65, reps: 10 }, now: { weightKg: 65, reps: 11 } })
   })
+
+  it('says it is a reps record also when the weight was first lifted earlier in the same workout', () => {
+    const before = new Map([['squat', [session(1 * day, [100, 8])]]])
+    const sets = [{ weightKg: 80, reps: 10 }, { weightKg: 80, reps: 12 }]
+    const s = summarizeWorkout(workout, [{ exerciseId: 'squat', muscleGroup: 'legs', sets }], before)
+    expect(s.exercises[0].change).toBe('record')
+    expect(s.exercises[0].e1rmRecord).toBeUndefined()
+    expect(s.exercises[0].repsRecord).toEqual({ before: { weightKg: 80, reps: 10 }, now: { weightKg: 80, reps: 12 } })
+  })
 })

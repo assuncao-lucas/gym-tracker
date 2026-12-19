@@ -1,6 +1,6 @@
 // What one finished workout achieved: totals, muscle groups, and how each exercise compares with
 // the times before it (weight records, raises, drops).
-import { markPersonalRecords, personalRecords, repsToBeat, summarizeSession, type Session } from './progress'
+import { addRepsAt, markPersonalRecords, personalRecords, repsToBeat, summarizeSession, type Session } from './progress'
 import type { MuscleGroup, SetEntry, Workout } from './types'
 
 type Lift = Pick<SetEntry, 'weightKg' | 'reps'>
@@ -19,6 +19,8 @@ export type Change = 'record' | 'up' | 'same' | 'down' | 'first'
 export interface ExerciseOutcome {
   exerciseId: string
   sets: number
+  /** The sets done, in order. */
+  lifts: Lift[]
   topWeightKg: number
   volumeKg: number
   change: Change
@@ -66,6 +68,7 @@ export function summarizeWorkout(
     const outcome: ExerciseOutcome = {
       exerciseId,
       sets: now.sets.length,
+      lifts: now.sets.map(({ weightKg, reps }) => ({ weightKg, reps })),
       topWeightKg: now.topWeightKg,
       volumeKg: now.volumeKg,
       change: 'first',
@@ -80,8 +83,12 @@ export function summarizeWorkout(
         const best = now.sets.filter((_, i) => marks[i].includes('e1rm')).at(-1)!
         outcome.e1rmRecord = { before: records.bestE1rm.set, now: best }
       } else if (marks.some((k) => k.includes('reps'))) {
-        const best = now.sets.filter((_, i) => marks[i].includes('reps')).at(-1)!
-        const beaten = repsToBeat(records.reps, best.weightKg)
+        const at = marks.findLastIndex((k) => k.includes('reps'))
+        const best = now.sets[at]
+        // a weight never lifted before today: the record it beat was set earlier in this workout
+        const beaten =
+          repsToBeat(records.reps, best.weightKg) ??
+          repsToBeat(now.sets.slice(0, at).reduce((list, s) => addRepsAt(list, s, 0), records.reps ?? []), best.weightKg)
         outcome.change = 'record'
         if (beaten) outcome.repsRecord = { before: { weightKg: beaten.weightKg, reps: beaten.reps }, now: best }
       } else {

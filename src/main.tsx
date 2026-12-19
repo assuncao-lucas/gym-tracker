@@ -6,6 +6,8 @@ import './index.css'
 import { PrefsProvider } from './prefs.tsx'
 import { RestTimerProvider } from './restTimer.tsx'
 import { SyncProvider } from './sync.tsx'
+import { SESSION_KEY } from './data/supabase.ts'
+import { restorePrefsFromSession } from './domain/syncedPrefs.ts'
 import { PrefsSync } from './prefsSync.tsx'
 import { OtherAccountPrompt } from './ui/AccountData.tsx'
 import { registerSW } from 'virtual:pwa-register'
@@ -26,6 +28,9 @@ const activateWaiting = registerSW({
     if (registration) connectUpdates(registration, () => activateWaiting(true))
   },
 })
+
+// the account's settings, if this phone's were lost or are older (before the first screen)
+restorePrefsFromSession(localStorage, SESSION_KEY)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

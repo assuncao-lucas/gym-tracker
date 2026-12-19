@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useAccount } from './accountContext'
 import { supabase } from './data/supabase'
 import {
+  localPrefsState,
   localPrefValues,
   PREFS_ACCOUNT_KEY,
   PREFS_CHANGED_EVENT,
@@ -9,7 +10,7 @@ import {
   PREFS_UPDATED_KEY,
   prefsDirection,
   readRemotePrefs,
-  SYNCED_PREF_KEYS,
+  storeRemotePrefs,
 } from './domain/syncedPrefs'
 
 /** After a setting changes, wait this long for more before sending (a theme is often tried twice). */
@@ -34,27 +35,19 @@ export function PrefsSync() {
       const updatedAt = Number(localStorage.getItem(PREFS_UPDATED_KEY)) || Date.now()
       const { error } = await client.auth.updateUser({ data: { prefs: { values: localPrefValues(localStorage), updatedAt } } })
       if (error || stopped) return // offline: sent at the next reconcile, as this phone's are newer
-      localStorage.setItem(PREFS_UPDATED_KEY, String(updatedAt))
       localStorage.setItem(PREFS_ACCOUNT_KEY, user.id)
+      // a setting changed while this was being sent keeps its newer time: its own push is on the way
+      if ((Number(localStorage.getItem(PREFS_UPDATED_KEY)) || 0) < updatedAt) localStorage.setItem(PREFS_UPDATED_KEY, String(updatedAt))
     }
 
     const reconcile = async () => {
       const { data, error } = await client.auth.getUser()
       if (error || stopped || data.user?.id !== user.id) return
       const remote = readRemotePrefs(data.user.user_metadata)
-      const local = {
-        updatedAt: Number(localStorage.getItem(PREFS_UPDATED_KEY)) || undefined,
-        account: localStorage.getItem(PREFS_ACCOUNT_KEY) ?? undefined,
-      }
-      const direction = prefsDirection(local, remote, user.id)
+      const direction = prefsDirection(localPrefsState(localStorage), remote, user.id)
       if (direction === 'push') await push()
       if (direction !== 'pull' || !remote) return
-      for (const key of SYNCED_PREF_KEYS) {
-        if (key in remote.values) localStorage.setItem(key, remote.values[key])
-        else localStorage.removeItem(key)
-      }
-      localStorage.setItem(PREFS_UPDATED_KEY, String(remote.updatedAt))
-      localStorage.setItem(PREFS_ACCOUNT_KEY, user.id)
+      storeRemotePrefs(localStorage, remote, user.id)
       window.dispatchEvent(new Event(PREFS_PULLED_EVENT))
     }
 

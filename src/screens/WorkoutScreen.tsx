@@ -13,9 +13,10 @@ import { NumberField } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
 import { ChevronIcon, DumbbellIcon, SwapIcon, SwapLabel, TrashIcon, TrashLabel } from '../ui/icons'
 import { Cat } from '../ui/Cat'
+import { CheckButton } from '../ui/CheckButton'
 import { Prescription } from '../ui/Prescription'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
-import { unlockAudio } from '../bell'
+import { playExerciseDone, playTick, unlockAudio } from '../bell'
 import { restSecondsAfter, restsAfter, roundDone, roundReady, supersetRounds } from '../domain/superset'
 import { askChoice, askConfirm } from '../dialog'
 import { blocksOf, doneToTop, exerciseDone, moveBlock, workoutDoneAfter } from '../domain/workoutOrder'
@@ -348,6 +349,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
       const next = new Set(collapsed)
       for (const b of blocks) if (isBlockDone(b) && !wasBlockDone(b)) next.add(b[0].id)
       setCollapsed(next)
+      playExerciseDone()
       const exercise = exerciseById.get(block[0].exerciseId)
       // the last one: no rest left to take, and the workout is ready to finish
       if (blocks.every(isBlockDone)) {
@@ -1162,6 +1164,7 @@ function SupersetCard({
       return
     }
     if (undoLocked(k) || (!wasDone && !roundReady(round))) return
+    playTick(!wasDone)
     // where the card is at the tap, before anything moves: the screen keeps it there if it finishes
     lastTick = { id: slotId, spot: screenSpot(slotId), at: Date.now() }
     const sets = round.parts.flatMap((p) => p.sets).filter((s) => (wasDone ? !s.pending : s.pending))
@@ -1288,19 +1291,16 @@ function SupersetCard({
                               <SetFields set={s} label={`${roundLabel} · ${names[j]}${s.drop ? ` · ${t('workout.drop')}` : ''}`} locked={tellBefore} />
                               {p === 0 && i === 0 && (
                                 <td rowSpan={rowCount} className="round-check">
-                                  <button
-                                    className={isDoneRound ? 'check-button checked' : tellBefore ? 'check-button locked' : 'check-button'}
-                                    aria-pressed={isDoneRound}
+                                  <CheckButton
+                                    checked={isDoneRound}
+                                    locked={!isDoneRound && !!tellBefore}
                                     aria-label={`${roundLabel}: ${t('workout.done')}`}
-                                    aria-disabled={tellBefore ? true : undefined}
                                     title={
                                       tellBefore ? t('workout.finishRoundFirst', { n: before! }) : undoLocked(k) ? t('workout.undoRoundInOrder') : undefined
                                     }
                                     disabled={undoLocked(k) || (!tellBefore && !isDoneRound && !roundReady(round))}
-                                    onClick={() => toggleRound(k)}
-                                  >
-                                    ✓
-                                  </button>
+                                    onToggle={() => toggleRound(k)}
+                                  />
                                 </td>
                               )}
                               <td>
@@ -1414,6 +1414,7 @@ function SetGroupRows({
     if (tellBefore) return tellBefore()
     // Ticking off a set with no reps makes no sense; leave it planned. And it goes in order.
     if (undoLocked || (!done && !ready)) return
+    playTick(!done)
     // where the card is at the tap, before anything moves: the screen keeps it there if it finishes
     lastTick = { id: main.workoutExerciseId, spot: screenSpot(main.workoutExerciseId), at: Date.now() }
     void repo.setManyDone(
@@ -1448,17 +1449,14 @@ function SetGroupRows({
             <SetFields set={set} label={label} locked={tellBefore} />
             {i === 0 && (
               <td rowSpan={group.length} className="group-check">
-                <button
-                  className={done ? 'check-button checked' : tellBefore ? 'check-button locked' : 'check-button'}
-                  aria-pressed={done}
+                <CheckButton
+                  checked={done}
+                  locked={!done && !!tellBefore}
                   aria-label={`${setLabel}: ${t('workout.done')}`}
-                  aria-disabled={tellBefore ? true : undefined}
                   title={tellBefore ? t('workout.finishSetFirst', { n: waitsFor! }) : undoLocked ? t('workout.undoInOrder') : undefined}
                   disabled={undoLocked || (!tellBefore && !done && !ready)}
-                  onClick={toggle}
-                >
-                  ✓
-                </button>
+                  onToggle={toggle}
+                />
               </td>
             )}
             <td>
