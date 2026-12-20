@@ -15,12 +15,12 @@ export type GymDB = Dexie & {
   syncState: EntityTable<{ key: string; value: unknown }, 'key'>
   /** Local only, never synced nor backed up: each exercise's start-screen digest (see statsCache). */
   exerciseStats: EntityTable<ExerciseDigest & { exerciseId: string }, 'exerciseId'>
-  /** Local only, never synced nor backed up: bike rides, with their routes (the owner's account only, see rides.ts). */
+  /** Bike rides, with their routes (the owner's account only, see ui/rides.ts). */
   rides: EntityTable<Ride, 'id'>
 }
 
 /** Local tables that sync to the server (see domain/syncRows). */
-export const SYNCED_TABLES = ['exercises', 'workouts', 'workoutExercises', 'sets', 'routines'] as const
+export const SYNCED_TABLES = ['exercises', 'workouts', 'workoutExercises', 'sets', 'routines', 'rides'] as const
 
 /**
  * Every write made by the app marks the record with `syncPending: 1` (an indexed field), so the
@@ -29,6 +29,9 @@ export const SYNCED_TABLES = ['exercises', 'workouts', 'workoutExercises', 'sets
  * backups and from rows sent to the server.
  */
 export const PENDING = 'syncPending'
+
+/** A ride is sent once finished: while it goes it is saved every few seconds, its whole route each time. */
+export const readyToSend = (record: object) => !('track' in record) || (record as Ride).finishedAt !== undefined
 
 const syncTransactions = new WeakSet<object>()
 
@@ -109,14 +112,18 @@ export function openDatabase(name = 'gym-tracker'): GymDB {
   })
   db.version(4).stores({ exerciseStats: 'exerciseId' })
   db.version(5).stores({ rides: 'id, startedAt' })
+  db.version(6)
+    .stores({ rides: 'id, startedAt, syncPending' })
+    // the rides from before they were synced
+    .upgrade((tx) => tx.table('rides').filter(readyToSend).modify({ [PENDING]: 1 }))
   for (const name of SYNCED_TABLES) {
     const table = db.table(name)
     table.hook('creating', (_key, obj: Record<string, unknown>, trans) => {
-      if (!madeBySync(trans)) obj[PENDING] = 1
+      if (!madeBySync(trans) && readyToSend(obj)) obj[PENDING] = 1
     })
-    table.hook('updating', (mods, _key, _obj, trans) => {
+    table.hook('updating', (mods, _key, obj, trans) => {
       // a write that only clears the marker (made by sync) must not set it again
-      if (madeBySync(trans) || PENDING in mods) return undefined
+      if (madeBySync(trans) || PENDING in mods || !readyToSend({ ...obj, ...mods })) return undefined
       return { [PENDING]: 1 }
     })
   }

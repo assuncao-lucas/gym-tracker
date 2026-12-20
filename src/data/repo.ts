@@ -1,6 +1,7 @@
 // All reads and writes of app data go through here, so the UI never touches Dexie
 // directly and the storage can be swapped (e.g. SQLite in a native app) later.
 import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
+import type { Ride } from '../domain/ride'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import { exerciseDigest, progressionsFromDigests, summarizeSessions, weekProgressFromDigests, weekRecordsFromDigests, type ExerciseDigest, type Progression, type Session, type SessionSummary, type WeekProgress, type WeekRecord } from '../domain/progress'
 import { addDays, plannedInWeek, startOfDay, startOfWeek } from '../domain/weekdays'
@@ -13,6 +14,8 @@ import { newId, withoutPending, type GymDB } from './db'
 import { clearDirty, dirtySnapshot } from './statsCache'
 
 const alive = <T extends { deletedAt?: number }>(r: T | undefined): r is T => !!r && !r.deletedAt
+/** A ride deleted for good: only its empty row is left. */
+const isErased = (r: Ride) => r.distanceM === 0 && r.track.length === 0
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order
 
 /**
@@ -295,6 +298,29 @@ export class Repo {
         await this.db.workouts.update(workoutId, { notes: undefined, updatedAt: now })
       }
     })
+  }
+
+  async deleteRide(rideId: string): Promise<void> {
+    const now = Date.now()
+    await this.db.rides.update(rideId, { deletedAt: now, updatedAt: now })
+  }
+
+  /** The bike rides in the trash, as deletedWorkouts. */
+  async deletedRides(since: number): Promise<Ride[]> {
+    return (await this.db.rides.toArray())
+      .filter((r) => r.deletedAt !== undefined && r.deletedAt >= since && !isErased(r))
+      .sort((a, b) => b.deletedAt! - a.deletedAt!)
+  }
+
+  async restoreRide(rideId: string): Promise<void> {
+    const ride = await this.db.rides.get(rideId)
+    if (ride?.deletedAt && !isErased(ride)) await this.db.rides.update(rideId, { deletedAt: undefined, updatedAt: Date.now() })
+  }
+
+  /** Deletes for good rides in the trash: the route and the numbers are erased, as purgeWorkouts. */
+  async purgeRides(rideIds: readonly string[]): Promise<void> {
+    const erased = { track: [], distanceM: 0, movingMs: 0, gapM: 0, updatedAt: Date.now() }
+    await this.db.rides.where('id').anyOf(rideIds).filter((r) => r.deletedAt !== undefined).modify(erased)
   }
 
   async workoutExercises(workoutId: string): Promise<WorkoutExercise[]> {

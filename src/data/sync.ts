@@ -12,7 +12,7 @@ import {
   type SyncTable,
 } from '../domain/syncRows'
 import type { Table } from 'dexie'
-import { addMissingBuiltins, PENDING, SYNCED_TABLES, syncTransaction, withoutPending, type GymDB } from './db'
+import { addMissingBuiltins, PENDING, readyToSend, SYNCED_TABLES, syncTransaction, withoutPending, type GymDB } from './db'
 import { markAll } from './statsCache'
 
 /** The server, reduced to what sync needs (Supabase in the app, an in-memory fake in tests). */
@@ -34,6 +34,9 @@ export class SyncError extends Error {
 }
 
 export const PAGE_SIZE = 500
+/** Rides carry their routes: tens of kB each. */
+const RIDES_PAGE_SIZE = 20
+const pageSize = (table: SyncTable) => (table === 'rides' ? RIDES_PAGE_SIZE : PAGE_SIZE)
 /** Pulls re-read this much before the saved cursor, for transactions that commit out of order. */
 const CURSOR_OVERLAP_MS = 60_000
 
@@ -47,15 +50,18 @@ export class SyncEngine {
   private readonly userId: string
   /** The account's e-mail, kept with the owner: another account signing in is told whose data it is. */
   private readonly email?: string
+  /** What this account syncs: not everyone has rides. */
+  private readonly tables: readonly SyncTable[]
 
-  constructor(db: GymDB, remote: Remote, userId: string, email?: string) {
+  constructor(db: GymDB, remote: Remote, userId: string, email?: string, tables: readonly SyncTable[] = SYNC_TABLE_NAMES) {
     this.db = db
     this.remote = remote
     this.userId = userId
     this.email = email
+    this.tables = tables
   }
 
-  /** A synced table, typed loosely: sync handles all five the same way. */
+  /** A synced table, typed loosely: sync handles them all the same way. */
   private table(name: SyncTable): Table<AnyRecord, string> {
     return this.db.table(name)
   }
@@ -72,8 +78,8 @@ export class SyncEngine {
       await this.markAllPending()
       pull = true
     }
-    if (pull) for (const table of SYNC_TABLE_NAMES) await this.pullTable(table)
-    for (const table of SYNC_TABLE_NAMES) await this.pushTable(table)
+    if (pull) for (const table of this.tables) await this.pullTable(table)
+    for (const table of this.tables) await this.pushTable(table)
     if (first) await this.setState('owner', this.userId)
     if (this.email && (await this.state<string>('ownerEmail')) !== this.email) await this.setState('ownerEmail', this.email)
     await this.setState('lastSyncAt', Date.now())
@@ -83,7 +89,7 @@ export class SyncEngine {
   /** How many local records are waiting to be sent. */
   async pendingCount(): Promise<number> {
     let n = 0
-    for (const table of SYNC_TABLE_NAMES) n += await this.table(table).where(PENDING).equals(1).count()
+    for (const table of this.tables) n += await this.table(table).where(PENDING).equals(1).count()
     return n
   }
 
@@ -95,8 +101,9 @@ export class SyncEngine {
     const cursorMs = cursor ? Date.parse(cursor) : NaN
     const since = Number.isFinite(cursorMs) ? new Date(cursorMs - CURSOR_OVERLAP_MS).toISOString() : null
     let newest = cursor
-    for (let offset = 0; ; offset += PAGE_SIZE) {
-      const rows = await this.remote.pull(SYNC_TABLES[table], since, offset, PAGE_SIZE)
+    const size = pageSize(table)
+    for (let offset = 0; ; offset += size) {
+      const rows = await this.remote.pull(SYNC_TABLES[table], since, offset, size)
       await syncTransaction(this.db, async () => {
         for (const row of rows) await this.applyRow(table, row)
         for (const row of rows) {
@@ -105,7 +112,7 @@ export class SyncEngine {
         }
         if (newest) await this.db.syncState.put({ key: cursorKey, value: newest })
       })
-      if (rows.length < PAGE_SIZE) break
+      if (rows.length < size) break
     }
   }
 
@@ -163,8 +170,9 @@ export class SyncEngine {
 
   private async pushTable(table: SyncTable): Promise<void> {
     const records = await this.table(table).where(PENDING).equals(1).toArray()
-    for (let i = 0; i < records.length; i += PAGE_SIZE) {
-      const batch = records.slice(i, i + PAGE_SIZE)
+    const size = pageSize(table)
+    for (let i = 0; i < records.length; i += size) {
+      const batch = records.slice(i, i + size)
       await this.remote.push(
         SYNC_TABLES[table],
         batch.map((r) => toRow(table, withoutPending(r), this.userId)),
@@ -183,7 +191,7 @@ export class SyncEngine {
 
   private async markAllPending(): Promise<void> {
     await syncTransaction(this.db, async () => {
-      for (const table of SYNC_TABLE_NAMES) await this.table(table).toCollection().modify({ [PENDING]: 1 })
+      for (const table of SYNC_TABLE_NAMES) await this.table(table).filter(readyToSend).modify({ [PENDING]: 1 })
     })
   }
 
@@ -219,7 +227,6 @@ export async function clearLocalData(db: GymDB): Promise<void> {
   })
   // clear() runs no hooks: the start screen's digests go with the data
   await db.exerciseStats.clear()
-  await db.rides.clear()
   markAll(db.name)
   await addMissingBuiltins(db)
 }

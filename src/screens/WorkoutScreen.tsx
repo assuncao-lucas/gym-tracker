@@ -52,7 +52,7 @@ export function WorkoutScreen() {
         celebrate
         onClose={() => {
           setFinishedRide(undefined)
-          openTab('home')
+          openTab('history')
         }}
       />
     )
@@ -66,7 +66,7 @@ export function WorkoutScreen() {
           celebrate
           onClose={() => {
             setFinished(undefined)
-            openTab('home')
+            openTab('history')
           }}
         />
       )}

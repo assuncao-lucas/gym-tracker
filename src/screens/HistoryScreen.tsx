@@ -14,8 +14,8 @@ import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { TrashSheet } from '../ui/TrashSheet'
 import { trashSince } from '../ui/trash'
-import { RideList, RideSummary } from '../ui/RideSummary'
-import { useFinishedRides } from '../ui/rides'
+import { RideCard, RideSummary } from '../ui/RideSummary'
+import { useFinishedRides, useRidesEnabled } from '../ui/rides'
 
 const NO_RECORDS = new Map<string, Set<string>>()
 
@@ -56,6 +56,7 @@ export function HistoryScreen() {
     return { workouts, records }
   }, [])
   const rides = useFinishedRides()
+  const ridesEnabled = useRidesEnabled()
   const [rideOpen, setRideOpen] = useState<string>()
   const [summaryOf, setSummaryOf] = useState<string>()
   // the day picked on the calendar; its workouts show below it, in place of the latest day's
@@ -65,7 +66,10 @@ export function HistoryScreen() {
   const [trashOpen, setTrashOpen] = useState(false)
   const headerSlot = useHeaderSlot()
   // the trash's button shows while it holds something
-  const inTrash = useLiveQuery(async () => (await repo.deletedWorkouts(trashSince(today))).length, [today], 0)
+  const inTrash = useLiveQuery(async () => {
+    const [workouts, deletedRides] = await Promise.all([repo.deletedWorkouts(trashSince(today)), ridesEnabled ? repo.deletedRides(trashSince(today)) : []])
+    return workouts.length + deletedRides.length
+  }, [today, ridesEnabled], 0)
   const records = data?.records ?? NO_RECORDS
   // finishedWorkouts() lists the newest first. The day shown: the one picked while it still has
   // workouts (they may be deleted), else the latest.
@@ -173,7 +177,9 @@ export function HistoryScreen() {
         <h2>{isLatest ? t(latestTitle) : selected !== undefined && prefs.date(selected)}</h2>
       </div>
       {shownDay && listed.map(card(shownDay.contents))}
-      {shownRides.length > 0 && <RideList rides={shownRides} when={prefs.time} onOpen={setRideOpen} />}
+      {shownRides.map((r) => (
+        <RideCard key={r.id} ride={r} onOpen={() => setRideOpen(r.id)} />
+      ))}
     </div>
   )
 }

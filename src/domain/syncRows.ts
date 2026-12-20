@@ -2,6 +2,7 @@
 // (supabase/migrations), plus the rule that decides which version of a record wins.
 import { parseTarget } from './backup'
 import { safeWeekdays } from './weekdays'
+import type { Ride, TrackPoint } from './ride'
 import type { Exercise, ExerciseTarget, MuscleGroup, Routine, SetEntry, Workout, WorkoutExercise } from './types'
 
 export interface SyncedRecords {
@@ -10,6 +11,7 @@ export interface SyncedRecords {
   workoutExercises: WorkoutExercise
   sets: SetEntry
   routines: Routine
+  rides: Ride
 }
 export type SyncTable = keyof SyncedRecords
 
@@ -20,6 +22,7 @@ export const SYNC_TABLES = {
   workoutExercises: 'workout_exercises',
   sets: 'sets',
   routines: 'routines',
+  rides: 'rides',
 } as const satisfies Record<SyncTable, string>
 
 export const SYNC_TABLE_NAMES = Object.keys(SYNC_TABLES) as SyncTable[]
@@ -77,6 +80,22 @@ export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId
     case 'routines': {
       const r = record as Routine
       return { ...common, name: r.name, exercise_ids: r.exerciseIds, targets: r.targets ?? null, supersets: r.supersets ?? null, imported_exercise_ids: r.importedExerciseIds ?? null, weekdays: r.weekdays ?? null, plan_until: r.planUntil ?? null, created_at: r.createdAt }
+    }
+    case 'rides': {
+      const r = record as Ride
+      return {
+        ...common,
+        started_at: r.startedAt,
+        finished_at: r.finishedAt ?? r.updatedAt,
+        paused_ms: Math.round(r.pausedMs),
+        distance_m: r.distanceM,
+        moving_ms: Math.round(r.movingMs),
+        gap_m: r.gapM,
+        track: r.track.map((stretch) =>
+          // five decimals are about a metre; seconds since the start are shorter than epoch ms
+          stretch.map(([lat, lon, at]) => [Number(lat.toFixed(5)), Number(lon.toFixed(5)), Math.round((at - r.startedAt) / 1000)]),
+        ),
+      }
     }
   }
 }
@@ -136,7 +155,31 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
         planUntil: optNum(row.plan_until),
         createdAt: num(row.created_at),
       })
+    case 'rides':
+      return clean<Ride>({
+        ...common,
+        startedAt: num(row.started_at),
+        finishedAt: num(row.finished_at),
+        pausedMs: num(row.paused_ms),
+        distanceM: num(row.distance_m),
+        movingMs: num(row.moving_ms),
+        gapM: num(row.gap_m),
+        track: safeTrack(row.track, num(row.started_at)),
+      })
   }
+}
+
+/** A route from a jsonb column; malformed places are dropped. */
+function safeTrack(value: unknown, startedAt: number): TrackPoint[][] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter(Array.isArray)
+    .map((stretch) =>
+      stretch
+        .filter((p): p is number[] => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))
+        .map(([lat, lon, seconds]): TrackPoint => [lat, lon, startedAt + seconds * 1000]),
+    )
+    .filter((stretch) => stretch.length > 0)
 }
 
 /** Supersets from a jsonb column: lists of exercise ids; anything else is dropped. */

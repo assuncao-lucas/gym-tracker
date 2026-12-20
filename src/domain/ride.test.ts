@@ -28,6 +28,28 @@ describe('RideRecorder', () => {
     expect(r.ride.movingMs).toBe(100_000)
   })
 
+  it('wandering far while still adds nothing when the phone says it is still', () => {
+    const r = recorder()
+    go(r, 0, 100, 0)
+    // up to 25 m away and back, over and over, as in a street between buildings
+    for (let s = 101; s <= 700; s++) r.add(fix(s, 500 + 25 * Math.sin(s / 15), { speed: 0.2, accuracy: 12 }))
+    expect(r.ride.distanceM).toBeCloseTo(500, -1)
+    expect(r.ride.movingMs).toBe(100_000)
+    go(r, 701, 800, 505)
+    expect(r.ride.distanceM).toBeCloseTo(1000, -1)
+  })
+
+  it('without the speed from the phone, still measures a ride, and no small wandering', () => {
+    const r = recorder()
+    for (let s = 0; s <= 200; s++) r.add(fix(s, s * 5))
+    expect(Math.abs(r.ride.distanceM - 1000)).toBeLessThan(15)
+    expect(r.ride.movingMs).toBeGreaterThan(195_000)
+    const { distanceM, movingMs } = r.ride
+    for (let s = 201; s <= 600; s++) r.add(fix(s, 1000 + 5 * Math.sin(s / 10), { accuracy: 10 }))
+    expect(r.ride.distanceM - distanceM).toBeLessThan(15)
+    expect(r.ride.movingMs - movingMs).toBeLessThan(5000)
+  })
+
   it('leaves out imprecise readings, jumps (also after a stop) and places from before the start', () => {
     const r = recorder()
     expect(r.add(fix(-60, 5000))).toBe(false)

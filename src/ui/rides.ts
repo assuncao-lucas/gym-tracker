@@ -16,7 +16,7 @@ export function useRidesEnabled(): boolean {
 export function useFinishedRides(): readonly Ride[] | undefined {
   const enabled = useRidesEnabled()
   return useLiveQuery(
-    async () => (enabled ? (await repo.db.rides.orderBy('startedAt').reverse().toArray()).filter((r) => r.finishedAt !== undefined) : NO_RIDES),
+    async () => (enabled ? (await repo.db.rides.orderBy('startedAt').reverse().toArray()).filter((r) => r.finishedAt !== undefined && !r.deletedAt) : NO_RIDES),
     [enabled],
   )
 }

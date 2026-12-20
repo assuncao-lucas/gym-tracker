@@ -19,6 +19,10 @@ const samples: { [T in SyncTable]: SyncedRecords[T][] } = {
     { id: 'r1', name: 'Treino A', exerciseIds: ['e1', 'e2'], createdAt: 1, updatedAt: 8 },
     { id: 'r2', name: 'Treino B', exerciseIds: ['e2'], weekdays: [1, 4], planUntil: 1767225600000, createdAt: 1, updatedAt: 9 },
   ],
+  rides: [
+    { id: 'b1', startedAt: 1000, finishedAt: 61000, pausedMs: 500, distanceM: 321.5, movingMs: 50000, gapM: 0, track: [[[-1.5, 2.25, 3000], [-1.50012, 2.25034, 9000]], [[-1.6, 2.3, 30000]]], updatedAt: 61000 },
+    { id: 'b2', startedAt: 1000, finishedAt: 61000, pausedMs: 0, distanceM: 0, movingMs: 0, gapM: 0, track: [], updatedAt: 70000, deletedAt: 65000 },
+  ],
 }
 
 describe('sync rows', () => {
@@ -48,6 +52,19 @@ describe('sync rows', () => {
     expect(remoteWins({ updatedAt: 1 }, { updatedAt: 2 })).toBe(true)
     expect(remoteWins({ updatedAt: 2 }, { updatedAt: 2 })).toBe(false)
     expect(remoteWins({ updatedAt: 3 }, { updatedAt: 2 })).toBe(false)
+  })
+})
+
+describe('rides on the server', () => {
+  it('whole milliseconds only, as the columns take, and a route short enough to send', () => {
+    const ride = { ...samples.rides[0], movingMs: 50000.4, track: [[[-1.123456789, 2.987654321, 3400] as const]] }
+    expect(toRow('rides', ride, 'u')).toMatchObject({ moving_ms: 50000, track: [[[-1.12346, 2.98765, 2]]] })
+  })
+
+  it('drops malformed places of a route', () => {
+    const row = { ...toRow('rides', samples.rides[0], 'u'), track: [[[1, 2, 3], [1, 'x', 3], null], 'no', []] }
+    expect(fromRow('rides', row as never).track).toEqual([[[1, 2, 4000]]])
+    expect(fromRow('rides', { ...row, track: null } as never).track).toEqual([])
   })
 })
 

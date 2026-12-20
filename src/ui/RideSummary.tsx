@@ -5,6 +5,7 @@ import { usePrefs } from '../prefsContext'
 import { BikeCat } from './Cat'
 import { Sheet } from './common'
 import { rideClock } from './rideClock'
+import { TrashIcon, TrashLabel } from './icons'
 import { useFinishedRides } from './rides'
 
 const [WIDTH, HEIGHT] = [320, 150]
@@ -20,7 +21,7 @@ export function RideSummary({ rideId, celebrate, onClose }: { rideId: string; ce
   const remove = async () => {
     if (!(await askConfirm(t('ride.confirmDelete'), { confirmLabel: t('common.delete') }))) return
     onClose()
-    await repo.db.rides.delete(ride.id)
+    await repo.deleteRide(ride.id)
   }
   return (
     <Sheet title={t(celebrate ? 'ride.done' : 'ride.title')} onClose={onClose}>
@@ -57,17 +58,50 @@ export function RideSummary({ rideId, celebrate, onClose }: { rideId: string; ce
         </dl>
         {isLongestRide(ride, rides) && <p className="ride-longest">★ {t('ride.longest')}</p>}
         {rideApproximate(ride) && <p className="muted small">{t('ride.approximate', { distance: num(ride.gapM / 1000, 1) })}</p>}
-        <p className="muted small">{t('ride.onlyHere')}</p>
         <button className="button primary large" onClick={onClose}>
           {t('common.close')}
         </button>
         {!celebrate && (
           <button className="button danger-text" onClick={() => void remove()}>
-            {t('ride.delete')}
+            <TrashLabel>{t('ride.delete')}</TrashLabel>
           </button>
         )}
       </div>
     </Sheet>
+  )
+}
+
+/** A ride in the history, as a workout's card: its numbers, a button to delete it and its summary. */
+export function RideCard({ ride, onOpen }: { ride: Ride; onOpen(): void }) {
+  const prefs = usePrefs()
+  const { t, num } = prefs
+  return (
+    <section className="card">
+      <div className="card-header">
+        <h2>🚲 {prefs.date(ride.startedAt)}</h2>
+        <div className="history-actions">
+          <button
+            className="icon-button danger-text"
+            onClick={async () => (await askConfirm(t('ride.confirmDelete'), { confirmLabel: t('common.delete') })) && void repo.deleteRide(ride.id)}
+            aria-label={t('ride.delete')}
+          >
+            <TrashIcon />
+          </button>
+        </div>
+      </div>
+      <p className="muted small">
+        {prefs.time(ride.startedAt)} ·{' '}
+        <span className="nowrap">
+          {rideApproximate(ride) && '≈ '}
+          {num(ride.distanceM / 1000, 2)} km
+        </span>{' '}
+        · <span className="nowrap">{t('history.duration', { minutes: Math.max(1, Math.round(ride.movingMs / 60000)) })}</span> ·{' '}
+        <span className="nowrap">{num(rideAverageKmh(ride), 1)} km/h</span>
+      </p>
+      <button className="button history-details" onClick={onOpen}>
+        {t('history.details')}
+      </button>
+    </section>
   )
 }
 

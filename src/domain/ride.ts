@@ -3,7 +3,7 @@
 /** A place the ride went through: latitude, longitude (degrees) and when (epoch ms). */
 export type TrackPoint = readonly [lat: number, lon: number, at: number]
 
-/** Kept on this phone only: the route tells where one lives. */
+/** Synced to its owner's account once finished. */
 export interface Ride {
   id: string
   startedAt: number
@@ -21,6 +21,8 @@ export interface Ride {
   track: TrackPoint[][]
   /** Last time it was saved: where a ride cut short by a closed app stopped. */
   updatedAt: number
+  /** In the trash since then. */
+  deletedAt?: number
 }
 
 /** One reading of the GPS. */
@@ -42,6 +44,8 @@ const MAX_SPEED = 30
 const MIN_SPEED = 0.8
 /** A shorter move (metres) is GPS noise: it waits until the bike is clearly elsewhere. */
 const MIN_STEP_M = 5
+/** The same when the phone does not tell the speed: then only the distance tells noise from moving. */
+const MIN_STEP_UNSURE_M = 12
 /** Longer than this without a good reading is a stretch without GPS. */
 export const GAP_MS = 10_000
 
@@ -65,6 +69,8 @@ export class RideRecorder {
   private anchor: Fix | undefined
   /** The last good reading, to tell jumps and stretches without GPS. */
   private last: Fix | undefined
+  /** Time since the anchor whose readings had no speed: moving or still, the next step tells. */
+  private unsureMs = 0
 
   /** Also picks up a ride the app was closed on: it goes on from the route's last place. */
   constructor(ride: Ride) {
@@ -79,18 +85,27 @@ export class RideRecorder {
     if (ride.pausedAt !== undefined || ride.finishedAt !== undefined) return false
     // a place the phone kept from before the start, or readings out of order
     if (fix.at < ride.startedAt || (last && fix.at <= last.at) || fix.accuracy > MAX_ACCURACY_M) return false
+    let gap = false
     if (last) {
       const ms = fix.at - last.at
       const metres = distanceBetween(last, fix)
       const speed = (metres / ms) * 1000
       if (speed > MAX_SPEED) return false
-      const gap = ms > GAP_MS
-      if ((gap ? speed : (fix.speed ?? speed)) >= MIN_SPEED) ride.movingMs += ms
+      gap = ms > GAP_MS
+      if (gap) ride.movingMs += speed >= MIN_SPEED ? ms : 0
+      else if (fix.speed === undefined) this.unsureMs += ms
+      else if (fix.speed >= MIN_SPEED) ride.movingMs += ms
       if (gap && metres > MIN_STEP_M) ride.gapM += metres
     }
     this.last = fix
     const step = this.anchor ? distanceBetween(this.anchor, fix) : 0
-    if (!this.anchor || step > Math.max(MIN_STEP_M, fix.accuracy / 2)) {
+    // Standing still, the GPS wanders, sometimes by tens of metres: nothing counts until the phone
+    // says it moves again (then from where it stopped).
+    const still = !gap && fix.speed !== undefined && fix.speed < MIN_SPEED
+    const least = fix.speed === undefined && !gap ? Math.max(MIN_STEP_UNSURE_M, fix.accuracy) : Math.max(MIN_STEP_M, fix.accuracy / 2)
+    if (!this.anchor || (!still && step > least)) {
+      if (this.anchor && (step / (fix.at - this.anchor.at)) * 1000 >= MIN_SPEED) ride.movingMs += this.unsureMs
+      this.unsureMs = 0
       ride.distanceM += step
       this.anchor = fix
       ride.track.at(-1)!.push([fix.lat, fix.lon, fix.at])
@@ -109,6 +124,7 @@ export class RideRecorder {
     ride.pausedMs += Math.max(0, now - ride.pausedAt)
     delete ride.pausedAt
     this.anchor = this.last = undefined
+    this.unsureMs = 0
     if (ride.track.at(-1)!.length > 0) ride.track.push([])
   }
 

@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Row } from '../domain/syncRows'
+import Dexie from 'dexie'
+import type { Ride } from '../domain/ride'
+import { SYNC_TABLE_NAMES, type Row } from '../domain/syncRows'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import { newId, openDatabase, PENDING } from './db'
 import { Repo } from './repo'
@@ -252,5 +254,88 @@ describe('SyncEngine', () => {
     await b.sync.run()
     expect(await b.repo.db.sets.count()).toBe(n)
     expect(await b.repo.db.sets.where(PENDING).equals(1).count()).toBe(0)
+  })
+
+  const ride = (fields: Partial<Ride> = {}): Ride => ({
+    id: 'ride', startedAt: 1000, finishedAt: 61000, pausedMs: 0, distanceM: 400, movingMs: 50000, gapM: 0,
+    track: [[[1, 2, 1000], [1.001, 2, 31000]]], updatedAt: 61000, ...fields,
+  })
+
+  it('a ride is sent once finished, not while it goes', async () => {
+    const a = device()
+    const going = ride({ finishedAt: undefined })
+    await a.repo.db.rides.put(going)
+    expect(await a.sync.pendingCount()).toBe(BUILTIN_EXERCISES.length)
+    await a.sync.run() // the first one, which sends everything else
+    await a.repo.db.rides.put({ ...going, distanceM: 500, updatedAt: 62000 })
+    expect(await a.sync.pendingCount()).toBe(0)
+    expect(server.rows('rides')).toEqual([])
+
+    await a.repo.db.rides.put(ride({ distanceM: 600, updatedAt: 63000 }))
+    expect(await a.sync.pendingCount()).toBe(1)
+    await a.sync.run({ pull: false })
+    const b = device()
+    await b.sync.run()
+    expect(await b.repo.db.rides.get('ride')).toEqual(ride({ distanceM: 600, updatedAt: 63000 }))
+  })
+
+  it('a ride goes to the trash, comes back, and is erased for good on every phone', async () => {
+    const a = device()
+    const b = device()
+    await a.repo.db.rides.put(ride())
+    await a.sync.run()
+    await b.sync.run()
+
+    await a.repo.deleteRide('ride')
+    await a.sync.run()
+    await b.sync.run()
+    expect((await b.repo.deletedRides(0)).map((r) => r.id)).toEqual(['ride'])
+    await tick()
+    await b.repo.restoreRide('ride')
+    expect((await b.repo.db.rides.get('ride'))!.deletedAt).toBeUndefined()
+    await b.repo.purgeRides(['ride']) // not in the trash: untouched
+    expect((await b.repo.db.rides.get('ride'))!.distanceM).toBe(400)
+    await b.sync.run()
+    await a.sync.run()
+    expect(await a.repo.deletedRides(0)).toEqual([])
+
+    await tick()
+    await a.repo.deleteRide('ride')
+    await tick()
+    await a.repo.purgeRides(['ride'])
+    expect(await a.repo.deletedRides(0)).toEqual([])
+    await a.sync.run()
+    await b.sync.run()
+    expect(server.rows('rides')[0]).toMatchObject({ track: [], distance_m: 0 })
+    expect(await b.repo.db.rides.get('ride')).toMatchObject({ track: [], distanceM: 0 })
+  })
+
+  it('an account without rides never asks the server for them', async () => {
+    const a = device()
+    await a.repo.db.rides.put(ride())
+    const asked = new Set<string>()
+    const remote = server.remote(USER)
+    const spy: Remote = {
+      pull: (table, ...rest) => (asked.add(table), remote.pull(table, ...rest)),
+      push: (table, rows) => (asked.add(table), remote.push(table, rows)),
+    }
+    const tables = SYNC_TABLE_NAMES.filter((t) => t !== 'rides')
+    const engine = new SyncEngine(a.repo.db, spy, USER, undefined, tables)
+    await engine.run()
+    expect(asked.has('rides')).toBe(false)
+    expect(await engine.pendingCount()).toBe(0)
+    // once it has them, what was recorded meanwhile is sent
+    await a.sync.run()
+    expect(server.rows('rides')).toHaveLength(1)
+  })
+
+  it('rides from before they were synced are sent after the update, but not one under way', async () => {
+    const name = `test-${newId()}`
+    const old = new Dexie(name)
+    old.version(5).stores({ rides: 'id, startedAt', exercises: 'id, builtinKey, syncPending' })
+    await old.table('rides').bulkAdd([ride(), ride({ id: 'going', finishedAt: undefined })])
+    old.close()
+    const db = openDatabase(name)
+    expect((await db.rides.where(PENDING).equals(1).toArray()).map((r) => r.id)).toEqual(['ride'])
   })
 })
