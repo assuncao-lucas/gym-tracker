@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { newId } from './data/db'
 import { repo } from './data/instance'
-import { newRide, RideRecorder, type Ride } from './domain/ride'
+import { newRide, RideRecorder, type Ride, type RideKind } from './domain/ride'
 
 /**
- * The bike ride in progress, outside React so it goes on recording in any tab. The GPS only works
+ * The ride (or run) in progress, outside React so it goes on recording in any tab. The GPS only works
  * while the app is open with the screen on (tested on the iPhone, 2026-12-19: not a single reading
  * while locked or in another app), so the screen is kept on. The ride is saved as it goes: closed
  * by the phone, the app picks it up on opening.
@@ -26,7 +26,7 @@ export interface RideState {
   speed?: number
   /** The phone does not let the app use the location. */
   denied: boolean
-  /** The screen ignores touches (in the basket) until unlocked. */
+  /** The screen ignores touches (in the basket, a pocket) until unlocked. */
   locked: boolean
   /** To be locked shortly: once the GPS works, after a countdown (RideScreen). */
   locking: boolean
@@ -131,9 +131,9 @@ export function setLocked(locked: boolean) {
 }
 
 /** Starts a ride, to be locked shortly with `protect`; from a tap, so the phone may ask for the location. */
-export async function startRide(protect: boolean): Promise<void> {
+export async function startRide(kind: RideKind, protect: boolean): Promise<void> {
   if (recorder) return
-  open(newRide(newId(), Date.now()), false)
+  open(newRide(newId(), Date.now(), kind), false)
   if (protect) emit({ locking: true })
   await save()
 }

@@ -1,11 +1,18 @@
-// A bike ride measured by GPS. Plain data and arithmetic: the phone's GPS is read in rideTracker.ts.
+// An outing measured by GPS, by bike or on foot: all of it is the same for both but the name, the
+// icon and the cat (and the records, each kind's own). Plain data and arithmetic: the phone's GPS is read in rideTracker.ts.
 
 /** A place the ride went through: latitude, longitude (degrees) and when (epoch ms). */
 export type TrackPoint = readonly [lat: number, lon: number, at: number]
 
+export const RIDE_KINDS = ['bike', 'run'] as const
+export type RideKind = (typeof RIDE_KINDS)[number]
+export const RIDE_ICON: Record<RideKind, string> = { bike: '🚲', run: '🏃' }
+
 /** Synced to its owner's account once finished. */
 export interface Ride {
   id: string
+  /** A run; absent on a bike ride (the first ones were saved before there were runs). */
+  kind?: 'run'
   startedAt: number
   finishedAt?: number
   /** Since when it is paused; absent while riding. */
@@ -38,11 +45,11 @@ export interface Fix {
 
 /** Worse readings than this (metres) are not used. */
 const MAX_ACCURACY_M = 30
-/** Faster than this (m/s) between two readings is the GPS jumping, not the bike. */
+/** Faster than this (m/s) between two readings is the GPS jumping. */
 const MAX_SPEED = 30
 /** Slower than this (m/s, about 3 km/h) is standing still. */
 const MIN_SPEED = 0.8
-/** A shorter move (metres) is GPS noise: it waits until the bike is clearly elsewhere. */
+/** A shorter move (metres) is GPS noise: it waits until one is clearly elsewhere. */
 const MIN_STEP_M = 5
 /** The same when the phone does not tell the speed: then only the distance tells noise from moving. */
 const MIN_STEP_UNSURE_M = 12
@@ -58,8 +65,10 @@ export function distanceBetween(a: Pick<Fix, 'lat' | 'lon'>, b: Pick<Fix, 'lat' 
   return 12_742_000 * Math.asin(Math.min(1, Math.sqrt(h)))
 }
 
-export function newRide(id: string, now: number): Ride {
-  return { id, startedAt: now, pausedMs: 0, distanceM: 0, movingMs: 0, gapM: 0, track: [[]], updatedAt: now }
+export const rideKind = (ride: Pick<Ride, 'kind'>): RideKind => ride.kind ?? 'bike'
+
+export function newRide(id: string, now: number, kind: RideKind = 'bike'): Ride {
+  return { id, ...(kind === 'run' && { kind }), startedAt: now, pausedMs: 0, distanceM: 0, movingMs: 0, gapM: 0, track: [[]], updatedAt: now }
 }
 
 /** Adds GPS readings to a ride (which it changes in place, as they come every second). */
@@ -152,9 +161,9 @@ export function rideApproximate(ride: Pick<Ride, 'distanceM' | 'gapM'>): boolean
   return ride.gapM > 100 && ride.gapM > ride.distanceM * 0.02
 }
 
-/** Whether a ride is longer than every earlier one (the first one has nothing to beat). */
+/** Whether a ride is longer than every earlier one of its kind (the first one has nothing to beat). */
 export function isLongestRide(ride: Ride, rides: readonly Ride[]): boolean {
-  const earlier = rides.filter((r) => r.id !== ride.id && r.startedAt < ride.startedAt)
+  const earlier = rides.filter((r) => r.id !== ride.id && r.kind === ride.kind && r.startedAt < ride.startedAt)
   return earlier.length > 0 && earlier.every((r) => r.distanceM < ride.distanceM)
 }
 

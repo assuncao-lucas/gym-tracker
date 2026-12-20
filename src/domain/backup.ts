@@ -205,6 +205,7 @@ function parseRide(r: Raw, where: string): Ride {
   if (!Array.isArray(track) || !track.every((stretch) => Array.isArray(stretch) && stretch.every(isPlace))) throw new BackupError('invalid', `${where}.track`)
   return {
     ...syncFields(r, where),
+    ...(r.kind === 'run' && { kind: 'run' }),
     startedAt: req(r, 'startedAt', isTime, where),
     finishedAt: req(r, 'finishedAt', isTime, where),
     pausedMs: req(r, 'pausedMs', amount, where),

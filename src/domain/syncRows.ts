@@ -2,7 +2,7 @@
 // (supabase/migrations), plus the rule that decides which version of a record wins.
 import { parseTarget } from './backup'
 import { safeWeekdays } from './weekdays'
-import type { Ride, TrackPoint } from './ride'
+import { rideKind, type Ride, type TrackPoint } from './ride'
 import type { Exercise, ExerciseTarget, MuscleGroup, Routine, SetEntry, Workout, WorkoutExercise } from './types'
 
 export interface SyncedRecords {
@@ -85,6 +85,7 @@ export function toRow(table: SyncTable, record: SyncedRecords[SyncTable], userId
       const r = record as Ride
       return {
         ...common,
+        kind: rideKind(r),
         started_at: r.startedAt,
         finished_at: r.finishedAt ?? r.updatedAt,
         paused_ms: Math.round(r.pausedMs),
@@ -158,6 +159,7 @@ export function fromRow(table: SyncTable, row: Row): SyncedRecords[SyncTable] {
     case 'rides':
       return clean<Ride>({
         ...common,
+        kind: row.kind === 'run' ? 'run' : undefined,
         startedAt: num(row.started_at),
         finishedAt: num(row.finished_at),
         pausedMs: num(row.paused_ms),

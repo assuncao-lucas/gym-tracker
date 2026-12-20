@@ -63,6 +63,12 @@ describe('parseBackup', () => {
     expect(parseBackup(JSON.stringify(old)).routines).toEqual([])
   })
 
+  it('keeps which rides are runs', () => {
+    const data = sample()
+    const back = parseBackup(JSON.stringify(makeBackup({ ...data, rides: [data.rides[0], { ...data.rides[0], id: 'run', kind: 'run' }] }, T, 'x')))
+    expect(back.rides.map((r) => r.kind)).toEqual([undefined, 'run'])
+  })
+
   it('reads a backup from before rides existed, and refuses a malformed route', () => {
     const old = makeBackup(sample(), T, '0.48.0') as unknown as Record<string, unknown>
     delete old.rides

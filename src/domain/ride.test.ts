@@ -115,6 +115,13 @@ describe('RideRecorder', () => {
 
 describe('isLongestRide', () => {
   const ride = (id: string, startedAt: number, distanceM: number) => ({ ...newRide(id, startedAt), distanceM })
+  it('a run is not measured against bike rides', () => {
+    const at = (id: string, startedAt: number, distanceM: number, kind: 'bike' | 'run') => ({ ...newRide(id, startedAt, kind), distanceM })
+    const rides = [at('a', 1, 20_000, 'bike'), at('b', 2, 4000, 'run'), at('c', 3, 5000, 'run')]
+    expect(isLongestRide(rides[1], rides)).toBe(false)
+    expect(isLongestRide(rides[2], rides)).toBe(true)
+  })
+
   it('compares with the earlier rides only, and the first one is none', () => {
     const [a, b, c] = [ride('a', 1, 5000), ride('b', 2, 8000), ride('c', 3, 9000)]
     expect(isLongestRide(a, [c, b, a])).toBe(false)

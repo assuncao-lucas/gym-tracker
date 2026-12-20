@@ -5,6 +5,7 @@ import { Sheet } from './common'
 import { TRASH_DAYS } from './trash'
 import { askConfirm } from '../dialog'
 import { TrashIcon } from './icons'
+import { RIDE_ICON, rideKind, type Ride } from '../domain/ride'
 import { useRidesEnabled } from './rides'
 
 /** The trash: workouts (and bike rides) deleted lately, each with what it held and a button to bring it back. */
@@ -43,9 +44,10 @@ export function TrashSheet({ since, onClose }: { since: number; onClose(): void 
     await repo.restoreRide(id)
     await closeIfEmpty()
   }
+  const purgeRide = (r: Ride) => t('trash.confirmPurgeRide', { kind: t(`ride.kind.${rideKind(r)}`).toLowerCase(), date: prefs.date(r.startedAt) })
   const emptyMessage = () => {
     if (data.rides.length === 0) return total === 1 ? t('trash.confirmEmptyOne') : t('trash.confirmEmpty', { count: total })
-    return total === 1 ? t('trash.confirmPurgeRide', { date: prefs.date(data.rides[0].startedAt) }) : t('trash.confirmEmptyItems', { count: total })
+    return total === 1 ? purgeRide(data.rides[0]) : t('trash.confirmEmptyItems', { count: total })
   }
   return (
     <Sheet title={t('trash.title')} onClose={onClose}>
@@ -102,7 +104,7 @@ export function TrashSheet({ since, onClose }: { since: number; onClose(): void 
                   {prefs.date(r.startedAt)} · {prefs.time(r.startedAt)}
                 </strong>
                 <span className="small">
-                  🚲 {t('ride.title')} · {num(r.distanceM / 1000, 2)} km
+                  {RIDE_ICON[rideKind(r)]} {t(`ride.kind.${rideKind(r)}`)} · {num(r.distanceM / 1000, 2)} km
                 </span>
                 <span className="muted small">{t('trash.deletedOn', { date: prefs.date(r.deletedAt!) })}</span>
               </div>
@@ -113,7 +115,7 @@ export function TrashSheet({ since, onClose }: { since: number; onClose(): void 
                 <button
                   className="icon-button danger-text"
                   aria-label={t('trash.purgeOne')}
-                  onClick={() => void purge([], [r.id], t('trash.confirmPurgeRide', { date: prefs.date(r.startedAt) }))}
+                  onClick={() => void purge([], [r.id], purgeRide(r))}
                 >
                   <TrashIcon />
                 </button>

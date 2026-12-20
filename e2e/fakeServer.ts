@@ -13,6 +13,8 @@ export class FakeServer {
   readonly email = 'e2e@example.com'
   readonly password = 'Uma-senha-123'
   offline = false
+  /** The owner's account, the only one with the Cardio tab. */
+  admin = false
   readonly unknown: string[] = []
   private readonly userId = '00000000-0000-4000-8000-000000000001'
   private readonly tables = new Map<string, Map<string, Row>>()
@@ -56,9 +58,11 @@ export class FakeServer {
       return reply(this.user())
     }
     if (path === '/auth/v1/logout') return route.fulfill({ status: 204, headers })
-    if (path === '/rest/v1/profiles') return this.single(reply, request.headers().accept, { status: 'approved', is_admin: false, terms_version: TERMS_VERSION })
+    if (path === '/rest/v1/profiles') return this.single(reply, request.headers().accept, { status: 'approved', is_admin: this.admin, terms_version: TERMS_VERSION })
 
-    const table = /^\/rest\/v1\/(exercises|workouts|workout_exercises|sets|routines)$/.exec(path)?.[1]
+    if (path === '/rest/v1/rpc/admin_accounts' && this.admin) return reply([])
+
+    const table = /^\/rest\/v1\/(exercises|workouts|workout_exercises|sets|routines|rides)$/.exec(path)?.[1]
     if (table && method === 'GET') {
       const since = url.searchParams.get('server_updated_at')?.replace('gt.', '')
       const offset = Number(url.searchParams.get('offset') ?? 0)

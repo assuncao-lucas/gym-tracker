@@ -9,6 +9,7 @@ import { restoreRide, useRide } from './rideTracker'
 import { rideElapsedMs } from './domain/ride'
 import { ExerciseProgressScreen } from './screens/ExerciseProgressScreen'
 import { ExercisesScreen } from './screens/ExercisesScreen'
+import { CardioScreen } from './screens/CardioScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { WeekScreen } from './screens/WeekScreen'
@@ -23,10 +24,12 @@ import { takeUpdateResult } from './update'
 import { CrashBoundary } from './ui/CrashBoundary'
 import { DialogHost } from './ui/DialogHost'
 import { setHeaderSlot } from './ui/headerSlot'
+import { useRidesEnabled } from './ui/rides'
 
 const TABS = [
   { id: 'home', label: 'tab.home', Screen: HomeScreen },
   { id: 'workout', label: 'tab.workout', Screen: WorkoutScreen },
+  { id: 'cardio', label: 'tab.cardio', Screen: CardioScreen },
   { id: 'history', label: 'tab.history', Screen: HistoryScreen },
   { id: 'exercises', label: 'tab.exercises', Screen: ExercisesScreen },
   { id: 'settings', label: 'tab.settings', Screen: SettingsScreen },
@@ -42,7 +45,10 @@ export default function App() {
   const [exerciseId, setExerciseId] = useState<string | null>(null)
   // The week summed up over the current tab, under an exercise opened from it.
   const [weekFrom, setWeekFrom] = useState<number | null>(null)
-  const current = TABS.find((x) => x.id === tab)!
+  const ridesEnabled = useRidesEnabled()
+  const riding = useRide() !== null
+  const tabs = TABS.filter((x) => x.id !== 'cardio' || ridesEnabled || riding)
+  const current = tabs.find((x) => x.id === tab) ?? TABS[0]
   const [touring, setTouring] = useState(false)
 
   const startTour = useCallback(() => {
@@ -58,16 +64,14 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [])
 
-  // Opening the app with a workout running goes straight back to it.
+  // Opening the app with a ride or a run going goes straight back to it: the phone closed the app on
+  // it, and it must go on recording. And so with a workout.
   useEffect(() => {
-    if (updated) return
-    void repo.activeWorkout().then((active) => active && setTab('workout'))
+    void (async () => {
+      if (await restoreRide()) setTab('cardio')
+      else if (!updated && (await repo.activeWorkout())) setTab('workout')
+    })()
   }, [updated])
-
-  // ...and so with a bike ride: the phone closed the app on it, and it must go on recording.
-  useEffect(() => {
-    void restoreRide().then((found) => found && setTab('workout'))
-  }, [])
 
   useEffect(() => {
     if (!showUpdated) return
@@ -128,7 +132,7 @@ export default function App() {
               <div className="header-slot" ref={setHeaderSlot} />
             </header>
             <main className="app-main">
-              <CrashBoundary key={tab} where={tab}>
+              <CrashBoundary key={current.id} where={current.id}>
                 <current.Screen />
               </CrashBoundary>
             </main>
@@ -141,12 +145,12 @@ export default function App() {
         )}
         <RestTimerBar onWorkoutTab={tab === 'workout' && !exerciseId} />
         <nav className="tab-bar">
-          {TABS.map((x) => (
+          {tabs.map((x) => (
             <button
               key={x.id}
               data-tour={`tab-${x.id}`}
-              className={x.id === tab && !exerciseId && weekFrom === null ? 'tab selected' : 'tab'}
-              aria-current={x.id === tab ? 'page' : undefined}
+              className={x.id === current.id && !exerciseId && weekFrom === null ? 'tab selected' : 'tab'}
+              aria-current={x.id === current.id ? 'page' : undefined}
               onClick={() => {
                 setTab(x.id)
                 setExerciseId(null)
@@ -158,7 +162,8 @@ export default function App() {
             >
               <span className="tab-icon-wrap">
                 <TabIcon tab={x.id} />
-                {x.id === 'workout' && <RunningBadge />}
+                {x.id === 'workout' && <WorkoutBadge />}
+                {x.id === 'cardio' && <CardioBadge />}
               </span>
               {t(x.label)}
             </button>
@@ -174,19 +179,24 @@ export default function App() {
   )
 }
 
-/** On the Workout tab while a workout runs: its minutes so far, so a workout left open is noticed. */
-function RunningBadge() {
+/** On the Workout tab while a workout runs, so one left open is noticed. */
+function WorkoutBadge() {
   const workout = useLiveQuery(() => repo.activeWorkout(), [])
+  return workout ? <MinutesBadge elapsed={(now) => now - workout.startedAt} /> : null
+}
+
+/** The same on the Cardio tab. */
+function CardioBadge() {
   const ride = useRide()?.ride
-  const running = workout !== undefined || ride !== undefined
+  return ride ? <MinutesBadge elapsed={(now) => rideElapsedMs(ride, now)} /> : null
+}
+
+/** The minutes so far. */
+function MinutesBadge({ elapsed }: { elapsed(now: number): number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!running) return
     const tick = setInterval(() => setNow(Date.now()), 15000)
     return () => clearInterval(tick)
-  }, [running])
-  if (ride) return <span className="tab-badge">{Math.floor(rideElapsedMs(ride, now) / 60000)}'</span>
-  if (!workout) return null
-  const minutes = Math.max(0, Math.floor((Math.max(now, workout.startedAt) - workout.startedAt) / 60000))
-  return <span className="tab-badge">{minutes}'</span>
+  }, [])
+  return <span className="tab-badge">{Math.max(0, Math.floor(elapsed(now) / 60000))}'</span>
 }

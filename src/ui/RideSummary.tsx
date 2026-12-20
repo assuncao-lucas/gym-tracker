@@ -1,8 +1,8 @@
 import { repo } from '../data/instance'
 import { askConfirm } from '../dialog'
-import { isLongestRide, rideApproximate, rideAverageKmh, routeDrawing, type Ride } from '../domain/ride'
+import { isLongestRide, RIDE_ICON, rideApproximate, rideAverageKmh, rideKind, routeDrawing, type Ride } from '../domain/ride'
 import { usePrefs } from '../prefsContext'
-import { BikeCat } from './Cat'
+import { CardioCat } from './Cat'
 import { Sheet } from './common'
 import { rideClock } from './rideClock'
 import { TrashIcon, TrashLabel } from './icons'
@@ -10,23 +10,26 @@ import { useFinishedRides } from './rides'
 
 const [WIDTH, HEIGHT] = [320, 150]
 
-/** A finished ride: its route, distance, time moving and average speed (`celebrate`: just finished). */
+/** A finished ride or run: its route, distance, time moving and average speed (`celebrate`: just finished). */
 export function RideSummary({ rideId, celebrate, onClose }: { rideId: string; celebrate?: boolean; onClose(): void }) {
   const prefs = usePrefs()
   const { t, num } = prefs
   const rides = useFinishedRides()
   const ride = rides?.find((r) => r.id === rideId)
   if (!rides || !ride) return null
+  const kind = rideKind(ride)
+  const kindName = t(`ride.kind.${kind}`)
+  const name = { kind: kindName.toLowerCase() }
   const route = routeDrawing(ride.track, WIDTH, HEIGHT, 14)
   const remove = async () => {
-    if (!(await askConfirm(t('ride.confirmDelete'), { confirmLabel: t('common.delete') }))) return
+    if (!(await askConfirm(t('ride.confirmDelete', name), { confirmLabel: t('common.delete') }))) return
     onClose()
     await repo.deleteRide(ride.id)
   }
   return (
-    <Sheet title={t(celebrate ? 'ride.done' : 'ride.title')} onClose={onClose}>
+    <Sheet title={celebrate ? t('ride.done', { kind: kindName }) : kindName} onClose={onClose}>
       <div className="ride-summary">
-        {celebrate && <BikeCat cat={prefs.cat} className="ride-cat" />}
+        {celebrate && <CardioCat cat={prefs.cat} kind={kind} className="ride-cat" />}
         <p className="muted small">
           {prefs.date(ride.startedAt)} · {prefs.time(ride.startedAt)}
         </p>
@@ -56,14 +59,14 @@ export function RideSummary({ rideId, celebrate, onClose }: { rideId: string; ce
             </dd>
           </div>
         </dl>
-        {isLongestRide(ride, rides) && <p className="ride-longest">★ {t('ride.longest')}</p>}
+        {isLongestRide(ride, rides) && <p className="ride-longest">★ {t('ride.longest', name)}</p>}
         {rideApproximate(ride) && <p className="muted small">{t('ride.approximate', { distance: num(ride.gapM / 1000, 1) })}</p>}
         <button className="button primary large" onClick={onClose}>
           {t('common.close')}
         </button>
         {!celebrate && (
           <button className="button danger-text" onClick={() => void remove()}>
-            <TrashLabel>{t('ride.delete')}</TrashLabel>
+            <TrashLabel>{t('ride.delete', name)}</TrashLabel>
           </button>
         )}
       </div>
@@ -75,15 +78,16 @@ export function RideSummary({ rideId, celebrate, onClose }: { rideId: string; ce
 export function RideCard({ ride, onOpen }: { ride: Ride; onOpen(): void }) {
   const prefs = usePrefs()
   const { t, num } = prefs
+  const name = { kind: t(`ride.kind.${rideKind(ride)}`).toLowerCase() }
   return (
     <section className="card">
       <div className="card-header">
-        <h2>🚲 {prefs.date(ride.startedAt)}</h2>
+        <h2>{RIDE_ICON[rideKind(ride)]} {prefs.date(ride.startedAt)}</h2>
         <div className="history-actions">
           <button
             className="icon-button danger-text"
-            onClick={async () => (await askConfirm(t('ride.confirmDelete'), { confirmLabel: t('common.delete') })) && void repo.deleteRide(ride.id)}
-            aria-label={t('ride.delete')}
+            onClick={async () => (await askConfirm(t('ride.confirmDelete', name), { confirmLabel: t('common.delete') })) && void repo.deleteRide(ride.id)}
+            aria-label={t('ride.delete', name)}
           >
             <TrashIcon />
           </button>
@@ -114,7 +118,7 @@ export function RideList({ rides, when, onOpen }: { rides: readonly Ride[]; when
         <li key={r.id}>
           <button onClick={() => onOpen(r.id)}>
             <span>
-              🚲 {rideApproximate(r) && '≈ '}
+              {RIDE_ICON[rideKind(r)]} {rideApproximate(r) && '≈ '}
               {num(r.distanceM / 1000, 2)} km
               <span className="summary-sets">
                 {when(r.startedAt)} · <span className="nowrap">{t('history.duration', { minutes: Math.max(1, Math.round(r.movingMs / 60000)) })}</span> · <span className="nowrap">{num(rideAverageKmh(r), 1)} km/h</span>

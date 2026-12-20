@@ -8,7 +8,7 @@ export interface TrainedDay {
   record: boolean
   /** Whether each of the day's workouts, earliest first, set a record. */
   records: readonly boolean[]
-  /** Bike rides, marked by a ring after the workouts' dots. */
+  /** Rides and runs, marked by a ring after the workouts' dots. */
   rides?: number
 }
 
@@ -143,7 +143,7 @@ export function MonthCalendar({
         </span>
         {anyRides && (
           <span>
-            <span className="calendar-ride" aria-hidden="true" /> {t('ride.title')}
+            <span className="calendar-ride" aria-hidden="true" /> {t('tab.cardio')}
           </span>
         )}
       </p>

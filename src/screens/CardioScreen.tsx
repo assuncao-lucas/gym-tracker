@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { repo } from '../data/instance'
 import { askConfirm } from '../dialog'
-import { GAP_MS, rideAverageKmh, rideElapsedMs } from '../domain/ride'
+import { GAP_MS, RIDE_ICON, RIDE_KINDS, rideAverageKmh, rideElapsedMs, rideKind, type RideKind } from '../domain/ride'
+import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
-import { discardRide, finishRide, pauseRide, resumeRide, retryGps, setLocked, startRide, type RideState } from '../rideTracker'
-import { BikeCat } from '../ui/Cat'
-import { Sheet } from '../ui/common'
+import { discardRide, finishRide, pauseRide, resumeRide, retryGps, setLocked, startRide, useRide, type RideState } from '../rideTracker'
+import { CardioCat } from '../ui/Cat'
 import { rideClock } from '../ui/rideClock'
+import { RideSummary } from '../ui/RideSummary'
 
+const KIND_KEY = 'gym-tracker.cardioKind'
 const PROTECT_KEY = 'gym-tracker.rideProtect'
 /** How long the button is held to unlock the screen (the fill in .ride-hold takes as long). */
 const UNLOCK_MS = 1500
@@ -18,47 +18,79 @@ const LOCK_AFTER_S = 5
 /** How long the locked screen stays bright, from locking or a touch; then it dims. */
 const BRIGHT_MS = 8000
 
-/** Before a ride: how the phone is carried, and Start. */
-export function RideStart({ onClose }: { onClose(): void }) {
-  const { t, cat } = usePrefs()
-  const [protect, setProtect] = useState(() => localStorage.getItem(PROTECT_KEY) !== '0')
+/** The Cardio tab: a bike ride or a run, all the same but the cat and the names. */
+export function CardioScreen() {
+  const ride = useRide()
+  const { openTab } = useNav()
+  const [finished, setFinished] = useState<string>()
+  if (ride) return <RideScreen state={ride} onFinished={setFinished} />
   return (
-    <Sheet title={t('ride.title')} onClose={onClose}>
-      <div className="ride-start">
-        <BikeCat cat={cat} paused className="ride-cat" />
-        <label className="checkbox setting-check">
-          <input
-            type="checkbox"
-            checked={protect}
-            onChange={(e) => {
-              setProtect(e.target.checked)
-              localStorage.setItem(PROTECT_KEY, e.target.checked ? '1' : '0')
-            }}
-          />
-          {t('ride.protect')}
-        </label>
-        <p className="muted small">{t('ride.protectHint')}</p>
-        <p className="muted small">{t('ride.gpsHint')}</p>
-        <button
-          className="button primary large"
-          onClick={() => {
-            void startRide(protect)
-            onClose()
+    <>
+      <RideStart />
+      {finished && (
+        <RideSummary
+          rideId={finished}
+          celebrate
+          onClose={() => {
+            setFinished(undefined)
+            openTab('history')
           }}
-        >
-          {t('ride.start')}
-        </button>
-      </div>
-    </Sheet>
+        />
+      )}
+    </>
   )
 }
 
-/** The ride in progress, in the Workout tab. */
-export function RideScreen({ state, onFinished }: { state: RideState; onFinished(rideId: string): void }) {
+/** Before it: which kind, how the phone is carried, and Start. */
+function RideStart() {
+  const { t, cat } = usePrefs()
+  const [kind, setKind] = useState<RideKind>(() => (localStorage.getItem(KIND_KEY) === 'run' ? 'run' : 'bike'))
+  const [protect, setProtect] = useState(() => localStorage.getItem(PROTECT_KEY) !== '0')
+  return (
+    <div className="ride-start">
+      <div className="segmented" role="group" aria-label={t('ride.kinds')}>
+        {RIDE_KINDS.map((k) => (
+          <button
+            key={k}
+            className={k === kind ? 'selected' : undefined}
+            aria-pressed={k === kind}
+            onClick={() => {
+              setKind(k)
+              localStorage.setItem(KIND_KEY, k)
+            }}
+          >
+            {RIDE_ICON[k]} {t(`ride.kind.${k}`)}
+          </button>
+        ))}
+      </div>
+      <CardioCat cat={cat} kind={kind} paused className="ride-cat" />
+      <button className="button primary large" onClick={() => void startRide(kind, protect)}>
+        {t('ride.start')}
+      </button>
+      <label className="checkbox setting-check">
+        <input
+          type="checkbox"
+          checked={protect}
+          onChange={(e) => {
+            setProtect(e.target.checked)
+            localStorage.setItem(PROTECT_KEY, e.target.checked ? '1' : '0')
+          }}
+        />
+        {t('ride.protect')}
+      </label>
+      <p className="muted small">{t('ride.protectHint')}</p>
+      <p className="muted small">{t('ride.gpsHint')}</p>
+    </div>
+  )
+}
+
+/** The one in progress. */
+function RideScreen({ state, onFinished }: { state: RideState; onFinished(rideId: string): void }) {
   const { t, num, cat } = usePrefs()
   const { ride } = state
+  const kind = rideKind(ride)
+  const name = { kind: t(`ride.kind.${kind}`).toLowerCase() }
   const paused = ride.pausedAt !== undefined
-  const workoutOpen = useLiveQuery(async () => (await repo.activeWorkout()) !== undefined, [], false)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (paused) return
@@ -74,20 +106,20 @@ export function RideScreen({ state, onFinished }: { state: RideState; onFinished
 
   const finish = async () => {
     if (ride.distanceM === 0) {
-      if (await askConfirm(t('ride.confirmEmpty'), { confirmLabel: t('common.discard') })) await discardRide()
+      if (await askConfirm(t('ride.confirmEmpty', name), { confirmLabel: t('common.discard') })) await discardRide()
       return
     }
-    if (!(await askConfirm(t('ride.confirmFinish'), { confirmLabel: t('ride.finish') }))) return
+    if (!(await askConfirm(t('ride.confirmFinish', name), { confirmLabel: t('ride.finish') }))) return
     const id = await finishRide()
     if (id) onFinished(id)
   }
 
-  if (state.locked) return <LockedRide km={km} time={time} gps={t(gpsText[gps])} />
+  if (state.locked) return <LockedRide kind={kind} km={km} time={time} gps={t(gpsText[gps])} />
   const locking = state.locking && !paused && gps !== 'denied'
   return (
     <div className="ride">
       {locking && <LockNotice ready={measuring} />}
-      <BikeCat cat={cat} paused={paused} className="ride-cat" />
+      <CardioCat cat={cat} kind={kind} paused={paused} className="ride-cat" />
       <p className="ride-distance">
         {km} <small>km</small>
       </p>
@@ -130,7 +162,6 @@ export function RideScreen({ state, onFinished }: { state: RideState; onFinished
           {t('ride.protect')}
         </button>
       )}
-      {workoutOpen && <p className="muted small center">{t('ride.workoutWaiting')}</p>}
     </div>
   )
 }
@@ -163,10 +194,10 @@ function LockNotice({ ready }: { ready: boolean }) {
 }
 
 /**
- * Over the whole app, on black (an iPhone's screen spends less on it): the cat still pedals, but only
+ * Over the whole app, on black (an iPhone's screen spends less on it): the cat goes on, but only
  * a long hold does anything. It dims after a moment; a touch brightens it, showing how to unlock.
  */
-function LockedRide({ km, time, gps }: { km: string; time: string; gps: string }) {
+function LockedRide({ kind, km, time, gps }: { kind: RideKind; km: string; time: string; gps: string }) {
   const { t, cat } = usePrefs()
   const [bright, setBright] = useState(true)
   const [touches, setTouches] = useState(0)
@@ -191,7 +222,7 @@ function LockedRide({ km, time, gps }: { km: string; time: string; gps: string }
       }}
     >
       <p className="ride-locked-title">🔒 {t('ride.locked')}</p>
-      <BikeCat cat={cat} className="ride-cat" />
+      <CardioCat cat={cat} kind={kind} className="ride-cat" />
       <p className="ride-distance">
         {km} <small>km</small>
       </p>

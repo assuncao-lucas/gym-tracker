@@ -42,7 +42,7 @@ export function WeekProgressLine() {
   if (records > 0) parts.push(t(records === 1 ? 'progress.week.records.one' : 'progress.week.records', { count: records }))
 
   const rides = (allRides ?? []).filter((r) => r.startedAt >= progress.from && r.startedAt < addDays(progress.from, 7)).length
-  if (rides > 0) parts.push(t(rides === 1 ? 'ride.count.one' : 'ride.count', { count: rides }))
+  if (rides > 0) parts.push(t('ride.count', { count: rides }))
 
   return (
     <button className="week-progress" onClick={() => openWeek(progress.from)}>

@@ -56,6 +56,15 @@ describe('sync rows', () => {
 })
 
 describe('rides on the server', () => {
+  it('tells a run from a bike ride, as those from before there were runs are', () => {
+    const ride = samples.rides[0]
+    expect(toRow('rides', ride, 'u').kind).toBe('bike')
+    const run = toRow('rides', { ...ride, kind: 'run' }, 'u')
+    expect(run.kind).toBe('run')
+    expect(fromRow('rides', run as never).kind).toBe('run')
+    expect('kind' in fromRow('rides', { ...run, kind: undefined } as never)).toBe(false)
+  })
+
   it('whole milliseconds only, as the columns take, and a route short enough to send', () => {
     const ride = { ...samples.rides[0], movingMs: 50000.4, track: [[[-1.123456789, 2.987654321, 3400] as const]] }
     expect(toRow('rides', ride, 'u')).toMatchObject({ moving_ms: 50000, track: [[[-1.12346, 2.98765, 2]]] })

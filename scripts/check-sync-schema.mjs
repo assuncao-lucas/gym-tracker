@@ -116,12 +116,18 @@ const nobody = createClient(url, key, opts)
     workout_exercises: { ...common, workout_id: 'w', exercise_id: 'e', sort_order: 0 },
     sets: { ...common, workout_id: 'w', workout_exercise_id: 'we', exercise_id: 'e', sort_order: 0, weight_kg: 82.5, reps: 8, pending: true, created_at: now },
     routines: { ...common, name: 'Treino A', exercise_ids: ['e1', 'e2'], created_at: now },
-    rides: { ...common, started_at: now, finished_at: now + 600_000, paused_ms: 0, distance_m: 2500.5, moving_ms: 580_000, gap_m: 0, track: [[[0.00001, 0.00002, 0], [0.0001, 0.0002, 12]]] },
+    rides: { ...common, kind: 'run', started_at: now, finished_at: now + 600_000, paused_ms: 0, distance_m: 2500.5, moving_ms: 580_000, gap_m: 0, track: [[[0.00001, 0.00002, 0], [0.0001, 0.0002, 12]]] },
   }
   for (const [table, row] of Object.entries(rows)) {
     const { error } = await a.client.from(table).insert(row)
     check(`${table}: a row can be added`, !error, error?.message)
   }
+
+  // runs are rides of their own kind (20261220150000_rides_kind.sql)
+  const { data: kinds } = await a.client.from('rides').select('kind').eq('user_id', a.userId).maybeSingle()
+  check('rides: a run keeps its kind', kinds?.kind === 'run', JSON.stringify(kinds))
+  const { error: noKind } = await a.client.from('rides').insert({ ...rows.rides, id: `${id}-swim`, kind: 'swim' })
+  check('rides: no other kind is taken', !!noKind)
 
   // rides (20261220120000_rides.sql) tell where one goes: check the table's own access rules
   const ride = { ...rows.rides, updated_at: now + 1000 }

@@ -4902,16 +4902,16 @@ textarea {
 .merge-about { margin-bottom: 0; }
 .merge-pick { margin-top: 8px; }
 
-/* ---- bike ride ------------------------------------------------------------ */
+/* ---- cardio --------------------------------------------------------------- */
 
-.bike-tyre, .bike-spokes, .bike-frame, .bike-bar, .bike-road, .bike-wind { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bike-tyre, .bike-spokes, .bike-frame, .bike-bar, .cardio-road, .cardio-wind { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .bike-tyre { stroke: var(--iron); stroke-width: 3.6; }
 .bike-spokes { stroke: var(--iron-bar); stroke-width: 0.8; }
 .bike-frame { stroke: var(--accent); stroke-width: 3.6; }
 .bike-bar { stroke: var(--iron-bar); stroke-width: 2.6; }
-.bike-road { stroke: var(--border); stroke-width: 1.6; stroke-dasharray: 14 10; }
-.bike-wind { stroke: var(--muted); stroke-width: 1.4; opacity: 0; }
-.bike-helmet { fill: var(--accent); }
+.cardio-road { stroke: var(--border); stroke-width: 1.6; stroke-dasharray: 14 10; }
+.cardio-wind { stroke: var(--muted); stroke-width: 1.4; opacity: 0; }
+.cardio-gear { fill: var(--accent); }
 
 .ride, .ride-start, .ride-summary { display: grid; gap: 14px; }
 .ride p, .ride-start p, .ride-summary p { margin: 0; }
@@ -4940,7 +4940,7 @@ textarea {
   align-items: center;
   gap: 12px;
   padding: calc(env(safe-area-inset-top) + 5vh) 24px calc(env(safe-area-inset-bottom) + 48px);
-  /* greys that show on black; the bike and the helmet keep the theme's colour */
+  /* greys that show on black; the bike, the helmet and the trainers keep the theme's colour */
   --iron: #8a8a95;
   --iron-bar: #b4b4bd;
   --border: #3a3a42;

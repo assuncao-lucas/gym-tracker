@@ -7,6 +7,8 @@ const PATHS: Record<TabId, ReactNode> = {
   // a house
   home: <path d="M3.5 11 12 4l8.5 7M6 9.2V20h4.5v-5.5h3V20H18V9.2" />,
   workout: DUMBBELL,
+  // a heartbeat
+  cardio: <path d="M2.5 12.5h4l2.5-6.5 4.5 12.5 2.8-6h5.2" />,
   // a calendar
   history: (
     <>

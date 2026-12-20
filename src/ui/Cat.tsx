@@ -2,7 +2,8 @@ import { useId, useState, type ReactNode } from 'react'
 import type { CatId } from '../cats'
 import { SNACK } from './snack'
 import { costumeOn, type Costume as CostumeName } from '../domain/holidays'
-import { FAR_LEG, NEAR_LEG, PEDALS } from './bikeLegs'
+import type { RideKind } from '../domain/ride'
+import { PEDALLING, PEDALS, RUNNING } from './catLegs'
 
 /**
  * The app's mascot, in the coat of one of four real cats. Each coat is the same drawing with its own
@@ -43,8 +44,8 @@ interface Coat {
   girth?: number
   lift: Marks
   sleep: Marks
-  /** Markings on the body leaning over the handlebar (BikeCat), along it: back up, chest to the right. */
-  bike: ReactNode
+  /** Markings on the body leaning forward (CardioCat), along it: back up, chest to the right. */
+  leaning: ReactNode
 }
 
 const stripes = (d: string, color: string, width = 2.2) => (
@@ -82,7 +83,7 @@ const ORANGE: Coat = {
     body: stripes('M58 60 q4 6 2 12 M70 59 q4 7 2 14 M82 63 q3 6 1 12', GINGER_STRIPE, 2.4),
     tail: stripes('M70 92 l1 4.5 M80 91.5 l1 4.5', GINGER_STRIPE, 2),
   },
-  bike: stripes('M55 40.5 l1.4 6 M63 38.8 l.6 6.4 M71 39 l-.4 6', GINGER_STRIPE),
+  leaning: stripes('M55 40.5 l1.4 6 M63 38.8 l.6 6.4 M71 39 l-.4 6', GINGER_STRIPE),
 }
 
 /* ---- the tortoiseshell: near-black with caramel mottling, yellow-green eyes ---------------------- */
@@ -142,7 +143,7 @@ const TORTIE: Coat = {
     ),
     tail: <ellipse cx="66" cy="95" rx="6" ry="2.6" fill={CARAMEL} />,
   },
-  bike: (
+  leaning: (
     <>
       <ellipse cx="56" cy="45" rx="8" ry="5" transform="rotate(-15 56 45)" fill={CARAMEL} />
       <ellipse cx="76" cy="58" rx="8" ry="6" fill={RUST} />
@@ -244,7 +245,7 @@ const WHITE_TABBY: Coat = {
     ),
     tail: stripes('M70 92 l1 4.5 M80 91.5 l1 4.5', TABBY_STRIPE, 2),
   },
-  bike: (
+  leaning: (
     <>
       <ellipse cx="62" cy="41" rx="20" ry="8" fill={TABBY} />
       {stripes('M53 39 l1.4 6 M62 37.6 l.6 6.4 M71 38.4 l-.4 6', TABBY_STRIPE, 2)}
@@ -306,7 +307,7 @@ const DILUTE: Coat = {
       </>
     ),
   },
-  bike: (
+  leaning: (
     <>
       <ellipse cx="62" cy="41" rx="21" ry="8.5" fill={FAWN} />
       <ellipse cx="53" cy="43" rx="5.5" ry="4" fill={TAUPE} />
@@ -804,54 +805,119 @@ function Snack({ coat, at }: { coat: Coat; at: number }) {
   )
 }
 
-/** A turn of the pedals, in seconds. */
-const PEDAL_S = 1.1
-const BIKE_TAIL = 'M47 62 C32 64 28 50 36 42 C40 38 44 42 41 46'
-const BIKE_TAIL_UP = 'M47 62 C30 60 24 52 30 42 C33 37 38 40 36 45'
+/** A turn of the pedals, or two steps of a run, in seconds. */
+const TURN_S = { bike: 1.1, run: 0.72 }
+const CARDIO_TAIL = 'M47 62 C32 64 28 50 36 42 C40 38 44 42 41 46'
+const CARDIO_TAIL_UP = 'M47 62 C30 60 24 52 30 42 C33 37 38 40 36 45'
 const REAR = 32
 const FRONT = 110
-/** A leg with its foot on the ground, while paused. */
-const STANDING = { d: 'M61 64 Q70 84 56 104', foot: '58 110' }
+/** Where the body, the head and the tail (drawn as on the bike) go; running, more upright. */
+const CARDIO_POSE = {
+  bike: { body: 'rotate(-38 67 54)', head: 'translate(90 33)', tail: undefined },
+  run: { body: 'translate(-6 4) rotate(-64 67 54)', head: 'translate(79 30)', tail: 'translate(0 11)' },
+}
+/** The legs while paused: on the bike, the near foot on the ground and the far one on its pedal. */
+const STANDING = {
+  bike: { near: { d: 'M61 64 Q70 84 56 104', foot: '58 110', tilt: 0 }, far: undefined },
+  run: { near: { d: 'M55 76 Q57 92 52 106', foot: '53 109', tilt: 0 }, far: { d: 'M57 76 Q65 92 65 106', foot: '66 109', tilt: 0 } },
+}
+/** A runner's arm: back, forward, and down while paused; `wrist` is the forearm's angle. */
+const ARM = {
+  back: { d: 'M68 50 Q49 55 58 69', hand: '58 69', wrist: 58 },
+  forward: { d: 'M68 50 Q68 69 87 58', hand: '87 58', wrist: -30 },
+  down: { d: 'M68 50 Q62 62 69 72', hand: '69 72', wrist: 55 },
+}
+/** The near wrist's smartwatch, behind a paw at the origin, the forearm coming from the left. */
+const WATCH = (
+  <g transform="translate(-7 0)">
+    <path d="M-1.7 -3.9 h3.4 v7.8 h-3.4 Z" className="cardio-gear" />
+    <rect x="-3.2" y="-3" width="6.4" height="6" rx="1.6" fill="#1d2129" stroke="#c9ced8" strokeWidth="0.8" />
+    <path d="M-2 .3 h1 l.8 -1.6 1 2.8 .6 -1.2 h.8" fill="none" stroke="#5fe08a" strokeWidth="0.7" strokeLinejoin="round" />
+  </g>
+)
 
 /**
- * The cat on its bike, with a helmet and a basket (its bottle and protein bar in it): pedalling, or (`paused`) with a foot on the
- * ground. The helmet takes the place of a holiday's costume.
+ * The cat doing cardio: on its bike, with a helmet and a basket (its bottle and protein bar in it),
+ * or running, with trainers and a headband. `paused`: standing. What it wears takes the place of a
+ * holiday's costume.
  */
-export function BikeCat({ cat, paused, className }: { cat: CatId; paused?: boolean; className?: string }) {
+export function CardioCat({ cat, kind, paused, className }: { cat: CatId; kind: RideKind; paused?: boolean; className?: string }) {
   const id = useId()
   const coat = COATS[cat]
   const still = paused || prefersReducedMotion()
+  const onBike = kind === 'bike'
+  const turnS = TURN_S[kind]
+  const pose = CARDIO_POSE[kind]
+  const legs = onBike ? PEDALLING : RUNNING
   const loop = (seconds: number) => ({ dur: `${seconds}s`, begin: '0.01s', repeatCount: 'indefinite' })
   const spin = (seconds: number) =>
     !still && <animateTransform attributeName="transform" type="rotate" from="0" to="360" {...loop(seconds)} />
-  const bob = !still && <animateTransform attributeName="transform" type="translate" values="0 0;0 -1;0 0" {...loop(PEDAL_S / 2)} />
+  const bob = !still && (
+    <animateTransform attributeName="transform" type="translate" values={onBike ? '0 0;0 -1;0 0' : '0 0.6;0 -2;0 0.6'} {...loop(turnS / 2)} />
+  )
 
   /** Outline first (pale coats), then the limb, then a shade on the far one. */
-  const limb = (turn: typeof NEAR_LEG, far: boolean) => {
-    const standing = paused && !far
-    const layers = [
-      coat.outline && { stroke: coat.outline, strokeWidth: 9.8 },
-      { stroke: coat.limb, strokeWidth: 8 },
-      far && { stroke: '#000', strokeWidth: 8, strokeOpacity: 0.14 },
-    ]
+  const line = (d: string, width: number, far: boolean, moves?: readonly string[]) =>
+    [
+      coat.outline && { stroke: coat.outline, strokeWidth: width + 1.8 },
+      { stroke: coat.limb, strokeWidth: width },
+      far && { stroke: '#000', strokeWidth: width, strokeOpacity: 0.14 },
+    ].map(
+      (layer, i) =>
+        layer && (
+          <path key={i} d={d} fill="none" strokeLinecap="round" strokeLinejoin="round" {...layer}>
+            {!still && moves && <animate attributeName="d" values={moves.join(';')} {...loop(turnS)} />}
+          </path>
+        ),
+    )
+
+  const leg = (side: 'near' | 'far') => {
+    const steps = legs[side]
+    const standing = paused ? STANDING[kind][side] : undefined
+    const at = standing ?? steps[0]
     return (
       <>
-        {layers.map(
-          (layer, i) =>
-            layer && (
-              <path key={i} d={standing ? STANDING.d : turn[0].d} fill="none" strokeLinecap="round" strokeLinejoin="round" {...layer}>
-                {!still && <animate attributeName="d" values={turn.map((s) => s.d).join(';')} {...loop(PEDAL_S)} />}
-              </path>
-            ),
-        )}
-        <g transform={`translate(${standing ? STANDING.foot : turn[0].foot})`}>
-          {!still && <animateTransform attributeName="transform" type="translate" values={turn.map((s) => s.foot).join(';')} {...loop(PEDAL_S)} />}
-          {!standing && <rect x="-5" width="10" height="2.4" rx="1.2" className="cat-iron" />}
-          <ellipse cx="1" cy="-2" rx={standing ? 7 : 5.6} ry={standing ? 3.6 : 3.2} fill={coat.paw} {...edge(coat, 1)} />
+        {line(at.d, 8, side === 'far', steps.map((s) => s.d))}
+        <g transform={`translate(${at.foot})`}>
+          {!still && <animateTransform attributeName="transform" type="translate" values={steps.map((s) => s.foot).join(';')} {...loop(turnS)} />}
+          {onBike ? (
+            <>
+              {!standing && <rect x="-5" width="10" height="2.4" rx="1.2" className="cat-iron" />}
+              <ellipse cx="1" cy="-2" rx={standing ? 7 : 5.6} ry={standing ? 3.6 : 3.2} fill={coat.paw} {...edge(coat, 1)} />
+            </>
+          ) : (
+            <g>
+              {!still && <animateTransform attributeName="transform" type="rotate" values={steps.map((s) => s.tilt.toFixed(0)).join(';')} {...loop(turnS)} />}
+              <path d="M-5.4 1 V-5 Q-2 -6.6 1 -5.4 Q4 -3 8 -2.6 Q9.6 -1.6 9.4 1 Z" className="cardio-gear" />
+              <path d="M-5.6 1.2 H9.4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+            </g>
+          )}
         </g>
       </>
     )
   }
+
+  /** A runner's arms go against the legs. */
+  const arm = (far: boolean) => {
+    const [from, to] = far ? [ARM.forward, ARM.back] : [ARM.back, ARM.forward]
+    const at = paused ? ARM.down : from
+    return (
+      <g transform={far ? 'translate(3 0)' : undefined}>
+        {line(at.d, 7, far, [from.d, to.d, from.d])}
+        <g transform={`translate(${at.hand})`}>
+          {!still && <animateTransform attributeName="transform" type="translate" values={`${from.hand};${to.hand};${from.hand}`} {...loop(turnS)} />}
+          <circle r="4.4" fill={coat.paw} {...edge(coat, 1)} />
+          {!far && (
+            <g transform={`rotate(${at.wrist})`}>
+              {!still && <animateTransform attributeName="transform" type="rotate" values={`${from.wrist};${to.wrist};${from.wrist}`} {...loop(turnS)} />}
+              {WATCH}
+            </g>
+          )}
+        </g>
+      </g>
+    )
+  }
+
   const wheel = (x: number) => (
     <g transform={`translate(${x} 92)`}>
       <circle r="18" className="bike-tyre" />
@@ -863,28 +929,8 @@ export function BikeCat({ cat, paused, className }: { cat: CatId; paused?: boole
     </g>
   )
 
-  return (
-    <svg className={className} viewBox="-2 2 138 114" aria-hidden="true">
-      <clipPath id={`${id}body`}>
-        <ellipse cx="67" cy="54" rx="23" ry={15.5 * (coat.girth ?? 1)} />
-      </clipPath>
-      {!still &&
-        [
-          [6, 34, 14, 0],
-          [0, 52, 12, 0.5],
-          [8, 70, 9, 0.9],
-        ].map(([x, y, length, begin]) => (
-          <path key={y} d={`M${x} ${y} h${length}`} className="bike-wind">
-            <animate attributeName="opacity" values="0;.8;0" dur="1.2s" begin={`${begin}s`} repeatCount="indefinite" />
-            <animateTransform attributeName="transform" type="translate" values="10 0;-10 0" dur="1.2s" begin={`${begin}s`} repeatCount="indefinite" />
-          </path>
-        ))}
-      <path d="M-30 111.8 H170" className="bike-road">
-        {!still && <animate attributeName="stroke-dashoffset" from="0" to="48" {...loop(PEDAL_S)} />}
-      </path>
-      {wheel(REAR)}
-      {wheel(FRONT)}
-      {limb(FAR_LEG, true)}
+  const bike = onBike && (
+    <>
       <path d="M98 63 Q102 72 110 92 M32 92 L68 90 L56 70 Z M56 70 L99 66 L68 90" className="bike-frame" />
       <path d="M56 72 L54.5 67" className="bike-bar" />
       {/* the basket, with a water bottle and a protein bar standing in it */}
@@ -904,43 +950,95 @@ export function BikeCat({ cat, paused, className }: { cat: CatId; paused?: boole
       <g transform={`translate(${PEDALS.x} ${PEDALS.y})`}>
         <circle r="4.6" className="cat-iron" />
         <g>
-          {spin(PEDAL_S)}
+          {spin(turnS)}
           <path d={`M${-PEDALS.crank} 0 H${PEDALS.crank}`} className="bike-bar" />
         </g>
       </g>
       <path d="M98 66 L96.5 57 Q98 54 104 56" className="bike-bar" />
+    </>
+  )
+
+  return (
+    <svg className={className} viewBox="-2 2 138 114" aria-hidden="true">
+      <clipPath id={`${id}body`}>
+        <ellipse cx="67" cy="54" rx="23" ry={15.5 * (coat.girth ?? 1)} />
+      </clipPath>
+      {!still &&
+        [
+          [6, 34, 14, 0],
+          [0, 52, 12, 0.5],
+          [8, 70, 9, 0.9],
+        ].map(([x, y, length, begin]) => (
+          <path key={y} d={`M${x} ${y} h${length}`} className="cardio-wind">
+            <animate attributeName="opacity" values="0;.8;0" dur="1.2s" begin={`${begin}s`} repeatCount="indefinite" />
+            <animateTransform attributeName="transform" type="translate" values="10 0;-10 0" dur="1.2s" begin={`${begin}s`} repeatCount="indefinite" />
+          </path>
+        ))}
+      <path d="M-30 111.8 H170" className="cardio-road">
+        {!still && <animate attributeName="stroke-dashoffset" from="0" to="48" {...loop(turnS)} />}
+      </path>
+      {onBike && (
+        <>
+          {wheel(REAR)}
+          {wheel(FRONT)}
+        </>
+      )}
+      {!onBike && (
+        <g>
+          {bob}
+          {arm(true)}
+        </g>
+      )}
+      {leg('far')}
+      {bike}
       <g>
         {bob}
-        {[coat.outline && { stroke: coat.outline, strokeWidth: 7.8 }, { stroke: coat.tail ?? coat.limb, strokeWidth: 6 }].map(
-          (layer, i) =>
-            layer && (
-              <path key={i} d={BIKE_TAIL} fill="none" strokeLinecap="round" {...layer}>
-                {!still && <animate attributeName="d" values={`${BIKE_TAIL};${BIKE_TAIL_UP};${BIKE_TAIL}`} {...loop(1.6)} />}
-              </path>
-            ),
-        )}
-        <path d="M45 66 q9 -4 19 0 q-1 3.6 -9 3.4 q-9 0 -10 -3.4 Z" className="cat-iron" />
-        <g transform="rotate(-38 67 54)">
+        <g transform={pose.tail}>
+          {[coat.outline && { stroke: coat.outline, strokeWidth: 7.8 }, { stroke: coat.tail ?? coat.limb, strokeWidth: 6 }].map(
+            (layer, i) =>
+              layer && (
+                <path key={i} d={CARDIO_TAIL} fill="none" strokeLinecap="round" {...layer}>
+                  {!still && <animate attributeName="d" values={`${CARDIO_TAIL};${CARDIO_TAIL_UP};${CARDIO_TAIL}`} {...loop(1.6)} />}
+                </path>
+              ),
+          )}
+        </g>
+        {onBike && <path d="M45 66 q9 -4 19 0 q-1 3.6 -9 3.4 q-9 0 -10 -3.4 Z" className="cat-iron" />}
+        <g transform={pose.body}>
           <ellipse cx="67" cy="54" rx="23" ry={15.5 * (coat.girth ?? 1)} fill={coat.fur} {...edge(coat)} />
           <g clipPath={`url(#${id}body)`}>
             <ellipse cx="69" cy="61" rx="15" ry="7.5" fill={coat.belly} />
-            {coat.bike}
+            {coat.leaning}
           </g>
         </g>
       </g>
-      {limb(NEAR_LEG, false)}
+      {leg('near')}
       <g>
         {bob}
-        <g transform="translate(90 33) rotate(4) scale(.86) translate(-60 -42)">
+        <g transform={`${pose.head} rotate(4) scale(.86) translate(-60 -42)`}>
           <UprightHead coat={coat} clip={`${id}head`} />
-          <path d="M40.5 36 C40 19 50 14.5 60 14.5 C70 14.5 80 19 79.5 36 Q60 28 40.5 36 Z" className="bike-helmet" />
-          <path d="M52 18.5 Q50 24 50.5 30 M60 16.5 V29 M68 18.5 Q70 24 69.5 30" fill="none" stroke="#fff" strokeOpacity="0.75" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M41.5 37 Q44 54 55 58.4 M78.5 37 Q76 54 65 58.4" fill="none" stroke={cat === 'tortie' ? '#9aa1ad' : '#3a3f4a'} strokeWidth="1.1" />
+          {onBike ? (
+            <>
+              <path d="M40.5 36 C40 19 50 14.5 60 14.5 C70 14.5 80 19 79.5 36 Q60 28 40.5 36 Z" className="cardio-gear" />
+              <path d="M52 18.5 Q50 24 50.5 30 M60 16.5 V29 M68 18.5 Q70 24 69.5 30" fill="none" stroke="#fff" strokeOpacity="0.75" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M41.5 37 Q44 54 55 58.4 M78.5 37 Q76 54 65 58.4" fill="none" stroke={cat === 'tortie' ? '#9aa1ad' : '#3a3f4a'} strokeWidth="1.1" />
+            </>
+          ) : (
+            <>
+              <path d="M41.2 35.6 Q42.4 31.6 44.8 29 Q60 23.6 75.2 29 Q77.6 31.6 78.8 35.6 Q60 28.6 41.2 35.6 Z" className="cardio-gear" />
+              <path d="M43.2 32.4 Q60 26.2 76.8 32.4" fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="1.4" />
+            </>
+          )}
         </g>
-        {[coat.outline && { stroke: coat.outline, strokeWidth: 8.8 }, { stroke: coat.limb, strokeWidth: 7 }].map(
-          (layer, i) => layer && <path key={i} d="M79 52 Q86 64 100 56.5" fill="none" strokeLinecap="round" {...layer} />,
+        {onBike ? (
+          <>
+            {line('M79 52 Q86 64 100 56.5', 7, false)}
+            <circle cx="101" cy="56" r="4.4" fill={coat.paw} {...edge(coat, 1)} />
+            <g transform="translate(101 56) rotate(-22)">{WATCH}</g>
+          </>
+        ) : (
+          arm(false)
         )}
-        <circle cx="101" cy="56" r="4.4" fill={coat.paw} {...edge(coat, 1)} />
       </g>
     </svg>
   )

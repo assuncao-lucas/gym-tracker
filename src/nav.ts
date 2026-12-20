@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-export type TabId = 'home' | 'workout' | 'history' | 'exercises' | 'settings'
+export type TabId = 'home' | 'workout' | 'cardio' | 'history' | 'exercises' | 'settings'
 
 export interface Nav {
   /** Shows the progress page of an exercise. */

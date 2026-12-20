@@ -17,7 +17,7 @@ export class Phone {
     await expect(this.page.getByRole('heading', { level: 1 })).toBeVisible()
   }
 
-  async tab(name: 'Início' | 'Treino' | 'Histórico' | 'Exercícios' | 'Ajustes'): Promise<void> {
+  async tab(name: 'Início' | 'Treino' | 'Cárdio' | 'Histórico' | 'Exercícios' | 'Ajustes'): Promise<void> {
     // while a workout runs, its minutes come before "Treino"
     await this.page.getByRole('navigation').getByRole('button', { name }).click()
     await expect(this.page.getByRole('heading', { level: 1, name })).toBeVisible()
