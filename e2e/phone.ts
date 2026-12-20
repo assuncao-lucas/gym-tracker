@@ -47,6 +47,15 @@ export class Phone {
     return this.page.locator('.exercise-slot').filter({ has: this.page.getByRole('heading', { name }) })
   }
 
+  /** Adds set `n`. A just added exercise is still scrolling into place: a tap that misses is made again, as a person would. */
+  async addSet(exercise: string, n: number): Promise<void> {
+    const card = this.exercise(exercise)
+    await expect(async () => {
+      if (!(await card.getByLabel(`Série ${n}: kg`).isVisible())) await card.getByRole('button', { name: 'Adicionar série' }).click()
+      await expect(card.getByLabel(`Série ${n}: kg`)).toBeVisible({ timeout: 3000 })
+    }).toPass({ timeout: 15_000 })
+  }
+
   /** Fills an open set and ticks it. */
   async logSet(exercise: string, n: number, kg: string, reps: string): Promise<void> {
     const card = this.exercise(exercise)

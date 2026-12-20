@@ -3,7 +3,7 @@ import { expect, test } from './phone.ts'
 test('logs a workout, finishes it and finds it in History', async ({ phone }) => {
   const { page } = phone
   await phone.startFreeWorkout('Supino reto com barra', 'Agachamento livre')
-  await phone.exercise('Supino reto com barra').getByRole('button', { name: 'Adicionar série' }).click()
+  await phone.addSet('Supino reto com barra', 2)
   await phone.logSet('Supino reto com barra', 1, '62,5', '8')
   await phone.logSet('Supino reto com barra', 2, '65', '6')
   await phone.logSet('Agachamento livre', 1, '100', '5')
@@ -21,7 +21,7 @@ test('logs a workout, finishes it and finds it in History', async ({ phone }) =>
 test('a workout under way survives closing the app, numbers typed included', async ({ phone }) => {
   const { page } = phone
   await phone.startFreeWorkout('Supino reto com barra')
-  await phone.button('+ Adicionar série').click()
+  await phone.addSet('Supino reto com barra', 2)
   await phone.logSet('Supino reto com barra', 1, '60', '10')
   await page.getByLabel('Série 2: kg').fill('70')
   await page.getByLabel('Série 2: reps').fill('7')

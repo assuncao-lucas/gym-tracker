@@ -64,7 +64,7 @@ function RideStart() {
           </button>
         ))}
       </div>
-      <CardioCat cat={cat} kind={kind} paused className="ride-cat" />
+      <CardioCat cat={cat} kind={kind} className="ride-cat" />
       <button className="button primary large" onClick={() => void startRide(kind, protect)}>
         {t('ride.start')}
       </button>
