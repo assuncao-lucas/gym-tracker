@@ -137,6 +137,7 @@ export function HomeScreen() {
           planned={routines.some((r) => planRuns(r, plan.dayStart))}
           onOpen={sheets.open}
           onStart={startRoutine}
+          onOpenTab={() => nav.openTab('workout')}
           onChoose={() => {
             showRoutinesNext()
             nav.openTab('workout')
@@ -226,6 +227,7 @@ function NextCard({
   planned,
   onOpen,
   onStart,
+  onOpenTab,
   onChoose,
   onFree,
   onOpenWorkout,
@@ -234,6 +236,9 @@ function NextCard({
   planned: boolean
   onOpen(routine: Routine): void
   onStart(id: string): void
+  /** The Workout tab, from its top. */
+  onOpenTab(): void
+  /** The Workout tab, down at its routines. */
   onChoose(): void
   onFree(): void
   onOpenWorkout(id: string): void
@@ -259,7 +264,7 @@ function NextCard({
       {plan.rows.length === 0 && (
         <>
           <p className="next-note">{t(planned ? 'home.restDay' : 'home.pick')}</p>
-          <button className={planned ? 'button large' : 'button primary large'} onClick={onChoose}>
+          <button className={planned ? 'button large' : 'button primary large'} onClick={onOpenTab}>
             {t('home.choose')}
           </button>
         </>

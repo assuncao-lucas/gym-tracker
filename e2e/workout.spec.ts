@@ -88,6 +88,12 @@ test('a routine is created, started and logged', async ({ phone }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Salvar', exact: true }).last().click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByText('Treino A').first()).toBeVisible()
+  // from Home, "Iniciar treino" opens the tab at its top
+  await phone.tab('Início')
+  await phone.button('Iniciar treino').click()
+  await expect(page.getByText('Treino A').first()).toBeVisible()
+  await page.waitForTimeout(300) // a scroll would come a moment later
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await phone.button(/^Iniciar/).first().click()
   await phone.button('Abrir Supino reto com barra').click()
   await phone.logSet('Supino reto com barra', 1, '50', '12')
