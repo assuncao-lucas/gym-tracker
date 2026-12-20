@@ -61,6 +61,10 @@ export class Phone {
     const card = this.exercise(exercise)
     await card.getByLabel(`Série ${n}: kg`).fill(kg)
     await card.getByLabel(`Série ${n}: reps`).fill(reps)
+    // a test is quicker than a finger: the ✓ only takes the tap once the reps are saved and drawn
+    const typed = { weightKg: Number(kg.replace(',', '.')), reps: Number(reps) }
+    await expect.poll(() => this.records('sets')).toContainEqual(expect.objectContaining(typed))
+    await this.page.waitForTimeout(150)
     await card.getByRole('button', { name: `Série ${n}: Feita` }).click()
   }
 
