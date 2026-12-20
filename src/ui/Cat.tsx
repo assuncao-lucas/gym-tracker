@@ -38,6 +38,8 @@ interface Coat {
   lid: string
   mouth: string
   whisker: string
+  /** The line around a pale paw, which a light page would swallow (else the coat's outline). */
+  pawOutline?: string
   /** A thin line around the coat, for one that would vanish into a light or a dark page. */
   outline?: string
   /** A chubby cat: how much wider its body is (and higher, lying down) than the others' (1). */
@@ -62,6 +64,7 @@ const ORANGE: Coat = {
   belly: '#fde9cf',
   abs: '#e3b88a',
   paw: '#fff4e6',
+  pawOutline: '#b9774a',
   nose: '#e8958b',
   iris: '#c3c77e',
   lid: INK,
@@ -179,6 +182,7 @@ const WHITE_TABBY: Coat = {
   belly: '#ffffff',
   abs: '#d9d1c7',
   paw: '#ffffff',
+  pawOutline: '#a3988a',
   nose: '#e8a08c',
   iris: '#b3bf4e',
   lid: INK,
@@ -267,6 +271,7 @@ const DILUTE: Coat = {
   belly: '#ffffff',
   abs: '#d9d1c7',
   paw: '#ffffff',
+  pawOutline: '#a3988a',
   nose: '#e4a796',
   iris: '#a8c6dc',
   lid: INK,
@@ -361,6 +366,7 @@ const LIFT = {
 
 /** Props that outline a shape for pale coats. */
 const edge = (coat: Coat, width = 1.2) => (coat.outline ? { stroke: coat.outline, strokeWidth: width } : {})
+const pawEdge = (coat: Coat) => ({ stroke: coat.pawOutline ?? coat.outline, strokeWidth: 1.1 })
 
 type Puff = readonly [x: number, y: number, r: number]
 
@@ -548,7 +554,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
             <Costume costume={costume} />
           </g>
         )}
-        <ellipse cx="48" cy="90" rx="7" ry="3.6" fill={coat.paw} {...edge(coat, 1)} />
+        <ellipse cx="48" cy="90" rx="7" ry="3.6" fill={coat.paw} {...pawEdge(coat)} />
         {/* its dumbbells on the floor, waiting (it picks them up when it wakes, see pickUp) */}
         {[99, 112].map((x) => (
           <g key={x} transform={`translate(${x} 93) scale(0.7)`}>
@@ -666,8 +672,8 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
         </g>
       </g>
       </g>
-      <ellipse cx="50" cy="93" rx="7" ry="4" fill={coat.paw} {...edge(coat, 1)} />
-      <ellipse cx="70" cy="93" rx="7" ry="4" fill={coat.paw} {...edge(coat, 1)} />
+      <ellipse cx="50" cy="93" rx="7" ry="4" fill={coat.paw} {...pawEdge(coat)} />
+      <ellipse cx="70" cy="93" rx="7" ry="4" fill={coat.paw} {...pawEdge(coat)} />
       {/* arms pressing a dumbbell in each paw */}
       {arms.map(([down, up], i) =>
         [coat.outline && { color: coat.outline, width: 8.8 }, { color: coat.limb, width: 7 }].map(
@@ -689,7 +695,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
             <use key={x} href={`#${id}db${side}`} x={x} y="12" />
           ))}
           {xs.map((x) => (
-            <circle key={x} cx={x} cy="12" r="4.6" fill={coat.paw} {...edge(coat, 1)} />
+            <circle key={x} cx={x} cy="12" r="4.6" fill={coat.paw} {...pawEdge(coat)} />
           ))}
         </g>
       ))}
@@ -883,13 +889,14 @@ export function CardioCat({ cat, kind, paused, className }: { cat: CatId; kind: 
           {onBike ? (
             <>
               {!standing && <rect x="-5" width="10" height="2.4" rx="1.2" className="cat-iron" />}
-              <ellipse cx="1" cy="-2" rx={standing ? 7 : 5.6} ry={standing ? 3.6 : 3.2} fill={coat.paw} {...edge(coat, 1)} />
+              <ellipse cx="1" cy="-2" rx={standing ? 7 : 5.6} ry={standing ? 3.6 : 3.2} fill={coat.paw} {...pawEdge(coat)} />
             </>
           ) : (
             <g>
               {!still && <animateTransform attributeName="transform" type="rotate" values={steps.map((s) => s.tilt.toFixed(0)).join(';')} {...loop(turnS)} />}
               <path d="M-5.4 1 V-5 Q-2 -6.6 1 -5.4 Q4 -3 8 -2.6 Q9.6 -1.6 9.4 1 Z" className="cardio-gear" />
-              <path d="M-5.6 1.2 H9.4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M-5.4 1.2 H9.2" stroke="#a3988a" strokeWidth="3" strokeLinecap="round" />
+              <path d="M-5.4 1.2 H9.2" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
             </g>
           )}
         </g>
@@ -906,7 +913,7 @@ export function CardioCat({ cat, kind, paused, className }: { cat: CatId; kind: 
         {line(at.d, 7, far, [from.d, to.d, from.d])}
         <g transform={`translate(${at.hand})`}>
           {!still && <animateTransform attributeName="transform" type="translate" values={`${from.hand};${to.hand};${from.hand}`} {...loop(turnS)} />}
-          <circle r="4.4" fill={coat.paw} {...edge(coat, 1)} />
+          <circle r="4.4" fill={coat.paw} {...pawEdge(coat)} />
           {!far && (
             <g transform={`rotate(${at.wrist})`}>
               {!still && <animateTransform attributeName="transform" type="rotate" values={`${from.wrist};${to.wrist};${from.wrist}`} {...loop(turnS)} />}
@@ -1033,7 +1040,7 @@ export function CardioCat({ cat, kind, paused, className }: { cat: CatId; kind: 
         {onBike ? (
           <>
             {line('M79 52 Q86 64 100 56.5', 7, false)}
-            <circle cx="101" cy="56" r="4.4" fill={coat.paw} {...edge(coat, 1)} />
+            <circle cx="101" cy="56" r="4.4" fill={coat.paw} {...pawEdge(coat)} />
           </>
         ) : (
           arm(false)
