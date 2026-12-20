@@ -8,6 +8,7 @@ import { discardRide, finishRide, pauseRide, resumeRide, retryGps, setLocked, st
 import { CardioCat } from '../ui/Cat'
 import { rideClock } from '../ui/rideClock'
 import { RideSummary } from '../ui/RideSummary'
+import { Speed } from '../ui/Speed'
 
 const KIND_KEY = 'gym-tracker.cardioKind'
 const PROTECT_KEY = 'gym-tracker.rideProtect'
@@ -130,15 +131,11 @@ function RideScreen({ state, onFinished }: { state: RideState; onFinished(rideId
         </div>
         <div>
           <dt>{t('ride.now')}</dt>
-          <dd>
-            {measuring && !paused && state.speed !== undefined ? num(state.speed * 3.6, 1) : '–'} <span className="summary-unit">km/h</span>
-          </dd>
+          <Speed kmh={measuring && !paused && state.speed !== undefined ? state.speed * 3.6 : undefined} />
         </div>
         <div>
           <dt>{t('ride.average')}</dt>
-          <dd>
-            {ride.movingMs > 0 ? num(rideAverageKmh(ride), 1) : '–'} <span className="summary-unit">km/h</span>
-          </dd>
+          <Speed kmh={ride.movingMs > 0 ? rideAverageKmh(ride) : undefined} />
         </div>
       </dl>
       <p className={paused ? 'ride-gps' : `ride-gps ${gps}`} role="status">

@@ -4,7 +4,8 @@ import { isLongestRide, RIDE_ICON, rideApproximate, rideAverageKmh, rideKind, ro
 import { usePrefs } from '../prefsContext'
 import { CardioCat } from './Cat'
 import { Sheet } from './common'
-import { rideClock } from './rideClock'
+import { rideClock, ridePace } from './rideClock'
+import { Speed } from './Speed'
 import { TrashIcon, TrashLabel } from './icons'
 import { useFinishedRides } from './rides'
 
@@ -54,9 +55,7 @@ export function RideSummary({ rideId, celebrate, onClose }: { rideId: string; ce
           </div>
           <div>
             <dt>{t('ride.average')}</dt>
-            <dd>
-              {num(rideAverageKmh(ride), 1)} <span className="summary-unit">km/h</span>
-            </dd>
+            <Speed kmh={rideAverageKmh(ride)} />
           </div>
         </dl>
         {isLongestRide(ride, rides) && <p className="ride-longest">★ {t('ride.longest', name)}</p>}
@@ -100,7 +99,7 @@ export function RideCard({ ride, onOpen }: { ride: Ride; onOpen(): void }) {
           {num(ride.distanceM / 1000, 2)} km
         </span>{' '}
         · <span className="nowrap">{t('history.duration', { minutes: Math.max(1, Math.round(ride.movingMs / 60000)) })}</span> ·{' '}
-        <span className="nowrap">{num(rideAverageKmh(ride), 1)} km/h</span>
+        <span className="nowrap">{num(rideAverageKmh(ride), 1)} km/h</span> · <span className="nowrap">{ridePace(rideAverageKmh(ride))} min/km</span>
       </p>
       <button className="button history-details" onClick={onOpen}>
         {t('history.details')}
@@ -121,7 +120,7 @@ export function RideList({ rides, when, onOpen }: { rides: readonly Ride[]; when
               {RIDE_ICON[rideKind(r)]} {rideApproximate(r) && '≈ '}
               {num(r.distanceM / 1000, 2)} km
               <span className="summary-sets">
-                {when(r.startedAt)} · <span className="nowrap">{t('history.duration', { minutes: Math.max(1, Math.round(r.movingMs / 60000)) })}</span> · <span className="nowrap">{num(rideAverageKmh(r), 1)} km/h</span>
+                {when(r.startedAt)} · <span className="nowrap">{t('history.duration', { minutes: Math.max(1, Math.round(r.movingMs / 60000)) })}</span> · <span className="nowrap">{num(rideAverageKmh(r), 1)} km/h</span> · <span className="nowrap">{ridePace(rideAverageKmh(r))} min/km</span>
               </span>
             </span>
             <span className="muted" aria-hidden="true">

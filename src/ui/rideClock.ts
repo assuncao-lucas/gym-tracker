@@ -5,3 +5,8 @@ export function rideClock(ms: number): string {
   const two = (n: number) => String(n).padStart(2, '0')
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`
 }
+
+/** Minutes a kilometre takes: 5:30; a dash when hardly moving. */
+export function ridePace(kmh: number | undefined): string {
+  return kmh === undefined || kmh < 1 ? '–' : rideClock(Math.round(3600 / kmh) * 1000)
+}

@@ -4919,6 +4919,7 @@ textarea {
 .ride-distance { text-align: center; font-size: 60px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .ride-distance small { font-size: 22px; }
 .ride-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.summary-stats .ride-pace { font-size: 15px; font-weight: 600; color: var(--muted); }
 .ride-gps { text-align: center; color: var(--muted); font-size: 14px; }
 .ride-gps.good { color: var(--done); }
 .ride-gps.lost, .ride-gps.denied { color: var(--danger); }

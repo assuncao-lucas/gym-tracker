@@ -16,6 +16,13 @@ for (const { name, icon, kind } of [
     const context = page.context()
     await context.grantPermissions(['geolocation'])
     await context.setGeolocation({ latitude: 0, longitude: 0, accuracy: 5 })
+    // Playwright's WebKit tells the time of a made-up reading in microseconds, not milliseconds
+    await page.addInitScript(() => {
+      const watch = navigator.geolocation.watchPosition.bind(navigator.geolocation)
+      navigator.geolocation.watchPosition = (ok, ...rest) =>
+        watch(({ coords, timestamp }) => ok({ coords, timestamp: timestamp > 1e14 ? timestamp / 1000 : timestamp } as GeolocationPosition), ...rest)
+    })
+    await page.reload()
     await phone.signIn(server)
 
     await phone.tab('Cárdio')
@@ -43,6 +50,7 @@ for (const { name, icon, kind } of [
     await summary.getByRole('button', { name: 'Fechar', exact: true }).last().click()
     await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible()
     await expect(phone.cards).toContainText(icon)
+    await expect(phone.cards).toContainText(/km\/h · \d:\d\d min\/km/)
     await expect.poll(() => server.rows('rides')).toMatchObject([{ kind }])
 
     await phone.button(`Excluir ${name.toLowerCase()}`).click()
