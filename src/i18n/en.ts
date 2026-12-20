@@ -563,7 +563,7 @@ export const en = {
   'ride.kind.bike': 'Bike ride',
   'ride.kind.run': 'Run',
   'ride.protect': 'Ignore touches',
-  'ride.protectHint': 'For carrying the phone in a pocket, a basket or on the arm: once the GPS works, the screen goes dark and ignores touches.',
+  'ride.protectHint': 'For carrying the phone in a pocket, a basket or on the arm: the screen goes dark and ignores touches.',
   'ride.lockWaiting': 'The screen will be protected once the GPS works.',
   'ride.lockIn': 'Protecting the screen in {seconds} s',
   'ride.lockCancel': 'Not now',

@@ -562,7 +562,7 @@ export const ptBR: Messages = {
   'ride.kind.bike': 'Pedalada',
   'ride.kind.run': 'Corrida',
   'ride.protect': 'Proteger contra toques',
-  'ride.protectHint': 'Para levar o celular no bolso, na cesta ou no braço: quando o GPS funcionar, a tela escurece e ignora toques.',
+  'ride.protectHint': 'Para levar o celular no bolso, na cesta ou no braço: a tela escurece e ignora toques.',
   'ride.lockWaiting': 'A tela será protegida assim que o GPS funcionar.',
   'ride.lockIn': 'A tela será protegida em {seconds} s',
   'ride.lockCancel': 'Agora não',

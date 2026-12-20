@@ -562,7 +562,7 @@ export const es: Messages = {
   'ride.kind.bike': 'Salida en bici',
   'ride.kind.run': 'Carrera',
   'ride.protect': 'Ignorar toques',
-  'ride.protectHint': 'Para llevar el teléfono en el bolsillo, la cesta o el brazo: cuando funcione el GPS, la pantalla se oscurece e ignora los toques.',
+  'ride.protectHint': 'Para llevar el teléfono en el bolsillo, la cesta o el brazo: la pantalla se oscurece e ignora los toques.',
   'ride.lockWaiting': 'La pantalla se protegerá cuando funcione el GPS.',
   'ride.lockIn': 'La pantalla se protegerá en {seconds} s',
   'ride.lockCancel': 'Ahora no',

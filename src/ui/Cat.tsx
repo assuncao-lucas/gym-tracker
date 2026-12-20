@@ -827,7 +827,7 @@ const ARM = {
   forward: { d: 'M68 50 Q68 69 87 58', hand: '87 58', wrist: -30 },
   down: { d: 'M68 50 Q62 62 69 72', hand: '69 72', wrist: 55 },
 }
-/** The near wrist's smartwatch, behind a paw at the origin, the forearm coming from the left. */
+/** The runner's smartwatch, on the near wrist: behind a paw at the origin, the forearm coming from the left. */
 const WATCH = (
   <g transform="translate(-7 0)">
     <path d="M-1.7 -3.9 h3.4 v7.8 h-3.4 Z" className="cardio-gear" />
@@ -838,7 +838,7 @@ const WATCH = (
 
 /**
  * The cat doing cardio: on its bike, with a helmet and a basket (its bottle and protein bar in it),
- * or running, with trainers and a headband. `paused`: standing. What it wears takes the place of a
+ * or running, with trainers, a headband and a smartwatch. `paused`: standing. What it wears takes the place of a
  * holiday's costume.
  */
 export function CardioCat({ cat, kind, paused, className }: { cat: CatId; kind: RideKind; paused?: boolean; className?: string }) {
@@ -1034,7 +1034,6 @@ export function CardioCat({ cat, kind, paused, className }: { cat: CatId; kind: 
           <>
             {line('M79 52 Q86 64 100 56.5', 7, false)}
             <circle cx="101" cy="56" r="4.4" fill={coat.paw} {...edge(coat, 1)} />
-            <g transform="translate(101 56) rotate(-22)">{WATCH}</g>
           </>
         ) : (
           arm(false)
