@@ -121,3 +121,11 @@ export function applyUpdate(tab: TabId) {
     setTimeout(() => location.reload(), 5000)
   } else location.reload()
 }
+
+/** Reloads the app after an error, on the waiting version when there is one (it may be the fix). */
+export function reloadApp() {
+  if (activate && registration?.waiting && navigator.serviceWorker?.controller) {
+    void activate()
+    setTimeout(() => location.reload(), 5000)
+  } else location.reload()
+}

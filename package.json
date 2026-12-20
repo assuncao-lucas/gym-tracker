@@ -9,6 +9,7 @@
     "preview": "vite preview --host",
     "lint": "oxlint",
     "test": "vitest run",
+    "test:e2e": "vite build --mode e2e --outDir dist-e2e && playwright test",
     "icons": "pwa-assets-generator --override && node scripts/maskable-icon.mjs"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

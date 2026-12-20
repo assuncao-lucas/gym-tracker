@@ -50,5 +50,7 @@ export default defineConfig({
   ],
   test: {
     environment: 'node',
+    // e2e/ is Playwright's
+    include: ['src/**/*.test.ts'],
   },
 })

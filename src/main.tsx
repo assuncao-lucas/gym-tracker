@@ -13,7 +13,11 @@ import { OtherAccountPrompt } from './ui/AccountData.tsx'
 import { registerSW } from 'virtual:pwa-register'
 import { connectUpdates, markUpdateReady } from './update'
 import './install' // catches Chrome's install prompt, which fires early
+import { logUncaughtErrors } from './errorLog'
+import { CrashBoundary } from './ui/CrashBoundary'
 import { installViewportHeal } from './viewportHeal'
+
+logUncaughtErrors()
 
 // Ask the browser not to evict our data. Safari grants this to apps installed on the home screen.
 void navigator.storage?.persist?.()
@@ -32,18 +36,23 @@ const activateWaiting = registerSW({
 // the account's settings, if this phone's were lost or are older (before the first screen)
 restorePrefsFromSession(localStorage, SESSION_KEY)
 
+// it did start: no need for index.html's way out
+document.getElementById('stuck')?.remove()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <PrefsProvider>
-      <AccountProvider>
-        <SyncProvider>
-          <RestTimerProvider>
-            <App />
-            <PrefsSync />
-            <OtherAccountPrompt />
-          </RestTimerProvider>
-        </SyncProvider>
-      </AccountProvider>
-    </PrefsProvider>
+    <CrashBoundary where="app" whole>
+      <PrefsProvider>
+        <AccountProvider>
+          <SyncProvider>
+            <RestTimerProvider>
+              <App />
+              <PrefsSync />
+              <OtherAccountPrompt />
+            </RestTimerProvider>
+          </SyncProvider>
+        </AccountProvider>
+      </PrefsProvider>
+    </CrashBoundary>
   </StrictMode>,
 )

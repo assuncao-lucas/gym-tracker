@@ -23,6 +23,7 @@ Requires Node.js (LTS).
 npm install
 npm run dev      # dev server, also reachable from the phone on the same Wi-Fi (http, so no offline mode)
 npm test         # unit tests (Vitest)
+npm run test:e2e # the main paths in real browsers (Playwright); first time: npx playwright install chromium webkit
 npm run lint
 npm run build    # production build in dist/
 npm run icons    # regenerate the PNG icons from public/logo.svg

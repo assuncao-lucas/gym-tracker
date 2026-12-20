@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.e2e.tsbuildinfo",
+    "lib": ["ES2023", "DOM"],
+    /* it also reads a file of src/, where imports have no extension */
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  },
+  "include": ["e2e", "playwright.config.ts"]
+}

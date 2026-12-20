@@ -355,12 +355,12 @@ sync only pushes and pulls in the background, so no "local copy synced now and t
 The measuring script is e2e/perf.mjs in the scratchpad (`node perf.mjs <label> <cpu slowdown>
 <years>`), not in the repo.
 
-## Backlog, first in line: getting to version 1.0 (user, 2026-12-20, not started)
+## Backlog, first in line: getting to version 1.0 (user, 2026-12-20, items 1 and 2 done)
 
 Ahead of every other backlog item. In this order:
 
-1. **A recovery screen.** Today an error while drawing a screen leaves the app blank. Catch it and offer "Reload" and "Export backup" (which must work without the screen that failed). Keep a record of errors without personal data; where it goes is still to decide.
-2. **Permanent tests of the main paths, in a real browser,** run before each deploy: log and finish a workout, edit it, restore from the trash, export and import a backup, sync (against a fake server, never `pump`). So far the screens are checked by hand with throwaway scripts.
+1. **A recovery screen. Done** (`ui/CrashBoundary.tsx`). An error while drawing a tab shows "Something went wrong" in its place, with "Reload" and "Export backup"; the other tabs go on working. One around the whole app gets the same on the full screen, and `index.html` itself has a message for when the app's code does not even load. The last 10 errors stay on the phone (`errorLog.ts`), without what is typed in the app, and are never sent by themselves: the person can send them from that screen or from Settings.
+2. **Permanent tests of the main paths, in a real browser. Done** (`e2e/`, `npm run test:e2e`). Every deploy waits for them, in Safari's engine (WebKit) and in Chromium: log and finish a workout, close the app halfway, edit, records, routine, trash, backup from one phone to another, sync between two phones (and with no network), the recovery screens, opening offline (Chromium only). The build under test only knows an address that does not exist, so it can never reach `pump`; `e2e/fakeServer.ts` answers for it. **A new main path, or a serious bug fixed, gets its test there.**
 3. **On a real iPhone:** a bike ride of known distance with a stop of some minutes; the rest push on a slow network; the dragging gestures.
 4. **Two weeks of fixes only,** with the owner and some friends training as usual. No data lost and no serious bug: call it 1.0.
 

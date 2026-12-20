@@ -28,6 +28,47 @@
         document.documentElement.dataset.appearance = saved('gym-tracker.appearance') || 'auto'
       } catch {}
     </script>
+    <script>
+      // The app's own code did not start (a file failed to load, say): a way out instead of a blank
+      // page. Once it has started, src/ui/CrashBoundary.tsx does this.
+      addEventListener(
+        'error',
+        () =>
+          setTimeout(() => {
+            if (document.getElementById('root')?.childElementCount || document.getElementById('stuck')) return
+            const texts = {
+              pt: ['O Pump não conseguiu abrir. Seus treinos continuam salvos.', 'Tentar de novo'],
+              fr: ['Pump n’a pas pu s’ouvrir. Vos séances sont toujours enregistrées.', 'Réessayer'],
+              es: ['Pump no se pudo abrir. Tus entrenos siguen guardados.', 'Reintentar'],
+              en: ['Pump could not open. Your workouts are still saved.', 'Try again'],
+            }
+            let lang = navigator.language
+            try {
+              lang = localStorage.getItem('gym-tracker.lang') || lang
+            } catch {}
+            const [text, again] = texts[lang.slice(0, 2)] || texts.en
+            const box = document.createElement('div')
+            box.id = 'stuck'
+            box.style.cssText = 'padding:30vh 24px 0;text-align:center;font:17px system-ui,-apple-system,sans-serif;color:#767676'
+            const button = document.createElement('button')
+            button.textContent = again
+            button.style.cssText = 'margin-top:20px;padding:14px 28px;font:inherit;font-weight:600;color:#fff;background:#c2410c;border:0;border-radius:12px'
+            button.onclick = async () => {
+              // on to a newer version, if one is out
+              setTimeout(() => location.reload(), 4000)
+              try {
+                const r = await navigator.serviceWorker?.getRegistration()
+                await r?.update()
+                r?.waiting?.postMessage({ type: 'SKIP_WAITING' })
+              } catch {}
+              setTimeout(() => location.reload(), 500)
+            }
+            box.append(text, document.createElement('br'), button)
+            document.body.append(box)
+          }, 1500),
+        true, // a file that fails to load only tells those who listen this way
+      )
+    </script>
   </head>
   <body>
     <div id="root"></div>

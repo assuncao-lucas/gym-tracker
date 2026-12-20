@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { toDisplayWeight } from './domain/calc'
 import type { WeightUnit } from './domain/types'
-import { detectLanguage, exerciseName, LANGUAGES, translate, type Language } from './i18n/translate'
+import { LANG_KEY, savedLanguage } from './i18n/savedLanguage'
+import { exerciseName, translate, type Language } from './i18n/translate'
 import { CAT_KEY, CAT_STAGE_KEY, loadCat, loadCatStage } from './cats'
 import { PrefsContext, type Prefs } from './prefsContext'
 import { validRest } from './domain/restTime'
 import { APPEARANCE_KEY, applyTheme, loadAppearance, loadTheme, THEME_KEY } from './theme'
 import { markPrefsChanged, PREFS_PULLED_EVENT } from './domain/syncedPrefs'
 
-const LANG_KEY = 'gym-tracker.lang'
 const UNIT_KEY = 'gym-tracker.unit'
 const BACKUP_KEY = 'gym-tracker.lastBackupAt'
 const REST_KEY = 'gym-tracker.restSeconds'
@@ -25,18 +25,12 @@ function loadLastBackup(): number | undefined {
   return value > 0 ? value : undefined
 }
 
-function loadLanguage(): Language {
-  const saved = localStorage.getItem(LANG_KEY)
-  if (saved && (LANGUAGES as readonly string[]).includes(saved)) return saved as Language
-  return detectLanguage(navigator.languages ?? [navigator.language])
-}
-
 function loadUnit(): WeightUnit {
   return localStorage.getItem(UNIT_KEY) === 'lb' ? 'lb' : 'kg'
 }
 
 export function PrefsProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Language>(loadLanguage)
+  const [lang, setLangState] = useState<Language>(savedLanguage)
   const [unit, setUnitState] = useState<WeightUnit>(loadUnit)
   const [lastBackupAt, setLastBackupAt] = useState<number | undefined>(loadLastBackup)
   const [restSeconds, setRestSecondsState] = useState(loadRestSeconds)
@@ -51,7 +45,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   // the account's settings were applied to this phone (see PrefsSync): read them again
   useEffect(() => {
     const reload = () => {
-      setLangState(loadLanguage())
+      setLangState(savedLanguage())
       setUnitState(loadUnit())
       setRestSecondsState(loadRestSeconds())
       setRestAutoState(localStorage.getItem(REST_AUTO_KEY) !== 'off')

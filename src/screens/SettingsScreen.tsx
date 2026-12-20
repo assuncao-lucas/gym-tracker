@@ -8,6 +8,9 @@ import { CAT_STAGES, CATS } from '../cats'
 import { APPEARANCES, THEMES } from '../theme'
 import { Cat } from '../ui/Cat'
 import { AccountSection } from '../ui/AccountSection'
+import { clearErrors, readErrors } from '../errorLog'
+import { SendErrors } from '../ui/CrashBoundary'
+import { TrashLabel } from '../ui/icons'
 import { BackupSection } from '../ui/BackupSection'
 import { useStartTour } from '../tourContext'
 import { UpdateNotice } from '../ui/UpdateNotice'
@@ -159,9 +162,36 @@ export function SettingsScreen() {
         </button>
       </section>
 
+      <RecentErrors />
       <PodiumArt />
       <UpdateCheck />
     </div>
+  )
+}
+
+/** The errors logged on this phone, to send to the developer; nothing when there are none. */
+function RecentErrors() {
+  const { t, lang } = usePrefs()
+  const [count, setCount] = useState(() => readErrors().length)
+  if (count === 0) return null
+  return (
+    <section>
+      <h3>{t('crash.recent')}</h3>
+      <p className="muted">{t('crash.recentCount', { count })}</p>
+      <div className="button-row">
+        <SendErrors lang={lang} className="button" />
+        <button
+          className="button"
+          onClick={() => {
+            clearErrors()
+            setCount(0)
+          }}
+        >
+          <TrashLabel>{t('common.clear')}</TrashLabel>
+        </button>
+      </div>
+      <p className="muted small">{t('crash.sendHint')}</p>
+    </section>
   )
 }
 

@@ -544,9 +544,11 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
 
   const finish = async () => {
     unlockAudio() // inside the tap, so that a record's celebration may sound
-    const done = sets.filter(isDone).length
-    const planned = sets.filter((s) => s.pending).length
-    if (done === 0) {
+    // from the database, which waits for a ✓ still being saved: the screen may not show it yet, and
+    // would ask to discard a workout with "no sets"
+    const now = await repo.workoutSets(workout.id)
+    const planned = now.filter((s) => s.pending).length
+    if (!now.some(isDone)) {
       if (!(await askConfirm(t('workout.confirmFinishEmpty'), { confirmLabel: t('common.discard') }))) return
     } else if (!(await askConfirm(planned > 0 ? t('workout.confirmFinishPending', { count: planned }) : t('workout.confirmFinish'), { confirmLabel: t('common.finish') }))) {
       return

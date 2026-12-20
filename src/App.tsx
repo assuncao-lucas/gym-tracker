@@ -20,6 +20,7 @@ import { RestPushOffer } from './ui/RestPushOffer'
 import { Tour } from './ui/Tour'
 import { TOUR_DONE_KEY, TourContext } from './tourContext'
 import { takeUpdateResult } from './update'
+import { CrashBoundary } from './ui/CrashBoundary'
 import { DialogHost } from './ui/DialogHost'
 import { setHeaderSlot } from './ui/headerSlot'
 
@@ -112,9 +113,13 @@ export default function App() {
             instead of dimming and blurring what lies under it, the screen's title among it */}
         <div className="status-bar-cover" aria-hidden="true" />
         {exerciseId ? (
-          <ExerciseProgressScreen key={exerciseId} exerciseId={exerciseId} onBack={() => setExerciseId(null)} />
+          <CrashBoundary key={exerciseId} where="exercise">
+            <ExerciseProgressScreen exerciseId={exerciseId} onBack={() => setExerciseId(null)} />
+          </CrashBoundary>
         ) : weekFrom !== null ? (
-          <WeekScreen from={weekFrom} onWeek={setWeekFrom} onBack={() => setWeekFrom(null)} />
+          <CrashBoundary key="week" where="week">
+            <WeekScreen from={weekFrom} onWeek={setWeekFrom} onBack={() => setWeekFrom(null)} />
+          </CrashBoundary>
         ) : (
           <>
             <header className="app-header">
@@ -123,7 +128,9 @@ export default function App() {
               <div className="header-slot" ref={setHeaderSlot} />
             </header>
             <main className="app-main">
-              <current.Screen />
+              <CrashBoundary key={tab} where={tab}>
+                <current.Screen />
+              </CrashBoundary>
             </main>
           </>
         )}
