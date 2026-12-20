@@ -314,7 +314,7 @@ export const es: Messages = {
   'crash.noBackup': 'No se pudo preparar la copia: {message}',
   'crash.send': 'Enviar detalles del error',
   'crash.copied': 'Detalles copiados',
-  'crash.sendHint': 'Los detalles ayudan a corregir el error. Solo llevan la versión de la app, el navegador y el error: ningún entreno, ningún correo.',
+  'crash.sendHint': 'Envíalos a quien te invitó a Pump: ayudan a corregir el error. Solo llevan la versión de la app, el navegador y el error: ningún entreno, ningún correo.',
   'crash.recent': 'Errores recientes',
   'crash.recentCount': 'Errores registrados en este teléfono: {count}. Enviarlos ayuda a corregirlos.',
   'csv.date': 'Fecha',

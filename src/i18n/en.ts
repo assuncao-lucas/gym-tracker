@@ -314,7 +314,7 @@ export const en = {
   'crash.noBackup': 'The backup could not be prepared: {message}',
   'crash.send': 'Send error details',
   'crash.copied': 'Details copied',
-  'crash.sendHint': 'The details help fix it. They hold only the app’s version, the browser and the error: no workouts, no e-mail.',
+  'crash.sendHint': 'Send them to whoever invited you to Pump: they help fix the error. They hold only the app’s version, the browser and the error: no workouts, no e-mail.',
   'crash.recent': 'Recent errors',
   'crash.recentCount': 'Errors logged on this phone: {count}. Sending them helps fix them.',
   'csv.date': 'Date',

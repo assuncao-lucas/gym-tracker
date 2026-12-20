@@ -314,7 +314,7 @@ export const fr: Messages = {
   'crash.noBackup': 'Impossible de préparer la sauvegarde : {message}',
   'crash.send': 'Envoyer les détails de l’erreur',
   'crash.copied': 'Détails copiés',
-  'crash.sendHint': 'Les détails aident à corriger l’erreur. Ils ne contiennent que la version de l’app, le navigateur et l’erreur : ni séances, ni e-mail.',
+  'crash.sendHint': 'Envoyez-les à la personne qui vous a invité à utiliser Pump : ils aident à corriger l’erreur. Ils ne contiennent que la version de l’app, le navigateur et l’erreur : ni séances, ni e-mail.',
   'crash.recent': 'Erreurs récentes',
   'crash.recentCount': 'Erreurs enregistrées sur ce téléphone : {count}. Les envoyer aide à les corriger.',
   'csv.date': 'Date',

@@ -314,7 +314,7 @@ export const ptBR: Messages = {
   'crash.noBackup': 'Não foi possível preparar o backup: {message}',
   'crash.send': 'Enviar detalhes do erro',
   'crash.copied': 'Detalhes copiados',
-  'crash.sendHint': 'Os detalhes ajudam a corrigir o erro. Eles levam só a versão do app, o navegador e o erro: nenhum treino, nenhum e-mail.',
+  'crash.sendHint': 'Envie a quem convidou você para o Pump: ajuda a corrigir o erro. Os detalhes levam só a versão do app, o navegador e o erro: nenhum treino, nenhum e-mail.',
   'crash.recent': 'Erros recentes',
   'crash.recentCount': 'Erros registrados neste celular: {count}. Enviá-los ajuda a corrigi-los.',
   'csv.date': 'Data',
