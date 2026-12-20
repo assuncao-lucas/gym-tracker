@@ -176,6 +176,8 @@ export const en = {
   'trash.confirmEmptyItems': 'Delete the {count} items in the trash for good? They cannot be restored.',
   'history.dayCount': '{count} workouts',
   'history.monthCount': 'Workouts this month: {count}',
+  'history.legend.workout': 'Strength',
+  'history.legend.record': 'With a record',
   'history.prevMonth': 'Previous month',
   'history.nextMonth': 'Next month',
 
@@ -296,6 +298,9 @@ export const en = {
   'backup.confirmImport': 'Backup from {date}, with {workouts} workouts. Merge it with the data on this phone?',
   'backup.imported': 'Restored: {added} new workouts, {updated} updated.',
   'backup.nothingNew': 'This backup has nothing that is not already on this phone.',
+  'backup.helpRides': 'The backup also includes your bike rides, with their routes: send the file only to someone you trust.',
+  'backup.confirmImportRides': 'Backup from {date}. Workouts: {workouts}; rides: {rides}. Merge it with the data on this phone?',
+  'backup.importedRides': 'Restored. New workouts: {added}, updated: {updated}. New rides: {ridesAdded}, updated: {ridesUpdated}.',
   'backup.error.notBackup': 'This file is not a Pump backup.',
   'backup.error.newerFormat': 'This backup was made by a newer version of the app. Close and reopen the app to update it, then try again.',
   'backup.error.invalid': 'This backup file is damaged, so nothing was imported.',

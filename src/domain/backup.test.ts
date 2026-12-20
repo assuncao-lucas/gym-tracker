@@ -23,10 +23,13 @@ function sample(benchId = 'bench-A'): BackupData {
       { id: 's1', workoutId: 'w1', workoutExerciseId: 'we1', exerciseId: benchId, order: 0, weightKg: 80, reps: 8, createdAt: T, updatedAt: T },
     ],
     routines: [{ id: 'r1', name: 'Treino A', exerciseIds: [benchId, 'smith'], createdAt: T, updatedAt: T }],
+    rides: [
+      { id: 'b1', startedAt: T, finishedAt: T + 600000, pausedMs: 0, distanceM: 2500.5, movingMs: 580000, gapM: 0, track: [[[-1.5, 2.25, T], [-1.51, 2.25, T + 9000]]], updatedAt: T },
+    ],
   }
 }
 
-const empty = (): BackupData => ({ exercises: [], workouts: [], workoutExercises: [], sets: [], routines: [] })
+const empty = (): BackupData => ({ exercises: [], workouts: [], workoutExercises: [], sets: [], routines: [], rides: [] })
 
 describe('parseBackup', () => {
   it('round-trips a backup', () => {
@@ -58,6 +61,17 @@ describe('parseBackup', () => {
     const old = makeBackup(sample(), T, '0.3.0') as unknown as Record<string, unknown>
     delete old.routines
     expect(parseBackup(JSON.stringify(old)).routines).toEqual([])
+  })
+
+  it('reads a backup from before rides existed, and refuses a malformed route', () => {
+    const old = makeBackup(sample(), T, '0.48.0') as unknown as Record<string, unknown>
+    delete old.rides
+    expect(parseBackup(JSON.stringify(old)).rides).toEqual([])
+    for (const track of ['x', [[[1, 2]]], [[[100, 2, T]]], [[[1, 'x', T]]]]) {
+      const bad = makeBackup(sample(), T, 'x') as unknown as { rides: Record<string, unknown>[] }
+      bad.rides[0].track = track
+      expect(() => parseBackup(JSON.stringify(bad))).toThrow('invalid')
+    }
   })
 
   it('drops unknown fields and maps an unknown muscle group to "other"', () => {

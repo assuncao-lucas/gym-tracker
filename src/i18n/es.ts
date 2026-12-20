@@ -176,6 +176,8 @@ export const es: Messages = {
   'trash.confirmEmptyItems': '¿Eliminar para siempre los {count} elementos de la papelera? No se podrán restaurar.',
   'history.dayCount': '{count} entrenamientos',
   'history.monthCount': 'Entrenamientos este mes: {count}',
+  'history.legend.workout': 'Musculación',
+  'history.legend.record': 'Con récord',
   'history.prevMonth': 'Mes anterior',
   'history.nextMonth': 'Mes siguiente',
 
@@ -296,6 +298,9 @@ export const es: Messages = {
   'backup.confirmImport': 'Copia del {date}, con {workouts} entrenos. ¿Combinarla con los datos de este teléfono?',
   'backup.imported': 'Restaurado: {added} entrenos nuevos, {updated} actualizados.',
   'backup.nothingNew': 'Esta copia no tiene nada que no esté ya en este teléfono.',
+  'backup.helpRides': 'La copia también incluye tus salidas en bicicleta, con sus recorridos: envía el archivo solo a alguien de confianza.',
+  'backup.confirmImportRides': 'Copia del {date}. Entrenos: {workouts}; salidas en bici: {rides}. ¿Combinarla con los datos de este teléfono?',
+  'backup.importedRides': 'Restaurado. Entrenos nuevos: {added}, actualizados: {updated}. Salidas en bici nuevas: {ridesAdded}, actualizadas: {ridesUpdated}.',
   'backup.error.notBackup': 'Este archivo no es una copia de Pump.',
   'backup.error.newerFormat': 'Esta copia se hizo con una versión más nueva de la app. Cierra y vuelve a abrir la app para actualizarla e inténtalo de nuevo.',
   'backup.error.invalid': 'El archivo de la copia está dañado, así que no se importó nada.',

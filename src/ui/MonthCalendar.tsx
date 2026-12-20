@@ -54,6 +54,8 @@ export function MonthCalendar({
   const count = weeks.flat().reduce<number>((n, d) => n + (d === null ? 0 : (days.get(dayKey(d))?.workouts ?? 0)), 0)
 
   const rides = weeks.flat().reduce<number>((n, d) => n + (d === null ? 0 : (days.get(dayKey(d))?.rides ?? 0)), 0)
+  // in any month, so the legend stays the same from one to the next
+  const anyRides = [...days.values()].some((d) => d.rides)
 
   return (
     <section className="card calendar">
@@ -129,6 +131,22 @@ export function MonthCalendar({
           )
         })}
       </div>
+      <p className="calendar-legend">
+        <span>
+          <span className="calendar-dot" aria-hidden="true" /> {t('history.legend.workout')}
+        </span>
+        <span>
+          <span className="calendar-star" aria-hidden="true">
+            ★
+          </span>{' '}
+          {t('history.legend.record')}
+        </span>
+        {anyRides && (
+          <span>
+            <span className="calendar-ride" aria-hidden="true" /> {t('ride.title')}
+          </span>
+        )}
+      </p>
       <p className="muted small center">
         {t('history.monthCount', { count })}
         {rides > 0 && <> · {t('ride.monthCount', { count: rides })}</>}

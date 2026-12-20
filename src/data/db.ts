@@ -122,8 +122,8 @@ export function openDatabase(name = 'gym-tracker'): GymDB {
       if (!madeBySync(trans) && readyToSend(obj)) obj[PENDING] = 1
     })
     table.hook('updating', (mods, _key, obj, trans) => {
-      // a write that only clears the marker (made by sync) must not set it again
-      if (madeBySync(trans) || PENDING in mods || !readyToSend({ ...obj, ...mods })) return undefined
+      // a record replaced whole (a backup's newer version) loses the marker it had: it is set again
+      if (madeBySync(trans) || !readyToSend({ ...obj, ...mods })) return undefined
       return { [PENDING]: 1 }
     })
   }

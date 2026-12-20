@@ -204,7 +204,7 @@ function HistoryCard({
   return (
     <section className="card">
       <div className="card-header">
-        <h2>{prefs.date(w.startedAt)}</h2>
+        <h2>🏋️ {prefs.date(w.startedAt)}</h2>
         <div className="history-actions">
           <button className="icon-button" onClick={onEdit} aria-label={t('history.edit')}>
             <PencilIcon />

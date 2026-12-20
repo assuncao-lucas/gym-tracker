@@ -176,6 +176,8 @@ export const fr: Messages = {
   'trash.confirmEmptyItems': 'Supprimer définitivement les {count} éléments de la corbeille ? Ils ne pourront pas être restaurés.',
   'history.dayCount': '{count} séances',
   'history.monthCount': 'Séances ce mois-ci : {count}',
+  'history.legend.workout': 'Musculation',
+  'history.legend.record': 'Avec record',
   'history.prevMonth': 'Mois précédent',
   'history.nextMonth': 'Mois suivant',
 
@@ -296,6 +298,9 @@ export const fr: Messages = {
   'backup.confirmImport': 'Sauvegarde du {date}, avec {workouts} séances. La fusionner avec les données de ce téléphone ?',
   'backup.imported': 'Restauré : {added} nouvelles séances, {updated} mises à jour.',
   'backup.nothingNew': 'Cette sauvegarde ne contient rien qui ne soit déjà sur ce téléphone.',
+  'backup.helpRides': 'La sauvegarde inclut aussi vos sorties à vélo, avec leurs trajets : n’envoyez le fichier qu’à une personne de confiance.',
+  'backup.confirmImportRides': 'Sauvegarde du {date}. Séances : {workouts} ; sorties à vélo : {rides}. La fusionner avec les données de ce téléphone ?',
+  'backup.importedRides': 'Restauré. Nouvelles séances : {added}, mises à jour : {updated}. Nouvelles sorties à vélo : {ridesAdded}, mises à jour : {ridesUpdated}.',
   'backup.error.notBackup': 'Ce fichier n’est pas une sauvegarde Pump.',
   'backup.error.newerFormat': 'Cette sauvegarde a été faite par une version plus récente de l’app. Fermez et rouvrez l’app pour la mettre à jour, puis réessayez.',
   'backup.error.invalid': 'Ce fichier de sauvegarde est endommagé : rien n’a été importé.',

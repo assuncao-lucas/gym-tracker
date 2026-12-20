@@ -1145,7 +1145,7 @@ export class Repo {
 
   /** Every record, deleted ones included, for a backup file. */
   async exportData(): Promise<BackupData> {
-    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines]
+    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines, this.db.rides]
     const all = async <T extends object>(table: { toArray(): Promise<T[]> }) => (await table.toArray()).map(withoutPending)
     return this.db.transaction('r', tables, async () => ({
       exercises: await all(this.db.exercises),
@@ -1153,12 +1153,14 @@ export class Repo {
       workoutExercises: await all(this.db.workoutExercises),
       sets: await all(this.db.sets),
       routines: await all(this.db.routines),
+      // not the one under way
+      rides: (await all<Ride>(this.db.rides)).filter((r) => r.finishedAt !== undefined),
     }))
   }
 
   /** Merges a backup into the database in one transaction (see planMerge); returns what changed. */
   async importData(incoming: BackupData): Promise<MergePlan['counts']> {
-    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines]
+    const tables = [this.db.exercises, this.db.workouts, this.db.workoutExercises, this.db.sets, this.db.routines, this.db.rides]
     return this.db.transaction('rw', tables, async () => {
       const plan = planMerge(await this.exportData(), incoming)
       await this.db.exercises.bulkPut(plan.writes.exercises)
@@ -1166,6 +1168,7 @@ export class Repo {
       await this.db.workoutExercises.bulkPut(plan.writes.workoutExercises)
       await this.db.sets.bulkPut(plan.writes.sets)
       await this.db.routines.bulkPut(plan.writes.routines)
+      await this.db.rides.bulkPut(plan.writes.rides)
       return plan.counts
     })
   }

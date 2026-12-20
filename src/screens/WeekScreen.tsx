@@ -149,7 +149,7 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
                 <li key={w.id}>
                   <button onClick={() => setSummaryOf(w.id)}>
                     <span>
-                      {routineIds.flatMap((id) => routineNames.get(id) ?? []).join(' + ') || t('firstSteps.free')}
+                      🏋️ {routineIds.flatMap((id) => routineNames.get(id) ?? []).join(' + ') || t('firstSteps.free')}
                       <span className="summary-sets">
                         {weekday(w.startedAt)} · {prefs.time(w.startedAt)} · <span className="nowrap">{t('history.sets', { count: sets })}</span>
                       </span>

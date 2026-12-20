@@ -76,7 +76,7 @@ export function TrashSheet({ since, onClose }: { since: number; onClose(): void 
                 <strong>
                   {prefs.date(w.startedAt)} · {prefs.time(w.startedAt)}
                 </strong>
-                <span className="small">{exerciseIds.map((id) => data.names.get(id) ?? '?').join(', ')}</span>
+                <span className="small">🏋️ {exerciseIds.map((id) => data.names.get(id) ?? '?').join(', ')}</span>
                 <span className="muted small">
                   {t('history.sets', { count: sets })} · {t('trash.deletedOn', { date: prefs.date(w.deletedAt!) })}
                 </span>

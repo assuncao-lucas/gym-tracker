@@ -176,6 +176,8 @@ export const ptBR: Messages = {
   'trash.confirmEmptyItems': 'Apagar de vez os {count} itens da lixeira? Não será possível restaurá-los.',
   'history.dayCount': '{count} treinos',
   'history.monthCount': 'Treinos no mês: {count}',
+  'history.legend.workout': 'Musculação',
+  'history.legend.record': 'Com recorde',
   'history.prevMonth': 'Mês anterior',
   'history.nextMonth': 'Próximo mês',
 
@@ -296,6 +298,9 @@ export const ptBR: Messages = {
   'backup.confirmImport': 'Backup de {date}, com {workouts} treinos. Juntar com os dados deste celular?',
   'backup.imported': 'Restaurado: {added} treinos novos, {updated} atualizados.',
   'backup.nothingNew': 'Este backup não tem nada que já não esteja neste celular.',
+  'backup.helpRides': 'O backup também inclui suas pedaladas, com os percursos: só envie o arquivo a quem você confia.',
+  'backup.confirmImportRides': 'Backup de {date}. Treinos: {workouts}; pedaladas: {rides}. Juntar com os dados deste celular?',
+  'backup.importedRides': 'Restaurado. Treinos novos: {added}, atualizados: {updated}. Pedaladas novas: {ridesAdded}, atualizadas: {ridesUpdated}.',
   'backup.error.notBackup': 'Este arquivo não é um backup do Pump.',
   'backup.error.newerFormat': 'Este backup foi feito por uma versão mais nova do app. Feche e abra o app para atualizá-lo e tente de novo.',
   'backup.error.invalid': 'Este arquivo de backup está danificado; nada foi importado.',

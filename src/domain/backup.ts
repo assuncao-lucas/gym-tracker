@@ -1,4 +1,5 @@
 // Backup file format, validation, and merging a backup into the data already on the device.
+import type { Ride, TrackPoint } from './ride'
 import { safeWeekdays } from './weekdays'
 import { MUSCLE_GROUPS, type Exercise, type ExerciseTarget, type MuscleGroup, type Routine, type SetEntry, type Workout, type WorkoutExercise } from './types'
 
@@ -11,6 +12,8 @@ export interface BackupData {
   workoutExercises: WorkoutExercise[]
   sets: SetEntry[]
   routines: Routine[]
+  /** Finished bike rides, with their routes. */
+  rides: Ride[]
 }
 
 export interface BackupFile extends BackupData {
@@ -193,6 +196,25 @@ function parseRoutine(r: Raw, where: string): Routine {
   }
 }
 
+const amount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+const isPlace = (p: unknown): p is TrackPoint =>
+  Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180 && p[2] >= 0
+
+function parseRide(r: Raw, where: string): Ride {
+  const { track } = r
+  if (!Array.isArray(track) || !track.every((stretch) => Array.isArray(stretch) && stretch.every(isPlace))) throw new BackupError('invalid', `${where}.track`)
+  return {
+    ...syncFields(r, where),
+    startedAt: req(r, 'startedAt', isTime, where),
+    finishedAt: req(r, 'finishedAt', isTime, where),
+    pausedMs: req(r, 'pausedMs', amount, where),
+    distanceM: req(r, 'distanceM', amount, where),
+    movingMs: req(r, 'movingMs', amount, where),
+    gapM: req(r, 'gapM', amount, where),
+    track: (track as TrackPoint[][]).map((stretch) => stretch.map(([lat, lon, at]): TrackPoint => [lat, lon, at])),
+  }
+}
+
 function parseList<T>(file: Raw, key: keyof BackupData, parse: (r: Raw, where: string) => T): T[] {
   const list = file[key]
   if (!Array.isArray(list)) throw new BackupError('notBackup', key)
@@ -224,6 +246,8 @@ export function parseBackup(fileText: string): BackupFile {
     sets: parseList(raw, 'sets', parseSet),
     // Routines arrived in v0.4.0; older backups have none.
     routines: raw.routines === undefined ? [] : parseList(raw, 'routines', parseRoutine),
+    // Rides arrived in v0.48.1.
+    rides: raw.rides === undefined ? [] : parseList(raw, 'rides', parseRide),
   }
 }
 
@@ -294,6 +318,7 @@ export function planMerge(local: BackupData, incoming: BackupData): MergePlan {
       ...(r.supersets && { supersets: r.supersets.map((g) => g.map(remap)) }),
     })),
   )
+  const rides = merge(local.rides, incoming.rides)
   return {
     writes: {
       exercises: exercises.writes,
@@ -301,6 +326,7 @@ export function planMerge(local: BackupData, incoming: BackupData): MergePlan {
       workoutExercises: workoutExercises.writes,
       sets: sets.writes,
       routines: routines.writes,
+      rides: rides.writes,
     },
     counts: {
       exercises: exercises.counts,
@@ -308,6 +334,7 @@ export function planMerge(local: BackupData, incoming: BackupData): MergePlan {
       workoutExercises: workoutExercises.counts,
       sets: sets.counts,
       routines: routines.counts,
+      rides: rides.counts,
     },
   }
 }

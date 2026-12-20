@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import Dexie from 'dexie'
+import { makeBackup, parseBackup } from '../domain/backup'
 import type { Ride } from '../domain/ride'
 import { SYNC_TABLE_NAMES, type Row } from '../domain/syncRows'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
@@ -337,5 +338,33 @@ describe('SyncEngine', () => {
     old.close()
     const db = openDatabase(name)
     expect((await db.rides.where(PENDING).equals(1).toArray()).map((r) => r.id)).toEqual(['ride'])
+  })
+
+  it('rides go through a backup file to another phone, and from there to the account', async () => {
+    const a = device()
+    await a.repo.db.rides.bulkPut([ride(), ride({ id: 'gone', deletedAt: 70000, updatedAt: 70000 }), ride({ id: 'going', finishedAt: undefined })])
+    const file = parseBackup(JSON.stringify(makeBackup(await a.repo.exportData(), 1, 'x')))
+    expect(file.rides.map((r) => r.id).sort()).toEqual(['gone', 'ride'])
+
+    const b = device()
+    // an older version there, still waiting to be sent
+    await b.repo.db.rides.put(ride({ distanceM: 1, updatedAt: 500 }))
+    expect((await b.repo.importData(file)).rides).toEqual({ added: 1, updated: 1 })
+    expect((await b.repo.importData(file)).rides).toEqual({ added: 0, updated: 0 })
+    expect(await b.repo.db.rides.where(PENDING).equals(1).count()).toBe(2)
+    await b.sync.run()
+    expect(server.rows('rides').find((r) => r.id === 'ride')).toMatchObject({ distance_m: 400 })
+    expect(await b.sync.pendingCount()).toBe(0)
+  })
+
+  it('a record waiting to be sent still is after a backup brings a newer version of it', async () => {
+    const a = device()
+    await a.sync.run()
+    const { set } = await logWorkout(a.repo)
+    const data = await a.repo.exportData()
+    data.sets = data.sets.map((s) => ({ ...s, reps: 20, updatedAt: s.updatedAt + 1000 }))
+    await a.repo.importData(data)
+    await a.sync.run({ pull: false })
+    expect(server.rows('sets').find((r) => r.id === set.id)!.reps).toBe(20)
   })
 })
