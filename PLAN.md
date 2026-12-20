@@ -9,7 +9,7 @@ A personal app for tracking weight × reps per exercise over time, used on an iP
 | Platform | **PWA** (web app installed on the iPhone home screen) | Built and tested entirely from Windows, free, no App Store. |
 | Users | Just me for now; maybe others later | Keep the core logic portable (see "Future-proofing"). |
 | Devices | Phone only; data in IndexedDB on the phone. From M6, synced to Supabase (Postgres), local-first | Losing the phone must not lose data; the app keeps working offline. |
-| What is tracked | Weight × reps only | No timed sets or bodyweight-only sets. Cardio: bike rides by GPS, owner's account only (v0.47.0). |
+| What is tracked | Weight × reps only | No timed sets or bodyweight-only sets. Cardio: bike rides and runs by GPS (for everyone since v0.51.0). |
 | Stack | Vite + React + TypeScript, `vite-plugin-pwa`, Dexie.js (IndexedDB), a small chart library, Vitest | Small, fast and widely used. |
 | Location | `C:\Users\lucas\Documents\gym-tracker` | Kept separate from research code. |
 | Languages | English and Portuguese (Brazil), chosen from the phone language, switchable in Settings | Built-in exercise names are translated too; names I give my own exercises are kept as typed. |
@@ -364,7 +364,7 @@ Ahead of every other backlog item. In this order:
 3. **On a real iPhone:** a bike ride of known distance with a stop of some minutes; the rest push on a slow network; the dragging gestures.
 4. **Two weeks of fixes only,** with the owner and some friends training as usual. No data lost and no serious bug: call it 1.0.
 
-Not needed for 1.0: rides for everyone (needs the location paragraph in the terms), the routine import by photo, more costumes. Later: split `WorkoutScreen.tsx` (1,500 lines) and `index.css` (5,000), once the tests of item 2 protect them.
+Not needed for 1.0: the routine import by photo, more costumes. Later: split `WorkoutScreen.tsx` (1,500 lines) and `index.css` (5,000), once the tests of item 2 protect them.
 
 ## Backlog: usability pass (user, 2026-12-15, not started)
 
@@ -510,4 +510,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.48.1:** the backup file holds the finished rides, with their routes (the Excel and CSV sheets are still the sets only). A backup imported over a record still waiting to be sent no longer loses its mark, so it is sent. History: a symbol on each workout, as on the rides, and a legend for the calendar's marks.
 - **v0.49.0:** a recovery screen when a screen, the whole app or its loading fails, with a record of errors kept on the phone; the main paths tested in WebKit and Chromium before each deploy (`e2e/`). "Finish workout" right after the last ✓ no longer asks to discard a workout with "no sets". Later, if more people join: errors sent to a table the admin sees, instead of shared by hand.
 - **v0.50.0:** a Cardio tab after Workout (still the owner's account only, `useRidesEnabled`): a bike ride or a run on the same screen (`CardioScreen`), with the same GPS, summary, history, trash, backup and sync. A run is a row of `rides` with `kind` 'run' (migration 20261220150000, applied to both projects); each kind has its own longest. A running cat (`CardioCat` draws both). The pace (min/km) beside the speed. The cats' pale paws have an outline. Home: "Start workout" opens the Workout tab at its top.
+- **v0.51.0:** cardio for everyone, with an account or not, with a section on the location in the terms (new TERMS_VERSION: accounts accept it before syncing again). Cardio in the week plan, beside the routines and whichever the kind: any ride or run that day does it. It is kept as a synced setting (`gym-tracker.cardioPlan`, see `ui/cardioPlan.ts`), so no migration; it is not in the backup file. Today's card and the week's line count cardio too. The real bike ride of item 3 was done: some 100 m off in 4 km, 7% of battery in 30 minutes.
 - **Next:** getting to version 1.0 (see the backlog, first in line). Then the other holiday costumes (to draw). The routine import by photo or PDF is in the backlog, designed but not started. M7 (rest alarm by Web Push) shipped in v0.43.0.

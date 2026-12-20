@@ -28,13 +28,29 @@ export function startOfDay(ms: number): number {
   return d.getTime()
 }
 
-/** Whether a routine's weekly plan still runs on the given day. */
-export function planRuns(routine: Routine, now: number): boolean {
+/** The days something is planned for, every week or until a day: a routine's, or the cardio's. */
+export type DayPlan = Pick<Routine, 'weekdays' | 'planUntil'>
+
+/** The cardio's plan from where it is stored (as text); undefined when there is none. */
+export function parseDayPlan(text: string | null): DayPlan | undefined {
+  try {
+    const value = JSON.parse(text ?? 'null') as { weekdays?: unknown; planUntil?: unknown } | null
+    const weekdays = safeWeekdays(value?.weekdays)
+    if (!weekdays) return undefined
+    const until = value?.planUntil
+    return { weekdays, ...(typeof until === 'number' && { planUntil: until }) }
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether a weekly plan still runs on the given day. */
+export function planRuns(routine: DayPlan, now: number): boolean {
   return !!routine.weekdays?.length && (routine.planUntil === undefined || startOfDay(now) <= routine.planUntil)
 }
 
 /** The routines planned for the given day (today by default). */
-export function routinesForDay(routines: readonly Routine[], now = Date.now()): Routine[] {
+export function routinesForDay<T extends DayPlan>(routines: readonly T[], now = Date.now()): T[] {
   const day = new Date(now).getDay()
   return routines.filter((r) => planRuns(r, now) && r.weekdays!.includes(day))
 }
@@ -76,7 +92,7 @@ export function addDays(ms: number, days: number): number {
 }
 
 /** How many workouts the weekly plans hold in the week starting at `weekStartMs`: one per routine per planned day. */
-export function plannedInWeek(routines: readonly Routine[], weekStartMs: number): number {
+export function plannedInWeek(routines: readonly DayPlan[], weekStartMs: number): number {
   let count = 0
   for (let i = 0; i < 7; i++) count += routinesForDay(routines, addDays(weekStartMs, i)).length
   return count

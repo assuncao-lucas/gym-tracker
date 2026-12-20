@@ -6,29 +6,27 @@ import { TRASH_DAYS } from './trash'
 import { askConfirm } from '../dialog'
 import { TrashIcon } from './icons'
 import { RIDE_ICON, rideKind, type Ride } from '../domain/ride'
-import { useRidesEnabled } from './rides'
 
 /** The trash: workouts (and bike rides) deleted lately, each with what it held and a button to bring it back. */
 export function TrashSheet({ since, onClose }: { since: number; onClose(): void }) {
   const prefs = usePrefs()
   const { t, num } = prefs
-  const ridesEnabled = useRidesEnabled()
   const data = useLiveQuery(async () => {
     // every exercise, those deleted since included, so each name is found
     const [deleted, rides, exercises] = await Promise.all([
       repo.deletedWorkouts(since),
-      ridesEnabled ? repo.deletedRides(since) : [],
+      repo.deletedRides(since),
       repo.db.exercises.toArray(),
     ])
     const names = new Map(exercises.map((e) => [e.id, prefs.exName(e)]))
     return { deleted, rides, names }
-  }, [since, ridesEnabled])
+  }, [since])
   if (!data) return null
   const total = data.deleted.length + data.rides.length
   // an empty trash has nothing left to say: it closes once its last item is gone
   const closeIfEmpty = async () => {
     if ((await repo.deletedWorkouts(since)).length > 0) return
-    if (!ridesEnabled || (await repo.deletedRides(since)).length === 0) onClose()
+    if ((await repo.deletedRides(since)).length === 0) onClose()
   }
   const purge = async (workoutIds: string[], rideIds: string[], message: string) => {
     if (!(await askConfirm(message, { confirmLabel: t('trash.purge') }))) return

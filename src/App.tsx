@@ -24,7 +24,6 @@ import { takeUpdateResult } from './update'
 import { CrashBoundary } from './ui/CrashBoundary'
 import { DialogHost } from './ui/DialogHost'
 import { setHeaderSlot } from './ui/headerSlot'
-import { useRidesEnabled } from './ui/rides'
 
 const TABS = [
   { id: 'home', label: 'tab.home', Screen: HomeScreen },
@@ -45,10 +44,7 @@ export default function App() {
   const [exerciseId, setExerciseId] = useState<string | null>(null)
   // The week summed up over the current tab, under an exercise opened from it.
   const [weekFrom, setWeekFrom] = useState<number | null>(null)
-  const ridesEnabled = useRidesEnabled()
-  const riding = useRide() !== null
-  const tabs = TABS.filter((x) => x.id !== 'cardio' || ridesEnabled || riding)
-  const current = tabs.find((x) => x.id === tab) ?? TABS[0]
+  const current = TABS.find((x) => x.id === tab) ?? TABS[0]
   const [touring, setTouring] = useState(false)
 
   const startTour = useCallback(() => {
@@ -145,7 +141,7 @@ export default function App() {
         )}
         <RestTimerBar onWorkoutTab={tab === 'workout' && !exerciseId} />
         <nav className="tab-bar">
-          {tabs.map((x) => (
+          {TABS.map((x) => (
             <button
               key={x.id}
               data-tour={`tab-${x.id}`}

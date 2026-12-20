@@ -11,7 +11,6 @@ import type { Prefs } from '../prefsContext'
 import { usePrefs } from '../prefsContext'
 import { fileDate, saveFile } from './files'
 import { askConfirm } from '../dialog'
-import { useRidesEnabled } from './rides'
 
 const round = (v: number) => Math.round(v * 100) / 100
 
@@ -111,7 +110,6 @@ export function BackupSection() {
   const { t, lastBackupAt } = prefs
   // signed in: the workouts are in the account, so the backup is only an extra copy
   const signedIn = !!useAccount().user
-  const ridesEnabled = useRidesEnabled()
   // Loaded ahead of the tap: iOS only opens the share sheet straight from a user gesture.
   const data = useLiveQuery(() => repo.exportData(), [])
   const fileInput = useRef<HTMLInputElement>(null)
@@ -156,13 +154,13 @@ export function BackupSection() {
       const backup = parseBackup(await file.text())
       const workouts = backup.workouts.filter((w) => !w.deletedAt && w.finishedAt !== undefined).length
       const date = backup.exportedAt ? prefs.date(backup.exportedAt) : file.name
-      const rides = ridesEnabled ? backup.rides.filter((r) => !r.deletedAt).length : 0
+      const rides = backup.rides.filter((r) => !r.deletedAt).length
       const question = rides > 0 ? t('backup.confirmImportRides', { date, workouts, rides }) : t('backup.confirmImport', { date, workouts })
       if (!(await askConfirm(question, { confirmLabel: t('common.import') }))) return
       const counts = await repo.importData(backup)
       const changed = Object.values(counts).some((c) => c.added + c.updated > 0)
       const { added, updated } = counts.workouts
-      const ridesChanged = ridesEnabled && counts.rides.added + counts.rides.updated > 0
+      const ridesChanged = counts.rides.added + counts.rides.updated > 0
       setMessage({
         text: !changed
           ? t('backup.nothingNew')
@@ -203,7 +201,7 @@ export function BackupSection() {
       />
       {status(false)}
       <p className="muted small">{t('backup.help')}</p>
-      {ridesEnabled && <p className="muted small">{t('backup.helpRides')}</p>}
+      <p className="muted small">{t('backup.helpRides')}</p>
     </section>
 
     <section className="backup history-export">

@@ -15,6 +15,7 @@ const STEPS: readonly Step[] = [
   { text: 'tour.welcome' },
   { target: 'next', text: 'tour.start' },
   { target: 'tab-workout', text: 'tour.workout' },
+  { target: 'tab-cardio', text: 'tour.cardio' },
   { target: 'tab-history', text: 'tour.history' },
   { target: 'tab-exercises', text: 'tour.exercises' },
   { target: 'tab-settings', text: 'tour.settings' },

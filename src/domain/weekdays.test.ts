@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise, Routine } from './types'
-import { addDays, planRuns, plannedInWeek, routineGroups, routinesForDay, safeWeekdays, startOfDay, startOfWeek, weekdayName, weekStartFor } from './weekdays'
+import { addDays, parseDayPlan, planRuns, plannedInWeek, routineGroups, routinesForDay, safeWeekdays, startOfDay, startOfWeek, weekdayName, weekStartFor } from './weekdays'
 
 const routine = (id: string, extra: Partial<Routine> = {}): Routine =>
   ({ id, name: id, exerciseIds: [], createdAt: 0, updatedAt: 0, ...extra }) as Routine
@@ -68,5 +68,15 @@ describe('weeks', () => {
       routine('free'),
     ]
     expect(plannedInWeek(routines, week)).toBe(5)
+  })
+})
+
+describe('parseDayPlan', () => {
+  it('reads the days cardio is planned for, with their end', () => {
+    expect(parseDayPlan('{"weekdays":[3,1,3]}')).toEqual({ weekdays: [1, 3] })
+    expect(parseDayPlan('{"weekdays":[1],"planUntil":50}')).toEqual({ weekdays: [1], planUntil: 50 })
+  })
+  it('is none when there is nothing planned or it cannot be read', () => {
+    for (const text of [null, 'null', '{', '[]', '{"weekdays":[]}', '{"weekdays":[9]}']) expect(parseDayPlan(text)).toBeUndefined()
   })
 })

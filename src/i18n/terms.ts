@@ -5,7 +5,7 @@ import type { Language } from './translate'
  * TERMS_VERSION: signed-in accounts on an older version get a pop-up asking to accept the new one.
  * A plain, short text for a small app shared among friends; not legal advice.
  */
-export const TERMS_VERSION = '2026-12-18'
+export const TERMS_VERSION = '2026-12-20'
 
 export interface Terms {
   title: string
@@ -19,7 +19,7 @@ const ptBR: Terms = {
     {
       heading: 'O Pump',
       body: [
-        'O Pump é um aplicativo pessoal para registrar treinos de musculação (exercícios, cargas e repetições), compartilhado com um grupo pequeno de pessoas convidadas. Ele é oferecido como está, sem custo e sem garantias de disponibilidade.',
+        'O Pump é um aplicativo pessoal para registrar treinos de musculação (exercícios, cargas e repetições) e de cárdio (pedaladas e corridas), compartilhado com um grupo pequeno de pessoas convidadas. Ele é oferecido como está, sem custo e sem garantias de disponibilidade.',
         'O app não substitui a orientação de um profissional de educação física ou de saúde. Você é responsável pelas cargas e exercícios que escolhe.',
       ],
     },
@@ -33,8 +33,15 @@ const ptBR: Terms = {
     {
       heading: 'Dados guardados',
       body: [
-        'Com uma conta, ficam guardados no Supabase, em servidores fora do Brasil: seu e-mail, seus treinos (datas, exercícios, séries, cargas, repetições e anotações) e suas rotinas. Seus dados são protegidos para que outros usuários não tenham acesso a eles.',
+        'Com uma conta, ficam guardados no Supabase, em servidores fora do Brasil: seu e-mail, seus treinos (datas, exercícios, séries, cargas, repetições e anotações), suas rotinas e suas atividades de cárdio. Seus dados são protegidos para que outros usuários não tenham acesso a eles.',
         'Para evitar perdas, uma cópia de segurança criptografada desses dados é feita todos os dias e guardada por 30 dias no GitHub, também fora do Brasil. Só o responsável pelo app consegue abri-la. Se você excluir sua conta, seus dados saem do app na hora e das cópias em até 30 dias.',
+      ],
+    },
+    {
+      heading: 'Localização no cárdio',
+      body: [
+        'Durante uma pedalada ou corrida, e só nesse período, o app usa a localização do celular para medir a distância e desenhar o percurso. Sem conta, isso fica apenas no seu celular. Com uma conta, o percurso, a distância e os horários também são guardados nela.',
+        'O percurso pode revelar lugares que você frequenta, como sua casa. Outros usuários não têm acesso a ele, mas o responsável pelo app, que administra o banco de dados, tecnicamente tem. O percurso não é usado nas análises descritas abaixo. Você pode excluir cada atividade quando quiser; ao apagá-la de vez na lixeira, o percurso também é apagado da sua conta.',
       ],
     },
     {
@@ -65,7 +72,7 @@ const en: Terms = {
     {
       heading: 'Pump',
       body: [
-        'Pump is a personal app for logging strength workouts (exercises, weights and reps), shared with a small group of invited people. It is provided as is, free of charge and with no guarantee of availability.',
+        'Pump is a personal app for logging strength workouts (exercises, weights and reps) and cardio (bike rides and runs), shared with a small group of invited people. It is provided as is, free of charge and with no guarantee of availability.',
         'The app is not a substitute for advice from a fitness or health professional. You are responsible for the weights and exercises you choose.',
       ],
     },
@@ -79,8 +86,15 @@ const en: Terms = {
     {
       heading: 'Data stored',
       body: [
-        'With an account, Supabase stores, on servers outside Brazil, your e-mail address, your workouts (dates, exercises, sets, weights, reps and notes) and your routines. Your data is protected so that other users cannot access it.',
+        'With an account, Supabase stores, on servers outside Brazil, your e-mail address, your workouts (dates, exercises, sets, weights, reps and notes), your routines and your cardio activities. Your data is protected so that other users cannot access it.',
         'To avoid losing it, an encrypted backup of this data is made every day and kept for 30 days on GitHub, also outside Brazil. Only the person responsible for the app can open it. If you delete your account, your data leaves the app right away and the backups within 30 days.',
+      ],
+    },
+    {
+      heading: 'Location in cardio',
+      body: [
+        'During a bike ride or a run, and only then, the app uses your phone’s location to measure the distance and draw the route. Without an account, this stays only on your phone. With an account, the route, distance and times are also stored in it.',
+        'The route may reveal places you go to, such as your home. Other users cannot access it, but the person responsible for the app, who manages the database, technically can. The route is not used in the analyses described below. You can delete each activity whenever you like; deleting it for good from the trash also erases the route from your account.',
       ],
     },
     {
@@ -109,7 +123,7 @@ const fr: Terms = {
     {
       heading: 'Pump',
       body: [
-        'Pump est une application personnelle pour noter ses séances de musculation (exercices, charges et répétitions), partagée avec un petit groupe de personnes invitées. Elle est fournie telle quelle, gratuitement et sans garantie de disponibilité.',
+        'Pump est une application personnelle pour noter ses séances de musculation (exercices, charges et répétitions) et de cardio (sorties à vélo et courses), partagée avec un petit groupe de personnes invitées. Elle est fournie telle quelle, gratuitement et sans garantie de disponibilité.',
         'L’application ne remplace pas les conseils d’un professionnel du sport ou de la santé. Vous êtes responsable des charges et des exercices que vous choisissez.',
       ],
     },
@@ -123,8 +137,15 @@ const fr: Terms = {
     {
       heading: 'Données conservées',
       body: [
-        'Avec un compte, Supabase conserve, sur des serveurs situés hors du Brésil, votre adresse e-mail, vos séances (dates, exercices, séries, charges, répétitions et notes) et vos programmes. Vos données sont protégées afin que les autres utilisateurs n’y aient pas accès.',
+        'Avec un compte, Supabase conserve, sur des serveurs situés hors du Brésil, votre adresse e-mail, vos séances (dates, exercices, séries, charges, répétitions et notes), vos programmes et vos activités de cardio. Vos données sont protégées afin que les autres utilisateurs n’y aient pas accès.',
         'Pour éviter toute perte, une copie de sauvegarde chiffrée de ces données est faite chaque jour et conservée 30 jours sur GitHub, également hors du Brésil. Seule la personne responsable de l’application peut l’ouvrir. Si vous supprimez votre compte, vos données quittent l’application immédiatement et les copies sous 30 jours.',
+      ],
+    },
+    {
+      heading: 'Localisation pendant le cardio',
+      body: [
+        'Pendant une sortie à vélo ou une course, et seulement à ce moment-là, l’application utilise la position de votre téléphone pour mesurer la distance et dessiner le parcours. Sans compte, ces données restent uniquement sur votre téléphone. Avec un compte, le parcours, la distance et les horaires y sont aussi conservés.',
+        'Le parcours peut révéler des lieux que vous fréquentez, comme votre domicile. Les autres utilisateurs n’y ont pas accès, mais la personne responsable de l’application, qui administre la base de données, y a techniquement accès. Le parcours n’est pas utilisé dans les analyses décrites ci-dessous. Vous pouvez supprimer chaque activité quand vous le souhaitez ; la supprimer définitivement de la corbeille efface aussi le parcours de votre compte.',
       ],
     },
     {
@@ -155,7 +176,7 @@ const es: Terms = {
     {
       heading: 'Pump',
       body: [
-        'Pump es una aplicación personal para registrar entrenamientos de fuerza (ejercicios, pesos y repeticiones), compartida con un grupo pequeño de personas invitadas. Se ofrece tal cual, gratis y sin garantía de disponibilidad.',
+        'Pump es una aplicación personal para registrar entrenamientos de fuerza (ejercicios, pesos y repeticiones) y de cardio (salidas en bici y carreras), compartida con un grupo pequeño de personas invitadas. Se ofrece tal cual, gratis y sin garantía de disponibilidad.',
         'La aplicación no sustituye el consejo de un profesional del deporte o de la salud. Tú eres responsable de los pesos y ejercicios que eliges.',
       ],
     },
@@ -169,8 +190,15 @@ const es: Terms = {
     {
       heading: 'Datos guardados',
       body: [
-        'Con una cuenta, Supabase guarda, en servidores fuera de Brasil, tu correo, tus entrenamientos (fechas, ejercicios, series, pesos, repeticiones y notas) y tus rutinas. Tus datos están protegidos para que otros usuarios no puedan acceder a ellos.',
+        'Con una cuenta, Supabase guarda, en servidores fuera de Brasil, tu correo, tus entrenamientos (fechas, ejercicios, series, pesos, repeticiones y notas), tus rutinas y tus actividades de cardio. Tus datos están protegidos para que otros usuarios no puedan acceder a ellos.',
         'Para evitar pérdidas, cada día se hace una copia de seguridad cifrada de estos datos, que se guarda 30 días en GitHub, también fuera de Brasil. Solo la persona responsable de la aplicación puede abrirla. Si eliminas tu cuenta, tus datos salen de la aplicación al instante y de las copias en un máximo de 30 días.',
+      ],
+    },
+    {
+      heading: 'Ubicación en el cardio',
+      body: [
+        'Durante una salida en bici o una carrera, y solo entonces, la aplicación usa la ubicación de tu teléfono para medir la distancia y dibujar el recorrido. Sin cuenta, esto queda solo en tu teléfono. Con una cuenta, el recorrido, la distancia y los horarios también se guardan en ella.',
+        'El recorrido puede revelar lugares que frecuentas, como tu casa. Otros usuarios no tienen acceso a él, pero la persona responsable de la aplicación, que administra la base de datos, técnicamente sí. El recorrido no se usa en los análisis descritos abajo. Puedes eliminar cada actividad cuando quieras; al eliminarla para siempre de la papelera, el recorrido también se borra de tu cuenta.',
       ],
     },
     {

@@ -2,6 +2,9 @@
 // where the app was installed again, and follow the person to another device. Each is a
 // localStorage entry; the newest change wins.
 
+/** The days cardio is planned for (see ui/cardioPlan.ts). */
+export const CARDIO_PLAN_KEY = 'gym-tracker.cardioPlan'
+
 /** The settings that travel with the account (not this phone's backup date, tour or notices). */
 export const SYNCED_PREF_KEYS = [
   'gym-tracker.lang',
@@ -13,6 +16,7 @@ export const SYNCED_PREF_KEYS = [
   'gym-tracker.appearance',
   'gym-tracker.cat',
   'gym-tracker.catStage',
+  CARDIO_PLAN_KEY,
 ] as const
 
 /** When this phone's settings last changed, and which account they were last synced with. */

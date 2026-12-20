@@ -3210,6 +3210,17 @@ textarea {
   gap: 6px;
 }
 
+.week-cardio {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.week-cardio .tab-icon {
+  width: 16px;
+  height: 16px;
+}
+
 .week-routine-name {
   padding: 0;
   border: none;

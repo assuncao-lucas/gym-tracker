@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import Dexie from 'dexie'
 import { makeBackup, parseBackup } from '../domain/backup'
 import type { Ride } from '../domain/ride'
-import { SYNC_TABLE_NAMES, type Row } from '../domain/syncRows'
+import { type Row } from '../domain/syncRows'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import { newId, openDatabase, PENDING } from './db'
 import { Repo } from './repo'
@@ -309,25 +309,6 @@ describe('SyncEngine', () => {
     await b.sync.run()
     expect(server.rows('rides')[0]).toMatchObject({ track: [], distance_m: 0 })
     expect(await b.repo.db.rides.get('ride')).toMatchObject({ track: [], distanceM: 0 })
-  })
-
-  it('an account without rides never asks the server for them', async () => {
-    const a = device()
-    await a.repo.db.rides.put(ride())
-    const asked = new Set<string>()
-    const remote = server.remote(USER)
-    const spy: Remote = {
-      pull: (table, ...rest) => (asked.add(table), remote.pull(table, ...rest)),
-      push: (table, rows) => (asked.add(table), remote.push(table, rows)),
-    }
-    const tables = SYNC_TABLE_NAMES.filter((t) => t !== 'rides')
-    const engine = new SyncEngine(a.repo.db, spy, USER, undefined, tables)
-    await engine.run()
-    expect(asked.has('rides')).toBe(false)
-    expect(await engine.pendingCount()).toBe(0)
-    // once it has them, what was recorded meanwhile is sent
-    await a.sync.run()
-    expect(server.rows('rides')).toHaveLength(1)
   })
 
   it('rides from before they were synced are sent after the update, but not one under way', async () => {

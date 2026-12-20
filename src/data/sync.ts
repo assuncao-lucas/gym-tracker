@@ -50,15 +50,12 @@ export class SyncEngine {
   private readonly userId: string
   /** The account's e-mail, kept with the owner: another account signing in is told whose data it is. */
   private readonly email?: string
-  /** What this account syncs: not everyone has rides. */
-  private readonly tables: readonly SyncTable[]
 
-  constructor(db: GymDB, remote: Remote, userId: string, email?: string, tables: readonly SyncTable[] = SYNC_TABLE_NAMES) {
+  constructor(db: GymDB, remote: Remote, userId: string, email?: string) {
     this.db = db
     this.remote = remote
     this.userId = userId
     this.email = email
-    this.tables = tables
   }
 
   /** A synced table, typed loosely: sync handles them all the same way. */
@@ -78,8 +75,8 @@ export class SyncEngine {
       await this.markAllPending()
       pull = true
     }
-    if (pull) for (const table of this.tables) await this.pullTable(table)
-    for (const table of this.tables) await this.pushTable(table)
+    if (pull) for (const table of SYNC_TABLE_NAMES) await this.pullTable(table)
+    for (const table of SYNC_TABLE_NAMES) await this.pushTable(table)
     if (first) await this.setState('owner', this.userId)
     if (this.email && (await this.state<string>('ownerEmail')) !== this.email) await this.setState('ownerEmail', this.email)
     await this.setState('lastSyncAt', Date.now())
@@ -89,7 +86,7 @@ export class SyncEngine {
   /** How many local records are waiting to be sent. */
   async pendingCount(): Promise<number> {
     let n = 0
-    for (const table of this.tables) n += await this.table(table).where(PENDING).equals(1).count()
+    for (const table of SYNC_TABLE_NAMES) n += await this.table(table).where(PENDING).equals(1).count()
     return n
   }
 

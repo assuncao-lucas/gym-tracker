@@ -7,14 +7,12 @@ import { repo } from './data/instance'
 import { clearLocalData, readSyncState, SyncEngine, SyncError, supabaseRemote } from './data/sync'
 import { supabase } from './data/supabase'
 import { SYNC_TABLE_NAMES } from './domain/syncRows'
-import { useRidesEnabled } from './ui/rides'
 import { SyncContext, type Sync, type SyncStatus } from './syncContext'
 
 /** After a local change, wait this long for more before sending (a set is often edited twice). */
 const PUSH_DELAY_MS = 2_000
 /** While the app is open, look for changes from other devices this often. */
 const PULL_EVERY_MS = 5 * 60_000
-const WITHOUT_RIDES = SYNC_TABLE_NAMES.filter((t) => t !== 'rides')
 const retryDelay = (failures: number) => Math.min(10 * 60_000, 30_000 * 2 ** failures)
 
 /**
@@ -24,20 +22,19 @@ const retryDelay = (failures: number) => Math.min(10 * 60_000, 30_000 * 2 ** fai
  */
 export function SyncProvider({ children }: { children: ReactNode }) {
   const { user } = useAccount()
-  const tables = useRidesEnabled() ? SYNC_TABLE_NAMES : WITHOUT_RIDES
   const [status, setStatus] = useState<SyncStatus>({ state: 'off' })
   const syncNowRef = useRef<() => void>(() => {})
   const sendAllRef = useRef<() => Promise<boolean>>(async () => false)
 
   const pending = useLiveQuery(async () => {
     let n = 0
-    for (const t of tables) n += await repo.db.table(t).where(PENDING).equals(1).count()
+    for (const t of SYNC_TABLE_NAMES) n += await repo.db.table(t).where(PENDING).equals(1).count()
     return n
-  }, [tables])
+  }, [])
 
   useEffect(() => {
     if (!supabase || !user) return
-    const engine = new SyncEngine(repo.db, supabaseRemote(supabase, user.id), user.id, user.email, tables)
+    const engine = new SyncEngine(repo.db, supabaseRemote(supabase, user.id), user.id, user.email)
     let stopped = false
     let running = false
     let queued: 'full' | 'push' | null = null
@@ -111,7 +108,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       syncNowRef.current = () => {}
       sendAllRef.current = async () => false
     }
-  }, [user, tables])
+  }, [user])
 
   const active = supabase !== null && !!user
   const sync = useMemo<Sync>(

@@ -653,16 +653,22 @@ export class Repo {
   /**
    * The start screen's summary line: the progress of the week holding `now` (weekProgress) and the
    * workouts its weekly plans hold. The week before when nothing was done this week yet; undefined
-   * when neither has a workout.
+   * when neither has a workout, a ride or a run.
    */
-  async weekProgress(now: number, weekStart: 0 | 1): Promise<(WeekProgress & { from: number; planned: number; lastWeek: boolean }) | undefined> {
+  async weekProgress(now: number, weekStart: 0 | 1): Promise<(WeekProgress & { from: number; planned: number; rides: number; lastWeek: boolean }) | undefined> {
     const [{ digests, workoutStarts }, routines] = await Promise.all([this.exerciseDigests(), this.listRoutines()])
     const thisWeek = startOfWeek(now, weekStart)
     for (const [from, lastWeek] of [[thisWeek, false], [addDays(thisWeek, -7), true]] as const) {
       const progress = weekProgressFromDigests(digests, workoutStarts, from, addDays(from, 7))
-      if (progress.workouts > 0) return { ...progress, from, planned: plannedInWeek(routines, from), lastWeek }
+      const rides = (await this.ridesSince(from, addDays(from, 7))).length
+      if (progress.workouts + rides > 0) return { ...progress, from, rides, planned: plannedInWeek(routines, from), lastWeek }
     }
     return undefined
+  }
+
+  /** The finished rides and runs started in the period, oldest first. */
+  async ridesSince(since: number, until = Infinity): Promise<Ride[]> {
+    return (await this.db.rides.where('startedAt').between(since, until).toArray()).filter((r) => alive(r) && r.finishedAt !== undefined)
   }
 
   /** The week starting at `from` (a startOfWeek): its totals against the week before, records and workouts. */

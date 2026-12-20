@@ -16,6 +16,7 @@ import { InstallNotice } from '../ui/InstallGuide'
 import { useRoutineSheets } from '../ui/routineSheets'
 import { showRoutinesNext } from '../ui/catalogScroll'
 import { startRoutineFolded } from '../ui/collapsed'
+import { useCardioPlan } from '../ui/cardioPlan'
 import { UpdateNotice } from '../ui/UpdateNotice'
 import { WeekPlanner } from '../ui/WeekPlan'
 import { WeekProgressLine } from '../ui/WeekProgressLine'
@@ -90,6 +91,9 @@ export function HomeScreen() {
   // today: the planned routines, ticked off once done, and the other workouts finished today
   const plan = useTodayPlan(routines, routineNames)
   const [summaryOf, setSummaryOf] = useState<string>()
+  // someone may only do cardio, with no routine at all
+  const cardioPlan = useCardioPlan()
+  const anyRide = useLiveQuery(async () => (await repo.db.rides.limit(1).count()) > 0, [], false)
   // a workout started here opens in the Workout tab
   const begin = (start: Promise<unknown>) => void start.then(() => nav.openTab('workout'))
   const startRoutine = (id: string) => begin(startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit)))
@@ -113,7 +117,7 @@ export function HomeScreen() {
         <HeroLine text={t('workout.heroLine')} />
         <WeekProgressLine />
       </div>
-      {routines.length > 0 && (
+      {(routines.length > 0 || cardioPlan || anyRide) && (
         <button className="button week-plan-button" onClick={() => setPlanning(true)}>
           📅 {t('week.title')}
         </button>
@@ -121,20 +125,28 @@ export function HomeScreen() {
       {active === undefined ? null : active ? (
         <RunningCard workout={active} routineNames={routineNames} onContinue={() => nav.openTab('workout')} />
       ) : routines.length === 0 ? (
-        <FirstSteps
-          signedOut={signedOut}
-          onImport={sheets.openImport}
-          onNew={sheets.openNew}
-          onFree={startFree}
-          onAccount={() => {
-            requestSignUp()
-            nav.openTab('settings')
-          }}
-        />
+        <>
+          {(plan.cardioPlanned || plan.rides.length > 0) && (
+            <section className="card today-card" aria-label={t('week.todayTitle')}>
+              <TodayHeading label={t('week.todayTitle')} plan={plan} />
+              <TodayRows rows={plan.rows} plan={plan} onStart={startRoutine} onSummary={setSummaryOf} />
+            </section>
+          )}
+          <FirstSteps
+            signedOut={signedOut}
+            onImport={sheets.openImport}
+            onNew={sheets.openNew}
+            onFree={startFree}
+            onAccount={() => {
+              requestSignUp()
+              nav.openTab('settings')
+            }}
+          />
+        </>
       ) : (
         <NextCard
           plan={plan}
-          planned={routines.some((r) => planRuns(r, plan.dayStart))}
+          planned={[...routines, cardioPlan ?? {}].some((r) => planRuns(r, plan.dayStart))}
           onOpen={sheets.open}
           onStart={startRoutine}
           onOpenTab={() => nav.openTab('workout')}
@@ -144,6 +156,7 @@ export function HomeScreen() {
           }}
           onFree={startFree}
           onOpenWorkout={setSummaryOf}
+          onCardio={() => nav.openTab('cardio')}
         />
       )}
 
@@ -220,7 +233,8 @@ function FirstSteps({
 /**
  * With routines and no workout running: today as a checklist of the weekly plan (each routine
  * ticked off once done, with the workouts done outside it), then what to do next. Without a plan,
- * no guess (an old routine may be long out of use): the button opens the list to pick from.
+ * no guess (an old routine may be long out of use): the button opens the list to pick from. The
+ * day's rides and runs are listed too; they do the cardio of the plan, never a routine.
  */
 function NextCard({
   plan,
@@ -231,6 +245,7 @@ function NextCard({
   onChoose,
   onFree,
   onOpenWorkout,
+  onCardio,
 }: {
   plan: TodayPlan
   planned: boolean
@@ -242,13 +257,17 @@ function NextCard({
   onChoose(): void
   onFree(): void
   onOpenWorkout(id: string): void
+  onCardio(): void
 }) {
   const { t } = usePrefs()
   // the day's only routine, not done yet: shown big, with its own Start
-  const single = plan.rows.length === 1 && !plan.rows[0].done ? plan.pending[0] : undefined
+  const single = plan.rows.length === 1 && !plan.rows[0].done && !plan.cardioPending ? plan.pending[0] : undefined
+  // the same when the day only has cardio
+  const onlyCardio = plan.rows.length === 0 && plan.cardioPending
+  const hasRides = plan.rides.length > 0
   return (
     <section className="card next-card today-card" data-tour="next" aria-label={t('week.todayTitle')}>
-      <TodayHeading label={t('week.todayTitle')} plan={plan} count={!single} />
+      <TodayHeading label={t('week.todayTitle')} plan={plan} count={!(single || onlyCardio) || hasRides} />
       {single ? (
         <>
           <button className="link-button today-routine-name next-routine" onClick={() => onOpen(single)}>
@@ -258,10 +277,15 @@ function NextCard({
             {t('home.start', { name: single.name })}
           </button>
         </>
+      ) : onlyCardio ? (
+        <button className="button primary large" onClick={onCardio}>
+          {t('home.start', { name: t('tab.cardio') })}
+        </button>
       ) : (
-        plan.rows.length > 0 && <TodayRows rows={plan.rows} plan={plan} onStart={onStart} onOpen={onOpen} onSummary={onOpenWorkout} />
+        (plan.rows.length > 0 || hasRides) && <TodayRows rows={plan.rows} plan={plan} onStart={onStart} onOpen={onOpen} onSummary={onOpenWorkout} />
       )}
-      {plan.rows.length === 0 && (
+      {single && hasRides && <TodayRows rows={[]} plan={plan} onStart={onStart} />}
+      {plan.rows.length === 0 && !plan.cardioPlanned && (
         <>
           <p className="next-note">{t(planned ? 'home.restDay' : 'home.pick')}</p>
           <button className={planned ? 'button large' : 'button primary large'} onClick={onOpenTab}>
@@ -270,7 +294,7 @@ function NextCard({
         </>
       )}
       <div className="next-links">
-        {plan.rows.length > 0 && (
+        {(plan.rows.length > 0 || plan.cardioPlanned) && (
           <button className="link-button" onClick={onChoose}>
             {t(plan.pending.length === 0 ? 'home.another' : 'home.otherRoutine')}
           </button>

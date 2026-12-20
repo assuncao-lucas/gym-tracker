@@ -2,15 +2,26 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { repo } from '../data/instance'
 import type { Routine } from '../domain/types'
-import { startOfDay, WEEK_FROM_SUNDAY, WEEK_ORDER, weekdayName } from '../domain/weekdays'
+import { startOfDay, WEEK_FROM_SUNDAY, WEEK_ORDER, weekdayName, type DayPlan } from '../domain/weekdays'
 import { usePrefs } from '../prefsContext'
+import { saveCardioPlan, useCardioPlan } from './cardioPlan'
 import { Sheet } from './common'
 import { saveWeekStart, useWeekStart } from './weekStart'
 import { askConfirm } from '../dialog'
-import { TrashLabel } from './icons'
+import { TabIcon, TrashLabel } from './icons'
 
 /** At most this many routines on one day of the plan. */
 const MAX_PER_DAY = 3
+
+/** Cardio among the items of the plan (routines' ids are random). */
+const CARDIO = 'cardio'
+
+/** What a day can hold: routines, and cardio besides them (it does not count for their maximum). */
+interface PlanItem {
+  id: string
+  name: string
+  routine?: Routine
+}
 
 /** How long a finger rests on a routine before it can be dragged to another day (as exercise cards in a workout). */
 const HOLD_MS = 400
@@ -38,11 +49,12 @@ const fromDateValue = (value: string) => {
   return new Date(y, m - 1, d).getTime()
 }
 
-/** A routine's planned days, for comparing drafts. */
-const daysOf = (routines: readonly Routine[]) => Object.fromEntries(routines.map((r) => [r.id, r.weekdays ?? []]))
+/** The planned days of each routine and of cardio, for comparing drafts. */
+const daysOf = (routines: readonly Routine[], cardio: DayPlan | undefined): Record<string, number[]> =>
+  Object.fromEntries([...routines.map((r) => [r.id, r.weekdays ?? []]), [CARDIO, cardio?.weekdays ?? []]])
 
 /**
- * The week plan: which routines on each day of the week, repeated every week (or until a date).
+ * The week plan: which routines, and cardio, on each day of the week, repeated every week (or until a date).
  * A draft until Save; Clear (asked first, below the repeat choice) empties the saved plan. Close
  * and Save stay at the bottom while the days scroll.
  */
@@ -50,24 +62,27 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
   const prefs = usePrefs()
   const { t, lang } = prefs
   const [now] = useState(Date.now)
+  const cardio = useCardioPlan()
+  const items: PlanItem[] = [...routines.map((routine) => ({ id: routine.id, name: routine.name, routine })), { id: CARDIO, name: t('tab.cardio') }]
   // the first day of the week: part of the draft too
   const savedStart = useWeekStart()
   const [weekStart, setWeekStart] = useState(savedStart)
   // the saved plan when opened (or last saved), and the draft
   const [saved, setSaved] = useState(() => ({
-    days: daysOf(routines),
-    // the plan's end is the same for every planned routine
-    until: routines.find((r) => r.weekdays?.length && r.planUntil !== undefined)?.planUntil,
+    days: daysOf(routines, cardio),
+    // the plan's end is the same for everything planned
+    until: [...routines, cardio ?? {}].find((r) => r.weekdays?.length && r.planUntil !== undefined)?.planUntil,
   }))
   const [days, setDays] = useState<Record<string, number[]>>(saved.days)
   const [until, setUntil] = useState(saved.until)
-  const on = (r: Routine, day: number) => (days[r.id] ?? []).includes(day)
-  const plan = (r: Routine, day: number, planned: boolean) =>
+  const on = (r: PlanItem, day: number) => (days[r.id] ?? []).includes(day)
+  const plan = (r: PlanItem, day: number, planned: boolean) =>
     setDays((before) => {
       const current = before[r.id] ?? []
       const next = planned ? [...current, day].sort((x, y) => x - y) : current.filter((d) => d !== day)
       return { ...before, [r.id]: next }
     })
+  const full = (day: number) => items.filter((r) => r.routine && on(r, day)).length >= MAX_PER_DAY
   // Hold a routine, then drag it to another day: it moves there (not onto a day that has it, or is full).
   const [drag, setDragState] = useState<DayDrag | null>(null)
   const dragRef = useRef<DayDrag | null>(null)
@@ -78,8 +93,8 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
   // a hold that became a drag is not also a tap on the routine's name
   const dragged = useRef(false)
   const canDrop = (id: string, from: number, to: number | null): to is number =>
-    to !== null && to !== from && !(days[id] ?? []).includes(to) && routines.filter((r) => on(r, to)).length < MAX_PER_DAY
-  const holdToDrag = (r: Routine, day: number, e: React.TouchEvent<HTMLElement>) => {
+    to !== null && to !== from && !(days[id] ?? []).includes(to) && (id === CARDIO || !full(to))
+  const holdToDrag = (r: PlanItem, day: number, e: React.TouchEvent<HTMLElement>) => {
     dragged.current = false
     if (e.touches.length !== 1 || (e.target as Element).closest('.week-remove')) return
     const scroller = e.currentTarget.closest('.sheet-body')
@@ -140,7 +155,7 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
     window.addEventListener('touchcancel', end)
   }
 
-  const anyPlanned = routines.some((r) => (days[r.id] ?? []).length > 0)
+  const anyPlanned = items.some((r) => (days[r.id] ?? []).length > 0)
   const changed = weekStart !== savedStart || JSON.stringify([days, anyPlanned ? until : undefined]) !== JSON.stringify([saved.days, saved.until])
   const ended = until !== undefined && startOfDay(now) > until
 
@@ -153,14 +168,16 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
   }, [justSaved])
   const save = async () => {
     await repo.savePlan(days, until)
+    saveCardioPlan(days[CARDIO], until)
     if (weekStart !== savedStart) saveWeekStart(weekStart)
     setSaved({ days, until })
     setJustSaved(true)
   }
   const clear = async () => {
     if (!(await askConfirm(t('week.confirmClear'), { confirmLabel: t('common.clear') }))) return
-    const empty = Object.fromEntries(routines.map((r) => [r.id, [] as number[]]))
+    const empty = Object.fromEntries(items.map((r) => [r.id, [] as number[]]))
     await repo.savePlan(empty, undefined)
+    saveCardioPlan([], undefined)
     setSaved({ days: empty, until: undefined })
     setDays(empty)
     setUntil(undefined)
@@ -190,8 +207,8 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
         </label>
         <ol className="week-days">
           {(weekStart === 0 ? WEEK_FROM_SUNDAY : WEEK_ORDER).map((day) => {
-            const onDay = routines.filter((r) => on(r, day))
-            const others = routines.filter((r) => !on(r, day))
+            const onDay = items.filter((r) => on(r, day))
+            const others = items.filter((r) => !on(r, day) && (!r.routine || !full(day)))
             const name = capitalize(weekdayName(lang, day))
             return (
               <li
@@ -215,16 +232,22 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
                       className={drag && drag.id === r.id && drag.from === day ? 'week-routine dragging' : 'week-routine'}
                       onTouchStart={(e) => holdToDrag(r, day, e)}
                     >
-                      <button
-                        type="button"
-                        className="week-routine-name"
-                        onClick={() => {
-                          if (dragged.current) dragged.current = false
-                          else onOpen(r)
-                        }}
-                      >
-                        {r.name}
-                      </button>
+                      {r.routine ? (
+                        <button
+                          type="button"
+                          className="week-routine-name"
+                          onClick={() => {
+                            if (dragged.current) dragged.current = false
+                            else onOpen(r.routine!)
+                          }}
+                        >
+                          {r.name}
+                        </button>
+                      ) : (
+                        <span className="week-cardio">
+                          <TabIcon tab="cardio" /> {r.name}
+                        </span>
+                      )}
                       <button
                         type="button"
                         className="week-remove"
@@ -238,8 +261,8 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
                       </button>
                     </span>
                   ))}
-                  {onDay.length >= MAX_PER_DAY && <span className="muted small">{t('week.max', { count: MAX_PER_DAY })}</span>}
-                  {others.length > 0 && onDay.length < MAX_PER_DAY && (
+                  {full(day) && <span className="muted small">{t('week.max', { count: MAX_PER_DAY })}</span>}
+                  {others.length > 0 && (
                     <select
                       className="week-add"
                       aria-label={t('week.addTo', { day: name })}
@@ -288,7 +311,7 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
           {ended && <p className="error small">{t('week.ended', { date: prefs.date(until) })}</p>}
           {!anyPlanned && <p className="muted small">{t('week.empty')}</p>}
         </fieldset>
-        <button type="button" className="button danger-text week-clear" disabled={!routines.some((r) => (saved.days[r.id] ?? []).length > 0)} onClick={() => void clear()}>
+        <button type="button" className="button danger-text week-clear" disabled={!items.some((r) => (saved.days[r.id] ?? []).length > 0)} onClick={() => void clear()}>
           <TrashLabel>{t('week.clear')}</TrashLabel>
         </button>
       </div>

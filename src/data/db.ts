@@ -15,7 +15,7 @@ export type GymDB = Dexie & {
   syncState: EntityTable<{ key: string; value: unknown }, 'key'>
   /** Local only, never synced nor backed up: each exercise's start-screen digest (see statsCache). */
   exerciseStats: EntityTable<ExerciseDigest & { exerciseId: string }, 'exerciseId'>
-  /** Bike rides, with their routes (the owner's account only, see ui/rides.ts). */
+  /** Bike rides and runs, with their routes. */
   rides: EntityTable<Ride, 'id'>
 }
 

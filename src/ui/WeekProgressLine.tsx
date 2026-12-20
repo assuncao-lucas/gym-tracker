@@ -3,8 +3,8 @@ import { Fragment, useState } from 'react'
 import { repo } from '../data/instance'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
-import { addDays } from '../domain/weekdays'
-import { useFinishedRides } from './rides'
+import { plannedInWeek } from '../domain/weekdays'
+import { useCardioPlan } from './cardioPlan'
 import { useWeekStart } from './weekStart'
 
 type LineData = { progress: Awaited<ReturnType<typeof repo.weekProgress>> }
@@ -15,8 +15,8 @@ let lastData: LineData | undefined
 /**
  * One line under the start screen's greeting on the week's training: workouts (out of the weekly
  * plan's, if any) and records, e.g. "This week: 3 of 4 workouts · 2 records", and under
- * it the name of what it opens. Last week's when
- * nothing was done this week yet; nothing before any workout. Tapping it opens the week's summary.
+ * it the name of what it opens. Rides and runs are counted apart, out of the days planned for them.
+ * Last week's when nothing was done this week yet; nothing before any workout. Tapping it opens the week's summary.
  */
 export function WeekProgressLine() {
   const { t } = usePrefs()
@@ -28,21 +28,21 @@ export function WeekProgressLine() {
     [now, weekStart],
     lastData,
   )
-  const allRides = useFinishedRides()
+  const cardio = useCardioPlan()
   const progress = data?.progress
   if (!progress) return null
 
   const { workouts: count, planned, records } = progress
-  const parts = [
-    planned > 0 && count <= planned
-      ? t(planned === 1 ? 'progress.week.workoutsOf.one' : 'progress.week.workoutsOf', { count, planned })
-      : t(count === 1 ? 'progress.week.workouts.one' : 'progress.week.workouts', { count }),
-  ]
+  const parts: string[] = []
+  if (planned > 0 && count <= planned) parts.push(t(planned === 1 ? 'progress.week.workoutsOf.one' : 'progress.week.workoutsOf', { count, planned }))
+  else if (count > 0) parts.push(t(count === 1 ? 'progress.week.workouts.one' : 'progress.week.workouts', { count }))
   const recordsAt = records > 0 ? parts.length : -1
   if (records > 0) parts.push(t(records === 1 ? 'progress.week.records.one' : 'progress.week.records', { count: records }))
 
-  const rides = (allRides ?? []).filter((r) => r.startedAt >= progress.from && r.startedAt < addDays(progress.from, 7)).length
-  if (rides > 0) parts.push(t('ride.count', { count: rides }))
+  const { rides } = progress
+  const ridesPlanned = cardio ? plannedInWeek([cardio], progress.from) : 0
+  if (ridesPlanned > 0 && rides <= ridesPlanned) parts.push(t('ride.countOf', { count: rides, planned: ridesPlanned }))
+  else if (rides > 0) parts.push(t('ride.count', { count: rides }))
 
   return (
     <button className="week-progress" onClick={() => openWeek(progress.from)}>
