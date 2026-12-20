@@ -355,6 +355,17 @@ sync only pushes and pulls in the background, so no "local copy synced now and t
 The measuring script is e2e/perf.mjs in the scratchpad (`node perf.mjs <label> <cpu slowdown>
 <years>`), not in the repo.
 
+## Backlog, first in line: getting to version 1.0 (user, 2026-12-20, not started)
+
+Ahead of every other backlog item. In this order:
+
+1. **A recovery screen.** Today an error while drawing a screen leaves the app blank. Catch it and offer "Reload" and "Export backup" (which must work without the screen that failed). Keep a record of errors without personal data; where it goes is still to decide.
+2. **Permanent tests of the main paths, in a real browser,** run before each deploy: log and finish a workout, edit it, restore from the trash, export and import a backup, sync (against a fake server, never `pump`). So far the screens are checked by hand with throwaway scripts.
+3. **On a real iPhone:** a bike ride of known distance with a stop of some minutes; the rest push on a slow network; the dragging gestures.
+4. **Two weeks of fixes only,** with the owner and some friends training as usual. No data lost and no serious bug: call it 1.0.
+
+Not needed for 1.0: rides for everyone (needs the location paragraph in the terms), the routine import by photo, more costumes. Later: split `WorkoutScreen.tsx` (1,500 lines) and `index.css` (5,000), once the tests of item 2 protect them.
+
 ## Backlog: usability pass (user, 2026-12-15, not started)
 
 - **Swap exercise, even easier:** keep improving the swap flow, in a workout and in the routine
@@ -497,4 +508,4 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.47.0 (2026-12-19): bike rides with GPS, for the owner's account only for now.** Started from the Workout tab: distance, time, current and average speed, pause, then a summary with the route. The web GPS stops when the iPhone is locked or in another app (tested: no reading at all), so the screen is kept on and can be protected against touches (black, hold to unlock) for a phone carried in a basket. Stretches without GPS count as straight lines and the distance is then marked approximate. Rides are listed apart from workouts in History and in the week's summary. They stay on the phone (Dexie table `rides`): no sync nor backup yet. No indoor bike and no typed distances, by choice. To do: a real ride to check distance and battery, sync of the totals (not the route), other activities.
 - **v0.48.0 (2026-12-20):** bike rides are saved in the account: the table `rides` (migration 20261220120000), synced once a ride is finished, with its full route, and so in the daily backup. Still the owner's account only, in the app (`useRidesEnabled`); the server already lets any approved account keep its own. In History each ride is a card that can be deleted, to the trash, as workouts; deleted for good, its route is erased on the server too. Standing still no longer adds distance (the GPS wanders: some 100 to 800 m in 10 minutes, simulated). Finishing a workout or a ride opens History. Before opening rides to everyone: a paragraph about the location in the terms, with a new TERMS_VERSION.
 - **v0.48.1:** the backup file holds the finished rides, with their routes (the Excel and CSV sheets are still the sets only). A backup imported over a record still waiting to be sent no longer loses its mark, so it is sent. History: a symbol on each workout, as on the rides, and a legend for the calendar's marks.
-- **Next:** the other holiday costumes (to draw). The routine import by photo or PDF is in the backlog, designed but not started. M7 (rest alarm by Web Push) shipped in v0.43.0.
+- **Next:** getting to version 1.0 (see the backlog, first in line). Then the other holiday costumes (to draw). The routine import by photo or PDF is in the backlog, designed but not started. M7 (rest alarm by Web Push) shipped in v0.43.0.
