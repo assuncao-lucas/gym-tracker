@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import { BUILTIN_EXERCISES } from '../domain/builtinExercises'
 import type { ExerciseDigest } from '../domain/progress'
+import type { Ride } from '../domain/ride'
 import type { Exercise, Routine, SetEntry, Workout, WorkoutExercise } from '../domain/types'
 import { markExercises, markWorkout } from './statsCache'
 
@@ -14,6 +15,8 @@ export type GymDB = Dexie & {
   syncState: EntityTable<{ key: string; value: unknown }, 'key'>
   /** Local only, never synced nor backed up: each exercise's start-screen digest (see statsCache). */
   exerciseStats: EntityTable<ExerciseDigest & { exerciseId: string }, 'exerciseId'>
+  /** Local only, never synced nor backed up: bike rides, with their routes (the owner's account only, see rides.ts). */
+  rides: EntityTable<Ride, 'id'>
 }
 
 /** Local tables that sync to the server (see domain/syncRows). */
@@ -105,6 +108,7 @@ export function openDatabase(name = 'gym-tracker'): GymDB {
     syncState: 'key',
   })
   db.version(4).stores({ exerciseStats: 'exerciseId' })
+  db.version(5).stores({ rides: 'id, startedAt' })
   for (const name of SYNCED_TABLES) {
     const table = db.table(name)
     table.hook('creating', (_key, obj: Record<string, unknown>, trans) => {

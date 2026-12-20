@@ -30,13 +30,32 @@ import { TodayHeading, TodayRows } from '../ui/TodayRows'
 import { useTodayPlan } from '../ui/useTodayPlan'
 import { RecordLines, UpArrow } from '../ui/RecordLines'
 import { RoutineEditor, type RoutineDraft } from '../ui/RoutineEditor'
+import { useRide } from '../rideTracker'
+import { RideSummary } from '../ui/RideSummary'
+import { useRidesEnabled } from '../ui/rides'
+import { RideScreen, RideStart } from './RideScreen'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
   const workout = useLiveQuery(async () => (await repo.activeWorkout()) ?? null, [])
   // the workout just finished, whose summary is showing
   const [finished, setFinished] = useState<string>()
+  // a bike ride takes the tab while it lasts, and its summary once finished
+  const ride = useRide()
+  const [finishedRide, setFinishedRide] = useState<string>()
   const { openTab } = useNav()
+  if (ride) return <RideScreen state={ride} onFinished={setFinishedRide} />
+  if (finishedRide)
+    return (
+      <RideSummary
+        rideId={finishedRide}
+        celebrate
+        onClose={() => {
+          setFinishedRide(undefined)
+          openTab('home')
+        }}
+      />
+    )
   if (workout === undefined) return null
   return (
     <>
@@ -61,6 +80,8 @@ function NoWorkout() {
   const { t } = prefs
   const startRoutine = (id: string) => void startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
   const hasRoutines = useLiveQuery(async () => (await repo.listRoutines()).length > 0, [], false)
+  const rides = useRidesEnabled()
+  const [startingRide, setStartingRide] = useState(false)
   return (
     <div className="no-workout">
       <div className="no-workout-head">
@@ -81,6 +102,12 @@ function NoWorkout() {
           🏋️ {t('firstSteps.free')}
         </button>
       </div>
+      {rides && (
+        <button className="button" onClick={() => setStartingRide(true)}>
+          🚲 {t('ride.button')}
+        </button>
+      )}
+      {startingRide && <RideStart onClose={() => setStartingRide(false)} />}
       {/* the catalogue starts with the weekly schedule; today's planned routines come right after it */}
       <RoutineCatalog onStart={startRoutine} beforeRoutines={<PlannedToday onStart={startRoutine} />} />
     </div>

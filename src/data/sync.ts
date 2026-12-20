@@ -219,6 +219,7 @@ export async function clearLocalData(db: GymDB): Promise<void> {
   })
   // clear() runs no hooks: the start screen's digests go with the data
   await db.exerciseStats.clear()
+  await db.rides.clear()
   markAll(db.name)
   await addMissingBuiltins(db)
 }

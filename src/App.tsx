@@ -5,6 +5,8 @@ import type { MessageKey } from './i18n/en'
 import { NavContext, type Nav, type TabId } from './nav'
 import { usePrefs } from './prefsContext'
 import { RestTimerBar } from './restTimer'
+import { restoreRide, useRide } from './rideTracker'
+import { rideElapsedMs } from './domain/ride'
 import { ExerciseProgressScreen } from './screens/ExerciseProgressScreen'
 import { ExercisesScreen } from './screens/ExercisesScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
@@ -60,6 +62,11 @@ export default function App() {
     if (updated) return
     void repo.activeWorkout().then((active) => active && setTab('workout'))
   }, [updated])
+
+  // ...and so with a bike ride: the phone closed the app on it, and it must go on recording.
+  useEffect(() => {
+    void restoreRide().then((found) => found && setTab('workout'))
+  }, [])
 
   useEffect(() => {
     if (!showUpdated) return
@@ -163,12 +170,15 @@ export default function App() {
 /** On the Workout tab while a workout runs: its minutes so far, so a workout left open is noticed. */
 function RunningBadge() {
   const workout = useLiveQuery(() => repo.activeWorkout(), [])
+  const ride = useRide()?.ride
+  const running = workout !== undefined || ride !== undefined
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!workout) return
+    if (!running) return
     const tick = setInterval(() => setNow(Date.now()), 15000)
     return () => clearInterval(tick)
-  }, [workout])
+  }, [running])
+  if (ride) return <span className="tab-badge">{Math.floor(rideElapsedMs(ride, now) / 60000)}'</span>
   if (!workout) return null
   const minutes = Math.max(0, Math.floor((Math.max(now, workout.startedAt) - workout.startedAt) / 60000))
   return <span className="tab-badge">{minutes}'</span>

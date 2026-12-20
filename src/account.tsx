@@ -22,6 +22,9 @@ interface Profile {
 }
 
 /** What admitting a session decided. */
+/** The account last seen to be the owner's, so being offline at start (out on a ride) does not hide what is only theirs. */
+const ADMIN_KEY = 'gym-tracker.admin'
+
 type Outcome = 'ok' | 'terms' | AccountNotice | 'none'
 
 /**
@@ -54,6 +57,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       .maybeSingle<Profile>()
     if (error) {
       // Offline at start: keep the saved session; the server still refuses an unapproved account.
+      setIsAdmin(localStorage.getItem(ADMIN_KEY) === session.user.id)
       setUser(toUser(session))
       return 'ok'
     }
@@ -65,6 +69,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
     admitted.current = session.user.id
     setIsAdmin(data.is_admin)
+    if (data.is_admin) localStorage.setItem(ADMIN_KEY, session.user.id)
+    else localStorage.removeItem(ADMIN_KEY)
     if (data.terms_version !== TERMS_VERSION) {
       setTermsNeeded(toUser(session))
       setUser(null)

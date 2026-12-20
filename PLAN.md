@@ -9,7 +9,7 @@ A personal app for tracking weight × reps per exercise over time, used on an iP
 | Platform | **PWA** (web app installed on the iPhone home screen) | Built and tested entirely from Windows, free, no App Store. |
 | Users | Just me for now; maybe others later | Keep the core logic portable (see "Future-proofing"). |
 | Devices | Phone only; data in IndexedDB on the phone. From M6, synced to Supabase (Postgres), local-first | Losing the phone must not lose data; the app keeps working offline. |
-| What is tracked | Weight × reps only | No cardio, timed sets or bodyweight-only sets. |
+| What is tracked | Weight × reps only | No timed sets or bodyweight-only sets. Cardio: bike rides by GPS, owner's account only (v0.47.0). |
 | Stack | Vite + React + TypeScript, `vite-plugin-pwa`, Dexie.js (IndexedDB), a small chart library, Vitest | Small, fast and widely used. |
 | Location | `C:\Users\lucas\Documents\gym-tracker` | Kept separate from research code. |
 | Languages | English and Portuguese (Brazil), chosen from the phone language, switchable in Settings | Built-in exercise names are translated too; names I give my own exercises are kept as typed. |
@@ -494,4 +494,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.46.0:** the week's summary, a screen opened from the start screen's week line: totals against
   the week before (up to the same day while the week runs), every record, the workouts, and arrows
   through the weeks. The week starts on the day chosen in the week plan (now saved with its Save).
+- **v0.47.0 (2026-12-19): bike rides with GPS, for the owner's account only for now.** Started from the Workout tab: distance, time, current and average speed, pause, then a summary with the route. The web GPS stops when the iPhone is locked or in another app (tested: no reading at all), so the screen is kept on and can be protected against touches (black, hold to unlock) for a phone carried in a basket. Stretches without GPS count as straight lines and the distance is then marked approximate. Rides are listed apart from workouts in History and in the week's summary. They stay on the phone (Dexie table `rides`): no sync nor backup yet. No indoor bike and no typed distances, by choice. To do: a real ride to check distance and battery, sync of the totals (not the route), other activities.
 - **Next:** the other holiday costumes (to draw). The routine import by photo or PDF is in the backlog, designed but not started. M7 (rest alarm by Web Push) shipped in v0.43.0.

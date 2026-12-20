@@ -8,6 +8,8 @@ import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { useWeekStart } from '../ui/weekStart'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
+import { RideList, RideSummary } from '../ui/RideSummary'
+import { useFinishedRides } from '../ui/rides'
 
 /** A 10RM rise under this (kg) would show as no change. */
 const MIN_RISE = 0.05
@@ -22,6 +24,8 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
   const { openExercise } = useNav()
   const [now] = useState(() => Date.now())
   const [summaryOf, setSummaryOf] = useState<string>()
+  const [rideOpen, setRideOpen] = useState<string>()
+  const allRides = useFinishedRides()
   const data = useLiveQuery(async () => {
     const [week, exercises, routines] = await Promise.all([repo.weekSummary(from, now), repo.listExercises(), repo.listRoutines()])
     return {
@@ -45,6 +49,8 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
   // the week on screen: the one before, for a moment, while another loads
   const { week, names, routineNames } = data
   const { totals, previous, records, workouts } = week
+  const rides = (allRides ?? []).filter((r) => r.startedAt >= week.from && r.startedAt < addDays(week.from, 7)).reverse()
+  const earlier = week.earlier || (allRides ?? []).some((r) => r.startedAt < week.from)
   const range = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(week.from, addDays(week.from, 6))
   const label = week.from === thisWeek ? t('weekSummary.this') : week.from === addDays(thisWeek, -7) ? t('weekSummary.last') : undefined
   const weekday = (ms: number) => new Intl.DateTimeFormat(lang, { weekday: 'long' }).format(ms)
@@ -64,7 +70,7 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
       {header}
       <main className="app-main week-screen">
         <div className="calendar-header week-nav">
-          <button className="icon-button" onClick={() => onWeek(addDays(from, -7))} disabled={!week.earlier} aria-label={t('weekSummary.prev')}>
+          <button className="icon-button" onClick={() => onWeek(addDays(from, -7))} disabled={!earlier} aria-label={t('weekSummary.prev')}>
             ‹
           </button>
           <h2>
@@ -77,7 +83,7 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
         </div>
 
         {workouts.length === 0 ? (
-          <p className="muted center">{t('weekSummary.empty')}</p>
+          rides.length === 0 && <p className="muted center">{t('weekSummary.empty')}</p>
         ) : (
           <>
             <dl className="summary-stats week-stats">
@@ -157,7 +163,14 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
             </ul>
           </>
         )}
+        {rides.length > 0 && (
+          <>
+            <h3 className="summary-heading">{t('ride.weekHeading')}</h3>
+            <RideList rides={rides} when={(ms) => `${weekday(ms)} · ${prefs.time(ms)}`} onOpen={setRideOpen} />
+          </>
+        )}
       </main>
+      {rideOpen && <RideSummary rideId={rideOpen} onClose={() => setRideOpen(undefined)} />}
       {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
     </>
   )

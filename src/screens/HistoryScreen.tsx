@@ -14,6 +14,8 @@ import { createPortal } from 'react-dom'
 import { useHeaderSlot } from '../ui/headerSlot'
 import { TrashSheet } from '../ui/TrashSheet'
 import { trashSince } from '../ui/trash'
+import { RideList, RideSummary } from '../ui/RideSummary'
+import { useFinishedRides } from '../ui/rides'
 
 const NO_RECORDS = new Map<string, Set<string>>()
 
@@ -39,8 +41,8 @@ function useWorkoutsWithContents(workouts: readonly Workout[]): { workouts: read
   return useLiveQuery(async () => ({ workouts, contents: await repo.workoutContents(workouts.map((w) => w.id)) }), [key])
 }
 
-/** The workouts started on the same day as `at` (none without it). */
-function sameDay(workouts: readonly Workout[], at: number | undefined): Workout[] {
+/** The workouts (or rides) started on the same day as `at` (none without it). */
+function sameDay<T extends { startedAt: number }>(workouts: readonly T[], at: number | undefined): T[] {
   return at === undefined ? [] : workouts.filter((w) => dayKey(w.startedAt) === dayKey(at))
 }
 
@@ -53,6 +55,8 @@ export function HistoryScreen() {
     const [workouts, records] = await Promise.all([repo.finishedWorkouts(), repo.recordWorkouts()])
     return { workouts, records }
   }, [])
+  const rides = useFinishedRides()
+  const [rideOpen, setRideOpen] = useState<string>()
   const [summaryOf, setSummaryOf] = useState<string>()
   // the day picked on the calendar; its workouts show below it, in place of the latest day's
   const [editingId, setEditingId] = useState<string>()
@@ -66,16 +70,18 @@ export function HistoryScreen() {
   // finishedWorkouts() lists the newest first. The day shown: the one picked while it still has
   // workouts (they may be deleted), else the latest.
   const all = data?.workouts ?? []
+  // the latest of them, a workout or a bike ride
+  const newest = [all[0], rides?.[0]].filter((x) => x !== undefined).sort((a, b) => b.startedAt - a.startedAt)[0]
   // a workout finished since then is what one comes to see: back to the latest day
-  const view = savedView?.latestId === all[0]?.id ? savedView : undefined
+  const view = savedView?.latestId === newest?.id ? savedView : undefined
   const day = view?.day
   const changeView = (change: Pick<View, 'day' | 'month'>) => {
-    lastView = { ...view, ...change, latestId: all[0].id }
+    lastView = { ...view, ...change, latestId: newest.id }
     setSavedView(lastView)
   }
-  const picked = sameDay(all, day)
-  const selected = picked.length > 0 ? day : all[0]?.startedAt
-  const shownDay = useWorkoutsWithContents(picked.length > 0 ? picked : sameDay(all, all[0]?.startedAt))
+  const selected = sameDay(all, day).length + sameDay(rides ?? [], day).length > 0 ? day : newest?.startedAt
+  const shownDay = useWorkoutsWithContents(sameDay(all, selected))
+  const shownRides = sameDay(rides ?? [], selected)
   const days = useMemo(() => {
     const byDay = new Map<string, TrainedDay>()
     const withRecord = new Set([...records.values()].flatMap((ids) => [...ids]))
@@ -86,8 +92,13 @@ export function HistoryScreen() {
       // newest first, so each earlier workout goes in front
       byDay.set(key, { workouts: d.workouts + 1, record: d.record || record, records: [record, ...d.records] })
     }
+    for (const r of rides ?? []) {
+      const key = dayKey(r.startedAt)
+      const d = byDay.get(key) ?? { workouts: 0, record: false, records: [] }
+      byDay.set(key, { ...d, rides: (d.rides ?? 0) + 1 })
+    }
     return byDay
-  }, [data, records])
+  }, [data, records, rides])
 
   const trash = (
     <>
@@ -103,8 +114,8 @@ export function HistoryScreen() {
       {trashOpen && <TrashSheet since={trashSince(today)} onClose={() => setTrashOpen(false)} />}
     </>
   )
-  if (!data) return null
-  if (data.workouts.length === 0)
+  if (!data || !rides) return null
+  if (!newest)
     return (
       <>
         {trash}
@@ -112,8 +123,8 @@ export function HistoryScreen() {
       </>
     )
 
-  const latest = data.workouts[0]
-  const shown = view?.month ?? monthOf(latest.startedAt)
+  const shown = view?.month ?? monthOf(newest.startedAt)
+  const oldest = Math.min(...[all.at(-1), rides.at(-1)].map((x) => x?.startedAt ?? Infinity))
   const card = (contents: Contents) => (w: Workout) => (
     <HistoryCard
       key={w.id}
@@ -125,16 +136,19 @@ export function HistoryScreen() {
   )
   // the workouts on screen (the previous day's, for a moment, while a picked day's load)
   const listed = shownDay?.workouts ?? []
-  const isLatest = listed.length > 0 && dayKey(listed[0].startedAt) === dayKey(latest.startedAt)
+  const count = listed.length + shownRides.length
+  const isLatest = selected !== undefined && dayKey(selected) === dayKey(newest.startedAt)
+  const latestTitle = count > 1 ? 'history.latestDay' : shownRides.length > 0 ? 'ride.latest' : 'history.latest'
 
   return (
     <div>
       {trash}
       {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
       {editingId && <EditWorkoutSheet workoutId={editingId} onClose={() => setEditingId(undefined)} />}
+      {rideOpen && <RideSummary rideId={rideOpen} onClose={() => setRideOpen(undefined)} />}
       <MonthCalendar
         month={shown}
-        first={monthOf(data.workouts[data.workouts.length - 1].startedAt)}
+        first={monthOf(oldest)}
         last={monthOf(today)}
         today={today}
         selected={selected}
@@ -145,7 +159,7 @@ export function HistoryScreen() {
       <div className="section-title history-day-title">
         {/* above the date, on its own line: the date and the button both run long. Kept, hidden, on
             the latest day too, so the list below does not move between days. */}
-        {listed.length > 0 && (
+        {count > 0 && (
           <button
             className={isLatest ? 'link-button placeholder' : 'link-button'}
             aria-hidden={isLatest || undefined}
@@ -156,9 +170,10 @@ export function HistoryScreen() {
             {t('history.backToLatest')}
           </button>
         )}
-        <h2>{isLatest ? t(listed.length > 1 ? 'history.latestDay' : 'history.latest') : listed.length > 0 && prefs.date(listed[0].startedAt)}</h2>
+        <h2>{isLatest ? t(latestTitle) : selected !== undefined && prefs.date(selected)}</h2>
       </div>
       {shownDay && listed.map(card(shownDay.contents))}
+      {shownRides.length > 0 && <RideList rides={shownRides} when={prefs.time} onOpen={setRideOpen} />}
     </div>
   )
 }

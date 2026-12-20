@@ -4292,7 +4292,8 @@ textarea {
   grid-template-columns: 1.4em minmax(min-content, 1fr) auto;
 }
 
-.week-screen .summary-sets {
+.week-screen .summary-sets,
+.week-workouts .summary-sets {
   margin-top: 2px;
   display: block;
 }
@@ -4859,3 +4860,77 @@ textarea {
 .merge-base { color: var(--accent); font-weight: 600; }
 .merge-about { margin-bottom: 0; }
 .merge-pick { margin-top: 8px; }
+
+/* ---- bike ride ------------------------------------------------------------ */
+
+.bike-tyre, .bike-spokes, .bike-frame, .bike-bar, .bike-road, .bike-wind { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bike-tyre { stroke: var(--iron); stroke-width: 3.6; }
+.bike-spokes { stroke: var(--iron-bar); stroke-width: 0.8; }
+.bike-frame { stroke: var(--accent); stroke-width: 3.6; }
+.bike-bar { stroke: var(--iron-bar); stroke-width: 2.6; }
+.bike-road { stroke: var(--border); stroke-width: 1.6; stroke-dasharray: 14 10; }
+.bike-wind { stroke: var(--muted); stroke-width: 1.4; opacity: 0; }
+.bike-helmet { fill: var(--accent); }
+
+.ride, .ride-start, .ride-summary { display: grid; gap: 14px; }
+.ride p, .ride-start p, .ride-summary p { margin: 0; }
+.ride-cat { width: 180px; justify-self: center; }
+.ride-distance { text-align: center; font-size: 60px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.ride-distance small { font-size: 22px; }
+.ride-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ride-gps { text-align: center; color: var(--muted); font-size: 14px; }
+.ride-gps.good { color: var(--done); }
+.ride-gps.lost, .ride-gps.denied { color: var(--danger); }
+.ride .link-button { justify-self: center; min-height: 44px; }
+.ride-route { width: 100%; background: var(--surface); border-radius: 12px; }
+.ride-route path { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.ride-route circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.ride-route .start { fill: var(--iron); }
+.ride-longest { text-align: center; color: var(--accent); font-weight: 600; }
+.calendar-ride { width: 5px; height: 5px; border: 1px solid currentColor; border-radius: 50%; }
+
+/* Over everything: black, and no touch does anything but holding the button. */
+.ride-locked {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 5vh) 24px calc(env(safe-area-inset-bottom) + 48px);
+  /* greys that show on black; the bike and the helmet keep the theme's colour */
+  --iron: #8a8a95;
+  --iron-bar: #b4b4bd;
+  --border: #3a3a42;
+  --muted: #9a9aa5;
+  background: #000;
+  color: #a4aab6;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ride-locked p { margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.ride-locked .ride-distance { color: #d5d9e1; }
+.ride-locked-title { color: #d5d9e1; font-weight: 600; }
+.ride-locked > * { transition: opacity 1s; }
+.ride-locked.dim > * { opacity: 0.5; }
+.ride-lock-notice { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--accent-soft); text-align: center; font-weight: 600; }
+.ride-hold {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  max-width: 360px;
+  min-height: 60px;
+  margin-top: auto;
+  border: 1px solid #444a55;
+  border-radius: 30px;
+  background: none;
+  color: #c9ced8;
+  font-weight: 600;
+  touch-action: none;
+}
+.ride-hold::before { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 65%, #000); transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
+.ride-hold.holding::before { transform: scaleX(1); transition: transform 1.5s linear; }
+.ride-hold span { position: relative; }

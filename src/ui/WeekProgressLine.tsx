@@ -3,6 +3,8 @@ import { Fragment, useState } from 'react'
 import { repo } from '../data/instance'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
+import { addDays } from '../domain/weekdays'
+import { useFinishedRides } from './rides'
 import { useWeekStart } from './weekStart'
 
 type LineData = { progress: Awaited<ReturnType<typeof repo.weekProgress>> }
@@ -26,6 +28,7 @@ export function WeekProgressLine() {
     [now, weekStart],
     lastData,
   )
+  const allRides = useFinishedRides()
   const progress = data?.progress
   if (!progress) return null
 
@@ -37,6 +40,9 @@ export function WeekProgressLine() {
   ]
   const recordsAt = records > 0 ? parts.length : -1
   if (records > 0) parts.push(t(records === 1 ? 'progress.week.records.one' : 'progress.week.records', { count: records }))
+
+  const rides = (allRides ?? []).filter((r) => r.startedAt >= progress.from && r.startedAt < addDays(progress.from, 7)).length
+  if (rides > 0) parts.push(t(rides === 1 ? 'ride.count.one' : 'ride.count', { count: rides }))
 
   return (
     <button className="week-progress" onClick={() => openWeek(progress.from)}>

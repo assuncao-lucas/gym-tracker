@@ -8,6 +8,8 @@ export interface TrainedDay {
   record: boolean
   /** Whether each of the day's workouts, earliest first, set a record. */
   records: readonly boolean[]
+  /** Bike rides, marked by a ring after the workouts' dots. */
+  rides?: number
 }
 
 /** Most workouts a day shows as dots; busier days get a ring instead. */
@@ -50,6 +52,8 @@ export function MonthCalendar({
   const todayKey = dayKey(today)
   const selectedKey = selected === undefined ? undefined : dayKey(selected)
   const count = weeks.flat().reduce<number>((n, d) => n + (d === null ? 0 : (days.get(dayKey(d))?.workouts ?? 0)), 0)
+
+  const rides = weeks.flat().reduce<number>((n, d) => n + (d === null ? 0 : (days.get(dayKey(d))?.rides ?? 0)), 0)
 
   return (
     <section className="card calendar">
@@ -115,6 +119,7 @@ export function MonthCalendar({
                         <span key={n} className="calendar-dot" />
                       ),
                     )}
+                {trained.rides && <span className="calendar-ride" />}
               </span>
             </button>
           ) : (
@@ -124,7 +129,10 @@ export function MonthCalendar({
           )
         })}
       </div>
-      <p className="muted small center">{t('history.monthCount', { count })}</p>
+      <p className="muted small center">
+        {t('history.monthCount', { count })}
+        {rides > 0 && <> · {t('ride.monthCount', { count: rides })}</>}
+      </p>
     </section>
   )
 }
