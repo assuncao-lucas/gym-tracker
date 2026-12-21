@@ -1,10 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
 import { repo } from '../data/instance'
 import type { Ride } from '../domain/ride'
 import type { Routine } from '../domain/types'
 import { routinesForDay, startOfDay } from '../domain/weekdays'
 import { useCardioPlan } from './cardioPlan'
+import { useToday } from './today'
 
 /** A line of today's card: a planned routine (done or not), or a workout done today outside the plan. */
 export interface TodayRow {
@@ -39,7 +39,7 @@ export interface TodayPlan {
  * included it, and the workouts finished today that were not planned. Likewise for cardio.
  */
 export function useTodayPlan(routines: readonly Routine[], names: (routineIds: readonly string[]) => string): TodayPlan {
-  const [dayStart] = useState(() => startOfDay(Date.now()))
+  const dayStart = startOfDay(useToday())
   const finished = useLiveQuery(() => repo.finishedSince(dayStart), [dayStart], [])
   const rides = useLiveQuery(() => repo.ridesSince(dayStart), [dayStart], [])
   const cardio = useCardioPlan()

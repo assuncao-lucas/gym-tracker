@@ -126,6 +126,11 @@ export class Phone {
 
   /** Runs a change straight on the phone's database, for a state the app itself cannot get into. */
   async putRecord(table: string, record: object): Promise<void> {
+    // tried again until the app has made its database (it does so a moment after it shows)
+    await expect(() => this.writeRecord(table, record)).toPass()
+  }
+
+  private async writeRecord(table: string, record: object): Promise<void> {
     await this.page.evaluate(
       ([table, record]) =>
         new Promise<void>((resolve, reject) => {

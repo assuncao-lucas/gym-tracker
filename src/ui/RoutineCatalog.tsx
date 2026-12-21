@@ -9,6 +9,7 @@ import { RoutineChips } from './RoutineChips'
 import { RoutinePlan } from './RoutineDetails'
 import { useRoutineSheets } from './routineSheets'
 import { WeekPlanner } from './WeekPlan'
+import { useToday } from './today'
 import { takeRoutinesRequest } from './catalogScroll'
 
 /**
@@ -23,7 +24,7 @@ export function RoutineCatalog({ onStart, beforeRoutines }: { onStart(routineId:
   // the muscle group the list shows (a routine is under each group it works)
   const [group, setGroup] = useState<MuscleGroup>()
   const filtered = filterByGroup(routines, exerciseById, group)
-  const today = new Set(routinesForDay(routines).map((r) => r.id))
+  const today = new Set(routinesForDay(routines, useToday()).map((r) => r.id))
   const sheets = useRoutineSheets(routines, exerciseById, onStart)
   const [planning, setPlanning] = useState(false)
   // opened from elsewhere to pick a routine: the screen goes down to them, once they are drawn

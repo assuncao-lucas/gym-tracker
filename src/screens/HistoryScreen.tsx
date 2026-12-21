@@ -16,6 +16,7 @@ import { TrashSheet } from '../ui/TrashSheet'
 import { trashSince } from '../ui/trash'
 import { RideCard, RideSummary } from '../ui/RideSummary'
 import { useFinishedRides } from '../ui/rides'
+import { useToday } from '../ui/today'
 
 const NO_RECORDS = new Map<string, Set<string>>()
 
@@ -61,7 +62,7 @@ export function HistoryScreen() {
   // the day picked on the calendar; its workouts show below it, in place of the latest day's
   const [editingId, setEditingId] = useState<string>()
   const [savedView, setSavedView] = useState(() => lastView)
-  const [today] = useState(Date.now)
+  const today = useToday()
   const [trashOpen, setTrashOpen] = useState(false)
   const headerSlot = useHeaderSlot()
   // the trash's button shows while it holds something

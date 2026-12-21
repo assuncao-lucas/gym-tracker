@@ -10,6 +10,7 @@ import { useWeekStart } from '../ui/weekStart'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { RideList, RideSummary } from '../ui/RideSummary'
 import { useFinishedRides } from '../ui/rides'
+import { useToday } from '../ui/today'
 
 /** A 10RM rise under this (kg) would show as no change. */
 const MIN_RISE = 0.05
@@ -22,7 +23,7 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
   const prefs = usePrefs()
   const { t, lang, unit } = prefs
   const { openExercise } = useNav()
-  const [now] = useState(() => Date.now())
+  const now = useToday()
   const [summaryOf, setSummaryOf] = useState<string>()
   const [rideOpen, setRideOpen] = useState<string>()
   const allRides = useFinishedRides()

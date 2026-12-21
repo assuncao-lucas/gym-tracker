@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 import { repo } from '../data/instance'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { plannedInWeek } from '../domain/weekdays'
 import { useCardioPlan } from './cardioPlan'
+import { useToday } from './today'
 import { useWeekStart } from './weekStart'
 
 type LineData = { progress: Awaited<ReturnType<typeof repo.weekProgress>> }
@@ -22,7 +23,7 @@ export function WeekProgressLine() {
   const { t } = usePrefs()
   const weekStart = useWeekStart()
   const { openWeek } = useNav()
-  const [now] = useState(() => Date.now())
+  const now = useToday()
   const data = useLiveQuery(
     async () => (lastData = { progress: await repo.weekProgress(now, weekStart) }),
     [now, weekStart],
