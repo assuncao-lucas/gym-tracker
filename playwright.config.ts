@@ -20,6 +20,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // a second try in CI only, where the machine is slow; a test that needs it is reported as flaky
   retries: process.env.CI ? 1 : 0,
+  // on a computer with many cores, as many WebKit phones at once make its sync too slow for the tests
+  workers: process.env.CI ? undefined : 8,
   // WebKit outside a Mac is slow to save (some 40 ms each time, on Windows)
   timeout: 90_000,
   expect: { timeout: 15_000 },

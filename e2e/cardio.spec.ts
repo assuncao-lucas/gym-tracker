@@ -9,7 +9,8 @@ test('cardio in the week plan: done by any ride or run, and kept with the accoun
   const { page } = phone
   await phone.signIn(server)
   const now = Date.now()
-  const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(now)
+  // the phone's day (its time zone is the test's, not this computer's)
+  const weekday = await page.evaluate(() => new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(Date.now()))
   await phone.putRecord('routines', { id: 'a', name: 'Treino A', exerciseIds: [], createdAt: 1, updatedAt: 1 })
   await page.reload()
   await phone.tab('Início')
@@ -99,7 +100,8 @@ for (const { name, icon, kind } of [
 test("today's card on the start screen lists the day's rides and runs", async ({ phone }) => {
   const { page } = phone
   const now = Date.now()
-  const today = new Date(now).getDay()
+  // the phone's day (its time zone is the test's, not this computer's)
+  const today = await page.evaluate(() => new Date().getDay())
   const ride = { pausedMs: 0, movingMs: 720_000, gapM: 0, track: [], updatedAt: now }
   await phone.putRecord('routines', { id: 'a', name: 'Treino A', exerciseIds: [], weekdays: [today], createdAt: 1, updatedAt: 1 })
   await phone.putRecord('rides', { ...ride, id: 'old', startedAt: now - 2 * 86_400_000, finishedAt: now - 2 * 86_400_000 + 1, distanceM: 9000 })
