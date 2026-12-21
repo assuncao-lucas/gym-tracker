@@ -1,15 +1,21 @@
 import { useSyncExternalStore } from 'react'
+import { markPrefsChanged, PREFS_PULLED_EVENT } from '../domain/syncedPrefs'
 import { weekStartFor } from '../domain/weekdays'
 import { usePrefs } from '../prefsContext'
 
-/** Where this phone keeps the first day of the week, chosen in the week plan: '1' Sunday, '0' Monday. */
+/** Where the first day of the week chosen in the week plan is kept ('1' Sunday, '0' Monday): with the account's settings. */
 const SUNDAY_KEY = 'gym-tracker.weekFromSunday'
 
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
-  return () => listeners.delete(listener)
+  // the account's settings, taken on this phone
+  window.addEventListener(PREFS_PULLED_EVENT, listener)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener(PREFS_PULLED_EVENT, listener)
+  }
 }
 
 function stored(): string | null {
@@ -33,6 +39,7 @@ export function useWeekStart(): 0 | 1 {
 export function saveWeekStart(start: 0 | 1) {
   try {
     localStorage.setItem(SUNDAY_KEY, start === 0 ? '1' : '0')
+    markPrefsChanged()
   } catch {
     // not kept
   }

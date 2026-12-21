@@ -5,7 +5,7 @@ test('everyone has the Cardio tab, with no account too', async ({ phone }) => {
   await expect(phone.button('Iniciar')).toBeVisible()
 })
 
-test('cardio in the week plan: done by any ride or run, and kept with the account', async ({ phone, server, newPhone }) => {
+test('cardio in the week plan: done by any ride or run, and kept with the account, as the first day of the week', async ({ phone, server, newPhone }) => {
   const { page } = phone
   await phone.signIn(server)
   const now = Date.now()
@@ -17,6 +17,7 @@ test('cardio in the week plan: done by any ride or run, and kept with the accoun
   await phone.button('📅 Programação da semana').click()
   const plan = page.getByRole('dialog', { name: 'Programação da semana' })
   await plan.getByRole('combobox', { name: new RegExp(`Adicionar em ${weekday}`, 'i') }).selectOption('Cárdio')
+  await plan.getByLabel('Começar a semana na segunda').check()
   await plan.getByRole('button', { name: 'Salvar' }).click()
   await expect(plan.getByText('Planejamento salvo')).toBeVisible()
   await plan.getByRole('button', { name: 'Fechar', exact: true }).last().click()
@@ -31,6 +32,8 @@ test('cardio in the week plan: done by any ride or run, and kept with the accoun
   await other.signIn(server)
   await other.tab('Início')
   await expect(other.page.getByRole('button', { name: 'Iniciar Cárdio' })).toBeVisible()
+  await other.button('📅 Programação da semana').click()
+  await expect(other.page.getByLabel('Começar a semana na segunda')).toBeChecked()
 
   await phone.putRecord('rides', { id: 'run', kind: 'run', startedAt: now, finishedAt: now + 1, pausedMs: 0, movingMs: 720_000, gapM: 0, distanceM: 2500, track: [], updatedAt: now })
   await page.reload()

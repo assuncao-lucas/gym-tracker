@@ -17,6 +17,8 @@ export const SYNCED_PREF_KEYS = [
   'gym-tracker.cat',
   'gym-tracker.catStage',
   CARDIO_PLAN_KEY,
+  // the first day of the week, chosen in the week plan (see ui/weekStart.ts)
+  'gym-tracker.weekFromSunday',
 ] as const
 
 /** When this phone's settings last changed, and which account they were last synced with. */
