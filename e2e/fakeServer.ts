@@ -11,9 +11,11 @@ type Row = Record<string, unknown> & { id: string; updated_at: number; server_up
  */
 export class FakeServer {
   readonly email = 'e2e@example.com'
-  readonly password = 'Uma-senha-123'
+  password = 'Uma-senha-123'
   offline = false
   readonly unknown: string[] = []
+  /** The scope of each sign-out asked for ('local', 'others' or 'global'). */
+  readonly signOuts: string[] = []
   private readonly userId = '00000000-0000-4000-8000-000000000001'
   private readonly tables = new Map<string, Map<string, Row>>()
   private metadata: Record<string, unknown> = {}
@@ -57,10 +59,17 @@ export class FakeServer {
       return reply({ access_token, token_type: 'bearer', expires_in: 3600, expires_at, refresh_token: 'e2e', user: this.user() })
     }
     if (path === '/auth/v1/user') {
-      if (method === 'PUT') this.metadata = { ...this.metadata, ...(request.postDataJSON() as { data?: object }).data }
+      if (method === 'PUT') {
+        const sent = request.postDataJSON() as { data?: object; password?: string }
+        this.metadata = { ...this.metadata, ...sent.data }
+        if (sent.password) this.password = sent.password
+      }
       return reply(this.user())
     }
-    if (path === '/auth/v1/logout') return route.fulfill({ status: 204, headers })
+    if (path === '/auth/v1/logout') {
+      this.signOuts.push(url.searchParams.get('scope') ?? 'global')
+      return route.fulfill({ status: 204, headers })
+    }
     if (path === '/rest/v1/profiles') return this.single(reply, request.headers().accept, { status: 'approved', is_admin: false, terms_version: TERMS_VERSION })
 
 

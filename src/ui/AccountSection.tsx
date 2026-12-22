@@ -8,6 +8,7 @@ import { TermsPrompt, TermsSheet } from './Terms'
 import { askConfirm, showAlert } from '../dialog'
 import { OtherAccountChoices, SignOutSheet } from './AccountData'
 import { TrashLabel } from './icons'
+import { Sheet } from './common'
 
 /** Settings → Account: sign in or create an account (e-mail and password), or sign out. */
 export function AccountSection() {
@@ -30,6 +31,7 @@ export function AccountSection() {
   const [accepted, setAccepted] = useState(false)
   const [reading, setReading] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [changing, setChanging] = useState(false)
 
   if (!account.available) return null
 
@@ -88,9 +90,13 @@ export function AccountSection() {
           <button className="button" onClick={() => setSigningOut(true)}>
             {t('account.signOut')}
           </button>
+          <button className="button" onClick={() => setChanging(true)}>
+            {t('account.changePassword')}
+          </button>
         </div>
         )}
         {signingOut && <SignOutSheet onClose={() => setSigningOut(false)} />}
+        {changing && <ChangePasswordSheet onClose={() => setChanging(false)} />}
         {!account.isAdmin && deleteButton}
       </section>
       {account.isAdmin && <AdminAccounts />}
@@ -186,6 +192,55 @@ export function AccountSection() {
         {mode === 'signIn' ? t('account.toSignUp') : t('account.toSignIn')}
       </button>
     </section>
+  )
+}
+
+/** The current password, then the new one twice (with the sign-up's rules), and Save. */
+function ChangePasswordSheet({ onClose }: { onClose(): void }) {
+  const { t } = usePrefs()
+  const account = useAccount()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<AccountError | null>(null)
+  const ready = current.length > 0 && missingPasswordRules(next).length === 0 && next === repeat
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    const result = await account.changePassword(current, next)
+    setBusy(false)
+    if (result) {
+      setError(result)
+      return
+    }
+    onClose()
+    await showAlert(t('account.passwordChanged'))
+  }
+  return (
+    <Sheet title={t('account.changePassword')} onClose={onClose}>
+      <form className="form" onSubmit={(e) => void save(e)}>
+        <PasswordField label={t('account.currentPassword')} autoComplete="current-password" value={current} onChange={setCurrent} />
+        <PasswordField label={t('account.newPassword')} autoComplete="new-password" value={next} onChange={setNext} />
+        <PasswordField label={t('account.repeatPassword')} autoComplete="new-password" value={repeat} onChange={setRepeat} />
+        <PasswordChecklist password={next} repeat={repeat} />
+        <p className="muted small">{t('account.changePasswordHint')}</p>
+        {error && (
+          <p className="error small" role="alert">
+            {t(`account.error.${error}`)}
+          </p>
+        )}
+        <div className="sheet-actions">
+          <button type="button" className="button" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className="button primary" disabled={busy || !ready}>
+            {busy ? t('account.wait') : t('common.save')}
+          </button>
+        </div>
+      </form>
+    </Sheet>
   )
 }
 

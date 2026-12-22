@@ -4,6 +4,7 @@ import { accountError } from './accountContext'
 describe('accountError', () => {
   it('maps Supabase Auth error codes to app messages', () => {
     expect(accountError({ code: 'invalid_credentials', name: 'AuthApiError', status: 400 })).toBe('invalidCredentials')
+    expect(accountError({ code: 'same_password', name: 'AuthApiError', status: 422 })).toBe('samePassword')
     expect(accountError({ code: 'user_already_exists', name: 'AuthApiError', status: 422 })).toBe('emailTaken')
     expect(accountError({ code: 'weak_password', name: 'AuthWeakPasswordError', status: 422 })).toBe('weakPassword')
     expect(accountError({ code: 'email_not_confirmed', name: 'AuthApiError', status: 400 })).toBe('notConfirmed')

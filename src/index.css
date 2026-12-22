@@ -1886,8 +1886,13 @@ textarea {
 
 .account-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
+}
+
+.account-actions .button {
+  white-space: nowrap;
 }
 
 .sync-status p {

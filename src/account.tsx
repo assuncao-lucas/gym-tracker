@@ -119,6 +119,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         // 'local': this device only; a network failure must not keep the user signed in
         await supabase?.auth.signOut({ scope: 'local' })
       },
+      async changePassword(current, next) {
+        if (!supabase || !user) return 'unknown'
+        // signing in again checks the current password (and makes this session a fresh one)
+        const check = await supabase.auth.signInWithPassword({ email: user.email, password: current })
+        if (check.error) return check.error.code === 'invalid_credentials' ? 'wrongPassword' : accountError(check.error)
+        const { error } = await supabase.auth.updateUser({ password: next })
+        if (error) return accountError(error)
+        // whoever may know the old password is out; failing this, the password is still changed
+        await supabase.auth.signOut({ scope: 'others' })
+        return null
+      },
       async deleteAccount() {
         if (!supabase) return false
         const { error } = await supabase.rpc('delete_my_account')

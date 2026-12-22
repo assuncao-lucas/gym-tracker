@@ -11,6 +11,8 @@ export type AccountError =
   | 'invalidCredentials'
   | 'emailTaken'
   | 'weakPassword'
+  | 'wrongPassword'
+  | 'samePassword'
   | 'invalidEmail'
   | 'notConfirmed'
   | 'rateLimited'
@@ -27,6 +29,8 @@ export function accountError(error: Pick<AuthError, 'code' | 'name' | 'status'>)
       return 'emailTaken'
     case 'weak_password':
       return 'weakPassword'
+    case 'same_password':
+      return 'samePassword'
     case 'email_address_invalid':
     case 'validation_failed':
       return 'invalidEmail'
@@ -71,6 +75,11 @@ export interface Account {
    */
   signUp(email: string, password: string): Promise<AccountError | AccountNotice | 'confirm' | null>
   signOut(): Promise<void>
+  /**
+   * Changes the password, once the current one is checked; the account's other devices are then
+   * signed out (they ask for the new one).
+   */
+  changePassword(current: string, next: string): Promise<AccountError | null>
   /** Deletes the account and everything it stored in the cloud (not this phone's data), then signs out. */
   deleteAccount(): Promise<boolean>
   /** Set when an account was turned away (at sign-in, or a saved one at start): shown in Settings. */
