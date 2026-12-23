@@ -637,6 +637,7 @@ export const es: Messages = {
   'home.setsDone': '{done} de {total} series',
   'home.setsDone.one': '{done} de 1 serie',
   'home.continue': 'Continuar entreno',
+  'home.continueCardio': 'Continuar la {kind}',
   'workout.none': 'Ningún entreno en curso',
   'week.hint': 'Elige las rutinas y el cardio de cada día y toca Guardar. Mantén pulsado un elemento para arrastrarlo a otro día. Los de hoy aparecen en la pantalla de inicio.',
   'week.rest': 'Descanso',

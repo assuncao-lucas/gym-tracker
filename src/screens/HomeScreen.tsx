@@ -17,6 +17,8 @@ import { useRoutineSheets } from '../ui/routineSheets'
 import { showRoutinesNext } from '../ui/catalogScroll'
 import { startRoutineFolded } from '../ui/collapsed'
 import { useCardioPlan } from '../ui/cardioPlan'
+import { useRide } from '../rideTracker'
+import { RIDE_ICON, rideElapsedMs, rideKind, type Ride } from '../domain/ride'
 import { UpdateNotice } from '../ui/UpdateNotice'
 import { WeekPlanner } from '../ui/WeekPlan'
 import { WeekProgressLine } from '../ui/WeekProgressLine'
@@ -85,6 +87,8 @@ export function HomeScreen() {
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   // undefined while loading, null when no workout is running
   const active = useLiveQuery(async () => (await repo.activeWorkout()) ?? null, [])
+  // a ride or a run going on (the app was left, or another tab opened, while it records)
+  const riding = useRide()?.ride
   const [planning, setPlanning] = useState(false)
   const routineNames = (ids: readonly string[]) =>
     ids.map((id) => routines.find((r) => r.id === id)?.name).filter(Boolean).join(' + ') || t('firstSteps.free')
@@ -122,8 +126,11 @@ export function HomeScreen() {
           📅 {t('week.title')}
         </button>
       )}
-      {active === undefined ? null : active ? (
-        <RunningCard workout={active} routineNames={routineNames} onContinue={() => nav.openTab('workout')} />
+      {active === undefined ? null : active || riding ? (
+        <>
+          {active && <RunningCard workout={active} routineNames={routineNames} onContinue={() => nav.openTab('workout')} />}
+          {riding && <RideRunningCard ride={riding} tour={!active} onContinue={() => nav.openTab('cardio')} />}
+        </>
       ) : routines.length === 0 ? (
         <>
           {(plan.cardioPlanned || plan.rides.length > 0) && (
@@ -338,6 +345,34 @@ function RunningCard({
       )}
       <button className="button primary large" onClick={onContinue}>
         {t('home.continue')}
+      </button>
+    </section>
+  )
+}
+
+/** A ride or a run going on: how long and how far so far, and the way back to it. */
+function RideRunningCard({ ride, tour, onContinue }: { ride: Ride; tour: boolean; onContinue(): void }) {
+  const { t, num } = usePrefs()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 15000)
+    return () => clearInterval(tick)
+  }, [])
+  const kind = rideKind(ride)
+  const name = t(`ride.kind.${kind}`)
+  return (
+    <section className="card next-card today-card running-card" data-tour={tour ? 'next' : undefined} aria-label={t('home.running')}>
+      <p className="today-title">
+        {t('home.running')} · {t('home.minutes', { min: Math.floor(rideElapsedMs(ride, now) / 60000) })}
+      </p>
+      <p className="next-running">
+        <strong>
+          {RIDE_ICON[kind]} {name}
+        </strong>
+        <span className="muted"> · {num(ride.distanceM / 1000, 2)} km{ride.pausedAt !== undefined && ` · ${t('ride.paused')}`}</span>
+      </p>
+      <button className="button primary large" onClick={onContinue}>
+        {t('home.continueCardio', { kind: name.toLowerCase() })}
       </button>
     </section>
   )

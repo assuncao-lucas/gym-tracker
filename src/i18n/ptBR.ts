@@ -637,6 +637,7 @@ export const ptBR: Messages = {
   'home.setsDone': '{done} de {total} séries',
   'home.setsDone.one': '{done} de 1 série',
   'home.continue': 'Continuar treino',
+  'home.continueCardio': 'Continuar {kind}',
   'workout.none': 'Nenhum treino em andamento',
   'week.hint': 'Escolha as rotinas e o cárdio de cada dia e toque em Salvar. Segure um item e arraste para mudá-lo de dia. Os de hoje aparecem na tela inicial.',
   'week.rest': 'Descanso',

@@ -638,6 +638,7 @@ export const en = {
   'home.setsDone': '{done} of {total} sets',
   'home.setsDone.one': '{done} of 1 set',
   'home.continue': 'Continue workout',
+  'home.continueCardio': 'Continue {kind}',
   'workout.none': 'No workout in progress',
   'week.hint': 'Choose the routines and cardio for each day, then Save. Hold an item to drag it to another day. Today\'s show up on the start screen.',
   'week.rest': 'Rest',

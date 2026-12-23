@@ -81,6 +81,11 @@ for (const { name, icon, kind } of [
     await expect(page.getByRole('heading', { level: 1, name: 'Cárdio' })).toBeVisible()
     await expect(page.locator('.ride-distance')).toHaveText(/^0,(0[4-9]|1\d) km$/)
 
+    // on the start screen, it is the one going on, with the way back to it
+    await phone.tab('Início')
+    await page.getByRole('button', { name: `Continuar ${name.toLowerCase()}` }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cárdio' })).toBeVisible()
+
     await phone.button('Terminar').click()
     await phone.confirm('Terminar')
     const summary = page.getByRole('dialog', { name: `${name} concluída!` })

@@ -637,6 +637,7 @@ export const fr: Messages = {
   'home.setsDone': '{done}/{total} séries',
   'home.setsDone.one': '{done}/1 série',
   'home.continue': 'Reprendre la séance',
+  'home.continueCardio': 'Reprendre la {kind}',
   'workout.none': 'Aucune séance en cours',
   'week.hint': 'Choisis les programmes et le cardio de chaque jour, puis Enregistrer. Maintiens un élément pour le glisser vers un autre jour. Ceux du jour apparaissent sur l’écran d’accueil.',
   'week.rest': 'Repos',

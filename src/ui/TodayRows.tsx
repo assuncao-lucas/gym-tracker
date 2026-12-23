@@ -5,6 +5,7 @@ import { weekdayName } from '../domain/weekdays'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { RideSummary } from './RideSummary'
+import { useRide } from '../rideTracker'
 import type { TodayPlan, TodayRow } from './useTodayPlan'
 
 /** Today's card heading: the weekday, and how many workouts are planned and done today ("Planned: 1 | Done: 2"). */
@@ -45,6 +46,8 @@ export function TodayRows({
   const { t } = prefs
   const { openTab } = useNav()
   const [rideOpen, setRideOpen] = useState<string>()
+  // the planned cardio already going on: back to it, not a new one
+  const riding = useRide() !== null
   return (
     <>
       <ul className="today-rows">
@@ -83,8 +86,12 @@ export function TodayRows({
           <li className="today-row">
             <span className="today-mark" aria-hidden="true" />
             <span className="today-row-name">{t('tab.cardio')}</span>
-            <button className="button primary small" onClick={() => openTab('cardio')} aria-label={t('home.start', { name: t('tab.cardio') })}>
-              {t('routines.start')}
+            <button
+              className="button primary small"
+              onClick={() => openTab('cardio')}
+              aria-label={riding ? undefined : t('home.start', { name: t('tab.cardio') })}
+            >
+              {riding ? t('ride.resume') : t('routines.start')}
             </button>
           </li>
         )}
