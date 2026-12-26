@@ -169,7 +169,9 @@ h3 {
   position: sticky;
   top: 0;
   z-index: 5;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  /* the title (and the buttons beside it) a little below the status bar: iPhone softens the top
+     edge of the screen, beyond the status bar itself */
+  padding: calc(env(safe-area-inset-top) + 22px) 16px 10px;
   /* solid: a see-through, blurred header washed out the title as content scrolled under it */
   background: var(--bg);
 }
@@ -1742,9 +1744,9 @@ textarea {
   accent-color: var(--accent);
 }
 
-/* opened from the start screen's "Create an account" card: clear the sticky header */
+/* scrolled to (from the start screen, or switching sign-in and sign-up): clear the sticky header, as measured */
 .account {
-  scroll-margin-top: calc(env(safe-area-inset-top) + 72px);
+  scroll-margin-top: calc(var(--header-h, calc(env(safe-area-inset-top) + 64px)) + 8px);
 }
 
 .account .terms-accept .link-button {
@@ -3920,7 +3922,7 @@ textarea {
 /* above the workout bar and the rest panel, just below the header (not over its title, at the
    very top where the phone dims the screen's edge) */
 .toast.workout-toast {
-  top: calc(env(safe-area-inset-top) + 68px);
+  top: calc(var(--header-h, calc(env(safe-area-inset-top) + 76px)) + 4px);
   bottom: auto;
 }
 
@@ -4679,9 +4681,9 @@ textarea {
   text-wrap: balance;
 }
 
-/* scrolled to, the catalogue's heading clears the sticky app header */
+/* scrolled to, the catalogue's heading clears the sticky app header (its height as measured) */
 .routine-catalog {
-  scroll-margin-top: calc(env(safe-area-inset-top) + 72px);
+  scroll-margin-top: calc(var(--header-h, calc(env(safe-area-inset-top) + 64px)) + 8px);
 }
 
 /* Weekly schedule: a routine held and dragged to another day */
@@ -4868,9 +4870,62 @@ textarea {
   justify-content: center;
 }
 
-.history-details {
-  width: 100%;
-  margin-top: 12px;
+/* History: a workout (or ride) as one row: its name and numbers open its details; edit and delete on the side */
+.history-card {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.history-open {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  margin: -14px 0 -14px -14px;
+  padding: 14px 0 14px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.history-chevron {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.history-day-date {
+  margin: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+.history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+  text-align: center;
+}
+
+.history-empty p {
+  margin: 0;
+}
+
+.history-empty-cat {
+  width: 126px;
+  height: 99px;
 }
 
 /* Routine editor: the exercises as cards, as in a workout (hold or pull the handle to drag) */

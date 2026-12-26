@@ -22,6 +22,12 @@ export function AccountSection() {
   useEffect(() => {
     if (requested) form.current?.scrollIntoView({ block: 'start' })
   }, [requested, account.user, account.termsNeeded])
+  // Switching between sign-in and sign-up changes the form's length: back to its top, by the
+  // section itself (not a height), so the e-mail field is where the eye goes.
+  const [switched, setSwitched] = useState(0)
+  useEffect(() => {
+    if (switched) form.current?.scrollIntoView({ block: 'start' })
+  }, [switched])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -183,6 +189,7 @@ export function AccountSection() {
         className="link-button small"
         onClick={() => {
           setMode(mode === 'signIn' ? 'signUp' : 'signIn')
+          setSwitched((n) => n + 1)
           setRepeat('')
           setMessage(null)
           account.clearNotice()

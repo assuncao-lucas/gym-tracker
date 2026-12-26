@@ -24,7 +24,7 @@ import { takeUpdateResult } from './update'
 import { CrashBoundary } from './ui/CrashBoundary'
 import { DialogHost } from './ui/DialogHost'
 import { AccountGateHost } from './ui/AccountGateSheet'
-import { setHeaderSlot } from './ui/headerSlot'
+import { measureHeader, setHeaderSlot } from './ui/headerSlot'
 
 const TABS = [
   { id: 'home', label: 'tab.home', Screen: HomeScreen },
@@ -123,7 +123,7 @@ export default function App() {
           </CrashBoundary>
         ) : (
           <>
-            <header className="app-header">
+            <header className="app-header" ref={measureHeader}>
               <h1>{t(current.label)}</h1>
               {/* a screen may put an action here, level with its title */}
               <div className="header-slot" ref={setHeaderSlot} />

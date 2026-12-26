@@ -157,8 +157,9 @@ export class Repo {
   }
 
   async finishedWorkouts(): Promise<Workout[]> {
-    const all = await this.db.workouts.orderBy('startedAt').reverse().toArray()
-    return all.filter((w) => alive(w) && w.finishedAt !== undefined)
+    // one read, sorted here: walking the index backwards goes row by row, slow in Safari
+    const all = await this.db.workouts.toArray()
+    return all.filter((w) => alive(w) && w.finishedAt !== undefined).sort((a, b) => b.startedAt - a.startedAt)
   }
 
   /**
@@ -594,8 +595,8 @@ export class Repo {
   /** How a workout would raise the planned loads and reps of the routines it came from. */
   async planChanges(workoutId: string): Promise<PlanChange[]> {
     const [wes, sets] = await Promise.all([
-      this.db.workoutExercises.where({ workoutId }).filter(alive).toArray(),
-      this.db.sets.where({ workoutId }).filter(alive).toArray(),
+      this.db.workoutExercises.where({ workoutId }).toArray().then((rows) => rows.filter(alive)),
+      this.db.sets.where({ workoutId }).toArray().then((rows) => rows.filter(alive)),
     ])
     const ids = [...new Set(wes.map((we) => we.routineId).filter((id): id is string => !!id))]
     const routines = (await this.db.routines.bulkGet(ids)).filter((r): r is Routine => !!r)
@@ -907,6 +908,11 @@ export class Repo {
   }
 
   // ---- routines -----------------------------------------------------------
+
+  /** Every routine's name, deleted ones too: the workouts done from one keep showing it. */
+  async routineNames(): Promise<Map<string, string>> {
+    return new Map((await this.db.routines.toArray()).map((r) => [r.id, r.name]))
+  }
 
   async listRoutines(): Promise<Routine[]> {
     const all = (await this.db.routines.toArray()).filter(alive)

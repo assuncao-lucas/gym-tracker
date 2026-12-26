@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { requestSignUp, useAccount } from '../accountContext'
 import { repo } from '../data/instance'
-import { workoutsNeedingBackup } from '../domain/backup'
+import { BACKUP_REMINDER_DAYS, workoutsNeedingBackup } from '../domain/backup'
 import { fromDisplayWeight, WEIGHT_STEP } from '../domain/calc'
 import type { Routine, Workout } from '../domain/types'
 import { planRuns } from '../domain/weekdays'
@@ -19,6 +19,7 @@ import { InstallNotice } from '../ui/InstallGuide'
 import { AccountNudge } from '../ui/AccountGateSheet'
 import { guardStart } from '../ui/accountGate'
 import { useRoutineSheets } from '../ui/routineSheets'
+import { useWorkoutName } from '../ui/routineNames'
 import { showRoutinesNext } from '../ui/catalogScroll'
 import { startRoutineFolded } from '../ui/collapsed'
 import { useCardioPlan } from '../ui/cardioPlan'
@@ -95,8 +96,7 @@ export function HomeScreen() {
   // a ride or a run going on (the app was left, or another tab opened, while it records)
   const riding = useRide()?.ride
   const [planning, setPlanning] = useState(false)
-  const routineNames = (ids: readonly string[]) =>
-    ids.map((id) => routines.find((r) => r.id === id)?.name).filter(Boolean).join(' + ') || t('firstSteps.free')
+  const routineNames = useWorkoutName()
   // today: the planned routines, ticked off once done, and the other workouts finished today
   const plan = useTodayPlan(routines, routineNames)
   const [summaryOf, setSummaryOf] = useState<string>()
@@ -422,18 +422,36 @@ function BackupReminder() {
   // A workout already synced to the account is as safe as one in a backup file.
   const { lastSyncAt } = useSync().status
   const safeUntil = Math.max(lastBackupAt ?? 0, lastSyncAt ?? 0) || undefined
+  // closed with ✕: away for as long as after a backup, then back if there is still none
+  const [hiddenAt, setHiddenAt] = useState(() => Number(localStorage.getItem(BACKUP_HIDDEN_KEY)) || 0)
   const count = useLiveQuery(async () => {
+    const now = Date.now()
+    if (now - hiddenAt < BACKUP_REMINDER_DAYS * 86400000) return undefined
     const finished = (await repo.finishedWorkouts()).map((w) => w.finishedAt!)
-    return workoutsNeedingBackup(finished, safeUntil, Date.now())
-  }, [safeUntil])
+    return workoutsNeedingBackup(finished, safeUntil, now)
+  }, [safeUntil, hiddenAt])
   if (!count) return null
   return (
-    <div className="notice" role="status">
+    <div className="notice install-notice" role="status">
       <p>{t('backup.reminder', { count })}</p>
       <button className="button small" onClick={() => openTab('settings')}>
         {t('backup.reminderAction')}
       </button>
+      <button
+        className="icon-button"
+        aria-label={t('install.hide')}
+        onClick={() => {
+          const now = Date.now()
+          localStorage.setItem(BACKUP_HIDDEN_KEY, String(now))
+          setHiddenAt(now)
+        }}
+      >
+        ✕
+      </button>
     </div>
   )
 }
+
+/** When the start screen's backup reminder was closed. */
+const BACKUP_HIDDEN_KEY = 'gym-tracker.backupReminderHiddenAt'
 

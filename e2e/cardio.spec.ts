@@ -39,7 +39,7 @@ test('cardio in the week plan: done by any ride or run, and kept with the accoun
   await phone.putRecord('rides', { id: 'run', kind: 'run', startedAt: now, finishedAt: now + 1, pausedMs: 0, movingMs: 720_000, gapM: 0, distanceM: 2500, track: [], updatedAt: now })
   await page.reload()
   await phone.tab('Início')
-  await expect(card).toContainText('Programados: 1 | Feitos: 1')
+  await expect(card).toContainText('1 programado · 1 feito')
   await expect(card).toContainText('Tudo feito por hoje!')
   await expect(page.locator('.week-progress')).toContainText('cárdio: 1 de 1')
 
@@ -131,7 +131,7 @@ test("today's card on the start screen lists the day's rides and runs", async ({
   const card = page.getByRole('region', { name: 'Hoje' })
   await expect(card.getByRole('listitem')).toHaveText([/Pedalada · 4,1 km/, /Corrida · 2,5 km/])
   // they do not tick off the plan
-  await expect(card).toContainText('Programados: 1 | Feitos: 2')
+  await expect(card).toContainText('1 programado · 2 feitos')
   await expect(card.getByRole('button', { name: 'Iniciar Treino A' })).toBeVisible()
   await card.getByRole('button', { name: 'Abrir o resumo de Corrida' }).click()
   await expect(page.getByRole('dialog', { name: 'Corrida' })).toContainText('2,5 km')

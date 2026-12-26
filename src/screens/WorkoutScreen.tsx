@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { useHeaderSlot } from '../ui/headerSlot'
+import { headerBottom, useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
 import { markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSessions, withSets, type PersonalRecords, type PrKind } from '../domain/progress'
@@ -31,6 +31,7 @@ import { useTodayPlan } from '../ui/useTodayPlan'
 import { RecordLines, UpArrow } from '../ui/RecordLines'
 import { RoutineEditor, type RoutineDraft } from '../ui/RoutineEditor'
 import { guardStart } from '../ui/accountGate'
+import { useWorkoutName } from '../ui/routineNames'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -102,8 +103,7 @@ function PlannedToday({ onStart }: { onStart(routineId: string): void }) {
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
   const sheets = useRoutineSheets(routines, exerciseById, onStart)
   const [summaryOf, setSummaryOf] = useState<string>()
-  const routineNames = (ids: readonly string[]) =>
-    ids.map((id) => routines.find((r) => r.id === id)?.name).filter(Boolean).join(' + ') || t('firstSteps.free')
+  const routineNames = useWorkoutName()
   const plan = useTodayPlan(routines, routineNames)
   if (plan.planned === 0) return null
   return (
@@ -208,8 +208,10 @@ let lastTick: { id: string; spot: number; at: number } | null = null
 
 /** Where an exercise's card sits on the screen now (its top, kept within the upper part of the screen). */
 function screenSpot(id: string): number {
-  const top = document.querySelector(`.exercise-slot[data-id="${id}"]`)?.getBoundingClientRect().top ?? 80
-  return Math.min(Math.max(top, 80), window.innerHeight * 0.4)
+  // just below the title bar, as measured (it grows with the safe area and the text size)
+  const clear = headerBottom() + 8
+  const top = document.querySelector(`.exercise-slot[data-id="${id}"]`)?.getBoundingClientRect().top ?? clear
+  return Math.min(Math.max(top, clear), window.innerHeight * 0.4)
 }
 
 /**

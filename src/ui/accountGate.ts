@@ -42,8 +42,9 @@ const requestedSnapshot = () => localStorage.getItem(ACCOUNT_REQUESTED_KEY) === 
 /** What the phone has finished, before the gate came and since. */
 async function finishedCounts(): Promise<{ before: boolean; after: boolean }> {
   const done = (x: { finishedAt?: number; deletedAt?: number }) => x.finishedAt !== undefined && x.deletedAt === undefined
-  const [workouts, rides] = await Promise.all([repo.db.workouts.filter(done).toArray(), repo.db.rides.filter(done).toArray()])
-  const all = [...workouts, ...rides]
+  // whole tables read at once and filtered here (a filter in the query walks them row by row)
+  const [workouts, rides] = await Promise.all([repo.db.workouts.toArray(), repo.db.rides.toArray()])
+  const all = [...workouts, ...rides].filter(done)
   return { before: all.some((x) => x.finishedAt! < since), after: all.some((x) => x.finishedAt! >= since) }
 }
 

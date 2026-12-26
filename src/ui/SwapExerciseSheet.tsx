@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { repo } from '../data/instance'
 import type { Exercise, MuscleGroup } from '../domain/types'
-import { exerciseName, findExerciseNamed, findSimilarExercises, LANGUAGES } from '../i18n/translate'
+import { findExerciseNamed } from '../i18n/translate'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
 import { ExerciseForm } from './ExerciseForm'
@@ -11,8 +11,9 @@ import { RoutineChips } from './RoutineChips'
 
 /**
  * Picks the exercise to do instead of `exercise` in the workout (the machine is taken), or in a
- * routine being edited: similar names first, then the same muscle group, then the rest; or a new
- * exercise. Exercises already in the workout (or routine) are shaded and tagged, and can still be
+ * routine being edited: every exercise, opening on its muscle group (the likeliest), or a new one.
+ * No "similar names" list: a name alike is rarely the machine one goes to instead, and listed
+ * apart, it went missing from its group. Exercises already in the workout (or routine) are shaded and tagged, and can still be
  * picked in a workout.
  */
 export function SwapExerciseSheet({
@@ -71,12 +72,9 @@ export function SwapExerciseSheet({
 
   const candidates = exercises.filter((e) => !e.archived && e.id !== exercise.id)
   const searching = query.trim() !== ''
-  // shown while searching too: above the search, it must not vanish (and move the field) on typing
-  const similar = findSimilarExercises(candidates, LANGUAGES.map((lang) => exerciseName(lang, exercise)), new Set(), 5)
-  const inSimilar = new Set(similar.map((e) => e.id))
   const groups = groupByMuscle(
     prefs,
-    candidates.filter((e) => !inSimilar.has(e.id) && matchesSearch(prefs, e, query)),
+    candidates.filter((e) => matchesSearch(prefs, e, query)),
   )
   const shownGroup = groups.some(([g]) => g === group) ? group : undefined
   const exactMatch = searching && findExerciseNamed(exercises, query)
@@ -96,13 +94,6 @@ export function SwapExerciseSheet({
     <Sheet title={t('swap.title')} onClose={onClose}>
       <p className="muted">{t(inRoutine ? 'swap.pickRoutine' : 'swap.pick', { name })}</p>
       {doneNote && <p className="muted small">{doneNote}</p>}
-      {/* the likeliest first, before the search */}
-      {similar.length > 0 && (
-        <section>
-          <h3 className="group-title">{t('swap.similar')}</h3>
-          <ul className="list">{similar.map(row)}</ul>
-        </section>
-      )}
       <input
         className="search"
         type="search"

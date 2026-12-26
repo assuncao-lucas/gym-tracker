@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { dayKey, monthOf, type Month } from '../domain/calendar'
 import { repo } from '../data/instance'
 import { volumeKg } from '../domain/calc'
-import type { SetEntry, Workout } from '../domain/types'
+import type { SetEntry, Workout, WorkoutExercise } from '../domain/types'
 import { usePrefs } from '../prefsContext'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { EditWorkoutSheet } from '../ui/EditWorkoutSheet'
@@ -17,10 +17,13 @@ import { trashSince } from '../ui/trash'
 import { RideCard, RideSummary } from '../ui/RideSummary'
 import { useFinishedRides } from '../ui/rides'
 import { useToday } from '../ui/today'
+import { useWorkoutName } from '../ui/routineNames'
+import { Cat } from '../ui/Cat'
+import { useNav } from '../nav'
 
 const NO_RECORDS = new Map<string, Set<string>>()
 
-type Contents = { sets: SetEntry[] }
+type Contents = { workoutExercises: WorkoutExercise[]; sets: SetEntry[] }
 
 /** The day picked and the month shown, with the latest workout at the time. */
 interface View {
@@ -65,6 +68,7 @@ export function HistoryScreen() {
   const today = useToday()
   const [trashOpen, setTrashOpen] = useState(false)
   const headerSlot = useHeaderSlot()
+  const nav = useNav()
   // the trash's button shows while it holds something
   const inTrash = useLiveQuery(async () => {
     const [workouts, deletedRides] = await Promise.all([repo.deletedWorkouts(trashSince(today)), repo.deletedRides(trashSince(today))])
@@ -123,7 +127,13 @@ export function HistoryScreen() {
     return (
       <>
         {trash}
-        <p className="muted center">{t('history.empty')}</p>
+        <div className="history-empty">
+          <Cat cat={prefs.cat} pose="sleep" className="history-empty-cat" />
+          <p className="muted">{t('history.empty')}</p>
+          <button className="button primary" onClick={() => nav.openTab('workout')}>
+            {t('history.goTrain')}
+          </button>
+        </div>
       </>
     )
 
@@ -175,6 +185,8 @@ export function HistoryScreen() {
           </button>
         )}
         <h2>{isLatest ? t(latestTitle) : selected !== undefined && prefs.date(selected)}</h2>
+        {/* the cards name the workout, not the day: the latest one's date is said here */}
+        {isLatest && selected !== undefined && <p className="muted small history-day-date">{prefs.date(selected)}</p>}
       </div>
       {shownDay && listed.map(card(shownDay.contents))}
       {shownRides.map((r) => (
@@ -184,7 +196,7 @@ export function HistoryScreen() {
   )
 }
 
-/** A workout in short; its exercises, with their sets and records, are in its details. */
+/** A workout in short, under its routine's name; a tap opens its details (exercises, sets, records). */
 function HistoryCard({
   workout: w,
   contents,
@@ -198,35 +210,39 @@ function HistoryCard({
 }) {
   const prefs = usePrefs()
   const { t } = prefs
+  const workoutName = useWorkoutName()
+  const routineIds = contents.workoutExercises.filter((we) => we.workoutId === w.id).flatMap((we) => we.routineId ?? [])
   const sets = contents.sets.filter((s) => s.workoutId === w.id && s.reps > 0)
   const exercises = new Set(sets.map((s) => s.exerciseId)).size
   const minutes = Math.max(1, Math.round(((w.finishedAt ?? w.startedAt) - w.startedAt) / 60000))
   return (
-    <section className="card">
-      <div className="card-header">
-        <h2>🏋️ {prefs.date(w.startedAt)}</h2>
-        <div className="history-actions">
-          <button className="icon-button" onClick={onEdit} aria-label={t('history.edit')}>
-            <PencilIcon />
-          </button>
-          <button
-            className="icon-button danger-text"
-            onClick={async () => (await askConfirm(t('history.confirmDelete'), { confirmLabel: t('common.delete') })) && void repo.deleteWorkout(w.id)}
-            aria-label={t('history.delete')}
-          >
-            <TrashIcon />
-          </button>
-        </div>
-      </div>
-      <p className="muted small">
-        {prefs.time(w.startedAt)} · <span className="nowrap">{t('history.duration', { minutes })}</span> ·{' '}
-        <span className="nowrap">{t('history.exercises', { count: exercises })}</span> ·{' '}
-        <span className="nowrap">{t('history.sets', { count: sets.length })}</span> ·{' '}
-        <span className="nowrap">{t('history.volume', { volume: prefs.weight(volumeKg(sets)) })}</span>
-      </p>
-      <button className="button history-details" onClick={onSummary}>
-        {t('history.details')}
+    <section className="card history-card">
+      <button className="history-open" onClick={onSummary}>
+        <span className="history-name">
+          🏋️ {workoutName(routineIds)}{' '}
+          <span className="history-chevron" aria-hidden="true">
+            ›
+          </span>
+        </span>
+        <span className="muted small">
+          {prefs.time(w.startedAt)} · <span className="nowrap">{t('history.duration', { minutes })}</span> ·{' '}
+          <span className="nowrap">{t('history.exercises', { count: exercises })}</span> ·{' '}
+          <span className="nowrap">{t('history.sets', { count: sets.length })}</span> ·{' '}
+          <span className="nowrap">{t('history.volume', { volume: prefs.weight(volumeKg(sets)) })}</span>
+        </span>
       </button>
+      <div className="history-actions">
+        <button className="icon-button" onClick={onEdit} aria-label={t('history.edit')}>
+          <PencilIcon />
+        </button>
+        <button
+          className="icon-button danger-text"
+          onClick={async () => (await askConfirm(t('history.confirmDelete'), { confirmLabel: t('common.delete') })) && void repo.deleteWorkout(w.id)}
+          aria-label={t('history.delete')}
+        >
+          <TrashIcon />
+        </button>
+      </div>
     </section>
   )
 }

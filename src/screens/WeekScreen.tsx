@@ -11,6 +11,7 @@ import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { RideList, RideSummary } from '../ui/RideSummary'
 import { useFinishedRides } from '../ui/rides'
 import { useToday } from '../ui/today'
+import { useWorkoutName } from '../ui/routineNames'
 
 /** A 10RM rise under this (kg) would show as no change. */
 const MIN_RISE = 0.05
@@ -27,13 +28,10 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
   const [summaryOf, setSummaryOf] = useState<string>()
   const [rideOpen, setRideOpen] = useState<string>()
   const allRides = useFinishedRides()
+  const workoutName = useWorkoutName()
   const data = useLiveQuery(async () => {
-    const [week, exercises, routines] = await Promise.all([repo.weekSummary(from, now), repo.listExercises(), repo.listRoutines()])
-    return {
-      week,
-      names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])),
-      routineNames: new Map(routines.map((r) => [r.id, r.name])),
-    }
+    const [week, exercises] = await Promise.all([repo.weekSummary(from, now), repo.listExercises()])
+    return { week, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])) }
   }, [from, now, lang])
 
   const thisWeek = startOfWeek(now, useWeekStart())
@@ -48,7 +46,7 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
   if (!data) return header
 
   // the week on screen: the one before, for a moment, while another loads
-  const { week, names, routineNames } = data
+  const { week, names } = data
   const { totals, previous, records, workouts } = week
   const rides = (allRides ?? []).filter((r) => r.startedAt >= week.from && r.startedAt < addDays(week.from, 7)).reverse()
   const earlier = week.earlier || (allRides ?? []).some((r) => r.startedAt < week.from)
@@ -150,7 +148,7 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
                 <li key={w.id}>
                   <button onClick={() => setSummaryOf(w.id)}>
                     <span>
-                      🏋️ {routineIds.flatMap((id) => routineNames.get(id) ?? []).join(' + ') || t('firstSteps.free')}
+                      🏋️ {workoutName(routineIds)}
                       <span className="summary-sets">
                         {weekday(w.startedAt)} · {prefs.time(w.startedAt)} · <span className="nowrap">{t('history.sets', { count: sets })}</span>
                       </span>

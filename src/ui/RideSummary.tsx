@@ -79,31 +79,33 @@ export function RideCard({ ride, onOpen }: { ride: Ride; onOpen(): void }) {
   const { t, num } = prefs
   const name = { kind: t(`ride.kind.${rideKind(ride)}`).toLowerCase() }
   return (
-    <section className="card">
-      <div className="card-header">
-        <h2>{RIDE_ICON[rideKind(ride)]} {prefs.date(ride.startedAt)}</h2>
-        <div className="history-actions">
-          <button
-            className="icon-button danger-text"
-            onClick={async () => (await askConfirm(t('ride.confirmDelete', name), { confirmLabel: t('common.delete') })) && void repo.deleteRide(ride.id)}
-            aria-label={t('ride.delete', name)}
-          >
-            <TrashIcon />
-          </button>
-        </div>
-      </div>
-      <p className="muted small">
-        {prefs.time(ride.startedAt)} ·{' '}
-        <span className="nowrap">
-          {rideApproximate(ride) && '≈ '}
-          {num(ride.distanceM / 1000, 2)} km
-        </span>{' '}
-        · <span className="nowrap">{t('history.duration', { minutes: Math.max(1, Math.round(ride.movingMs / 60000)) })}</span> ·{' '}
-        <span className="nowrap">{num(rideAverageKmh(ride), 1)} km/h</span> · <span className="nowrap">{ridePace(rideAverageKmh(ride))} min/km</span>
-      </p>
-      <button className="button history-details" onClick={onOpen}>
-        {t('history.details')}
+    <section className="card history-card">
+      <button className="history-open" onClick={onOpen}>
+        <span className="history-name">
+          {RIDE_ICON[rideKind(ride)]} {t(`ride.kind.${rideKind(ride)}`)}{' '}
+          <span className="history-chevron" aria-hidden="true">
+            ›
+          </span>
+        </span>
+        <span className="muted small">
+          {prefs.time(ride.startedAt)} ·{' '}
+          <span className="nowrap">
+            {rideApproximate(ride) && '≈ '}
+            {num(ride.distanceM / 1000, 2)} km
+          </span>{' '}
+          · <span className="nowrap">{t('history.duration', { minutes: Math.max(1, Math.round(ride.movingMs / 60000)) })}</span> ·{' '}
+          <span className="nowrap">{num(rideAverageKmh(ride), 1)} km/h</span> · <span className="nowrap">{ridePace(rideAverageKmh(ride))} min/km</span>
+        </span>
       </button>
+      <div className="history-actions">
+        <button
+          className="icon-button danger-text"
+          onClick={async () => (await askConfirm(t('ride.confirmDelete', name), { confirmLabel: t('common.delete') })) && void repo.deleteRide(ride.id)}
+          aria-label={t('ride.delete', name)}
+        >
+          <TrashIcon />
+        </button>
+      </div>
     </section>
   )
 }

@@ -12,7 +12,7 @@ test('logs a workout, finishes it and finds it in History', async ({ phone }) =>
   await expect(phone.cards).toHaveCount(1)
   await expect(phone.cards).toContainText('Exercícios: 2')
   await expect(phone.cards).toContainText('Séries: 3')
-  await phone.button('Ver detalhes').click()
+  await phone.cards.first().locator('.history-open').click()
   const details = page.getByRole('dialog')
   await expect(details).toContainText('Supino reto com barra')
   await expect(details).toContainText(/62,5\skg × 8/)

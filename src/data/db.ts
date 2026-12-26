@@ -85,7 +85,9 @@ export function builtinExerciseRecords(now: number): Exercise[] {
  * are derived from the key, so two phones adding the same one agree on it.
  */
 export async function addMissingBuiltins(db: GymDB): Promise<void> {
-  const have = new Set((await db.exercises.orderBy('builtinKey').keys()).map(String))
+  // one read of the table: walking the index key by key took ~16 ms a step in WebKit (Safari), so
+  // close to a second at every start, with every screen's first read waiting behind it
+  const have = new Set((await db.exercises.toArray()).flatMap((e) => e.builtinKey ?? []))
   const now = Date.now()
   const missing = BUILTIN_EXERCISES.filter(({ key }) => !have.has(key)).map(
     ({ key, muscleGroup }): Exercise => ({ id: `builtin-${key}`, builtinKey: key, muscleGroup, createdAt: now, updatedAt: now }),

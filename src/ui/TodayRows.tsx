@@ -17,7 +17,14 @@ export function TodayHeading({ label, plan, count = true }: { label: string; pla
         {label}, {weekdayName(lang, new Date(plan.dayStart).getDay())}
       </span>
       {count && (plan.planned > 0 || plan.done > 0) && (
-        <span className="today-count">{t('week.progress', { planned: plan.planned, done: plan.done })}</span>
+        <span className="today-count">
+          {[
+            plan.planned > 0 && (plan.planned === 1 ? t('week.plannedOne') : t('week.planned', { count: plan.planned })),
+            plan.done === 1 ? t('week.doneOne') : t('week.done', { count: plan.done }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
       )}
     </p>
   )
