@@ -80,6 +80,15 @@ export function SwapIcon() {
   )
 }
 
+/** Two chain links, for joining exercises in a superset. */
+export function LinkIcon() {
+  return (
+    <svg className="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+    </svg>
+  )
+}
+
 /** A label beside the swap arrows: every button that swaps an exercise shows one. */
 export function SwapLabel({ children }: { children: ReactNode }) {
   return (

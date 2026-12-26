@@ -11,7 +11,7 @@ import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { NumberField } from '../ui/common'
 import { ExercisePicker } from '../ui/ExercisePicker'
-import { ChevronIcon, DumbbellIcon, SwapIcon, SwapLabel, TrashIcon, TrashLabel } from '../ui/icons'
+import { ChevronIcon, DumbbellIcon, LinkIcon, SwapLabel, TrashLabel } from '../ui/icons'
 import { Cat } from '../ui/Cat'
 import { CheckButton } from '../ui/CheckButton'
 import { Prescription } from '../ui/Prescription'
@@ -289,6 +289,12 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     return () => cancelAnimationFrame(frame)
   }, [added, blocks])
   const [help, setHelp] = useState(() => !localStorage.getItem(HELP_SEEN_KEY))
+  const helpRef = useRef<HTMLElement>(null)
+  const [helpAsked, setHelpAsked] = useState(0)
+  // opened from the button with the list scrolled down: bring the card (at the top) into sight
+  useEffect(() => {
+    if (helpAsked) helpRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [helpAsked])
   const closeHelp = () => {
     localStorage.setItem(HELP_SEEN_KEY, '1')
     setHelp(false)
@@ -503,6 +509,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
     if (doneIds.has(workoutExercises[i].id) || doneIds.has(workoutExercises[i + 1].id)) return null
     return (
       <button className="superset-link" aria-pressed={false} onClick={() => join(block[0].id, workoutExercises[i].id)}>
+        <LinkIcon />
         {t('superset.link')}
       </button>
     )
@@ -548,7 +555,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
       <div className="workout-header">
         <div className="workout-header-top">
           <span className="muted">{t('workout.startedAt', { time: time(workout.startedAt) })}</span>
-          {/* also at the bottom; it asks before discarding */}
+          {/* the only discard button; it asks before discarding */}
           <button className="link-button small discard-link" onClick={() => void discard()}>
             <TrashLabel>{t('workout.discard')}</TrashLabel>
           </button>
@@ -557,7 +564,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
 
       {headerSlot &&
         createPortal(
-          <button className="help-button" aria-label={t('workout.help.title')} aria-expanded={help} onClick={() => (help ? closeHelp() : setHelp(true))}>
+          <button className="help-button" aria-label={t('workout.help.title')} aria-expanded={help} onClick={() => (help ? closeHelp() : (setHelp(true), setHelpAsked((n) => n + 1)))}>
             <span className="help-icon" aria-hidden="true">
               i
             </span>
@@ -566,7 +573,7 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           headerSlot,
         )}
       {help && (
-        <section className="card workout-help" aria-label={t('workout.help.title')}>
+        <section ref={helpRef} className="card workout-help" aria-label={t('workout.help.title')}>
           <h2>{t('workout.help.title')}</h2>
           <ul>
             <li>{t('workout.help.order')}</li>
@@ -694,9 +701,6 @@ function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFinished(w
           {t('workout.finish')}
         </button>
       )}
-      <button className="button danger-text" onClick={() => void discard()}>
-        <TrashLabel>{t('workout.discard')}</TrashLabel>
-      </button>
 
       {picking && (
         <ExercisePicker
@@ -938,26 +942,31 @@ function CollapseToggle({ collapsed, name, onToggle }: { collapsed: boolean; nam
  * correction, or only the sets left (they get a card of their own, and the screen goes to it).
  * `compact`: just the arrows (on a folded card).
  */
-function SwapButton({ member, workoutExercises, compact }: { member: Member; workoutExercises: WorkoutExercise[]; compact?: boolean }) {
+function SwapButton({ member, workoutExercises }: { member: Member; workoutExercises: WorkoutExercise[] }) {
+  const { t, exName } = usePrefs()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="link-button exercise-tool" onClick={() => setOpen(true)} aria-label={`${t('swap.button')}: ${exName(member.exercise)}`}>
+        <SwapLabel>{t('swap.button')}</SwapLabel>
+      </button>
+      {open && <SwapSheet member={member} workoutExercises={workoutExercises} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** The list to swap an exercise of the workout for another, and the questions once one is picked. */
+function SwapSheet({ member, workoutExercises, onClose }: { member: Member; workoutExercises: WorkoutExercise[]; onClose(): void }) {
   const prefs = usePrefs()
   const { t } = prefs
-  const [open, setOpen] = useState(false)
+  const setOpen = (open: false) => !open && onClose()
   const inWorkout = new Set(workoutExercises.map((we) => we.exerciseId))
   const hasDone = member.sets.some((s) => !s.pending)
   const allDone = hasDone && member.sets.every((s) => !s.pending)
   const name = prefs.exName(member.exercise)
   return (
     <>
-      {compact ? (
-        <button className="icon-button card-action" onClick={() => setOpen(true)} aria-label={`${t('swap.button')}: ${name}`}>
-          <SwapIcon />
-        </button>
-      ) : (
-        <button className="button small swap-exercise" onClick={() => setOpen(true)}>
-          <SwapLabel>{t('swap.button')}</SwapLabel>
-        </button>
-      )}
-      {open &&
+      {
         // on the page, not in the card: touches in the sheet must not reach the card's hold-to-drag
         createPortal(
           <SwapExerciseSheet
@@ -989,26 +998,118 @@ function SwapButton({ member, workoutExercises, compact }: { member: Member; wor
             }}
           />,
           document.body,
-        )}
+        )
+      }
     </>
   )
 }
 
-/** Swap and Remove for an exercise: one above the other with their names, or `compact`, side by side as icons. */
-function CardActions({ member, name, workoutExercises, compact }: { member: Member; name: string; workoutExercises: WorkoutExercise[]; compact: boolean }) {
+/**
+ * A superset's Swap, Remove and Separate, at the foot of its card (as on an exercise of its own):
+ * Swap and Remove ask which exercise; Separate, between which two when there are more than two.
+ */
+function SupersetTools({
+  members,
+  names,
+  workoutExercises,
+  canSplit,
+  onSplit,
+}: {
+  members: Member[]
+  names: string[]
+  workoutExercises: WorkoutExercise[]
+  canSplit: boolean
+  onSplit(workoutExerciseId: string): void
+}) {
+  const { t } = usePrefs()
+  const [swapping, setSwapping] = useState<Member>()
+  const which = async (question: string) => {
+    const j = await askChoice(
+      question,
+      members.map((_, k) => ({ value: String(k), label: `${LETTERS[k]} · ${names[k]}` })),
+    )
+    return j === undefined ? undefined : Number(j)
+  }
+  const swap = async () => {
+    const j = await which(t('superset.whichSwap'))
+    if (j !== undefined) setSwapping(members[j])
+  }
+  const remove = async () => {
+    const j = await which(t('superset.whichRemove'))
+    if (j !== undefined) await removeFromWorkout(members[j], names[j], t)
+  }
+  const split = async () => {
+    if (members.length === 2) return onSplit(members[0].workoutExercise.id)
+    const k = await askChoice(
+      t('superset.whereSplit'),
+      members.slice(1).map((_, j) => ({ value: String(j), label: t('superset.splitBetween', { a: LETTERS[j], b: LETTERS[j + 1] }) })),
+    )
+    if (k !== undefined) onSplit(members[Number(k)].workoutExercise.id)
+  }
+  return (
+    <div className="exercise-tools">
+      <button className="link-button exercise-tool" onClick={() => void swap()}>
+        <SwapLabel>{t('swap.button')}</SwapLabel>
+      </button>
+      <button className="link-button exercise-tool danger-text" onClick={() => void remove()}>
+        <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
+      </button>
+      {canSplit && (
+        <button className="link-button exercise-tool superset-split" onClick={() => void split()}>
+          {t('superset.unlink')}
+        </button>
+      )}
+      {swapping && <SwapSheet member={swapping} workoutExercises={workoutExercises} onClose={() => setSwapping(undefined)} />}
+    </div>
+  )
+}
+
+/**
+ * An exercise's past in a superset, in one line: its record and a way to beat it (the plan, if
+ * any, above). The full lines are on the exercise's own page.
+ */
+function PastLine({ target, past }: { target: WorkoutExercise['target']; past: PastInfo }) {
+  const prefs = usePrefs()
+  const { t } = prefs
+  const lift = (l: Lift) => `${prefs.weight(l.weightKg)} × ${l.reps}`
+  const { previous, records, hint } = past
+  return (
+    <>
+      {target && <Prescription t={t} target={target} weights={prefs} />}
+      {previous && previous.length === 0 && <p className="muted small member-past">{t('workout.firstTime')}</p>}
+      {previous && previous.length > 0 && (records.bestE1rm || hint.length > 0) && (
+        <p className="muted small member-past">
+          {records.bestE1rm && t('workout.record', { set: lift(records.bestE1rm.set) })}
+          {hint.length > 0 && (
+            <span className="member-hint">
+              {records.bestE1rm && ' · '}
+              <DumbbellIcon />
+              {hint.map((h, i) => (
+                <span key={h.weightKg} className="nowrap">
+                  {i > 0 && ' · '}
+                  {h.above && <UpArrow />}
+                  {lift(h)}
+                </span>
+              ))}
+            </span>
+          )}
+        </p>
+      )}
+    </>
+  )
+}
+
+/**
+ * Swap and Remove for an exercise: two small text links, kept away from the fold button (at the
+ * foot of a card of its own, under the name in a superset), so a tap meant for one hits neither.
+ */
+function CardActions({ member, name, workoutExercises }: { member: Member; name: string; workoutExercises: WorkoutExercise[] }) {
   const { t } = usePrefs()
   const remove = () => void removeFromWorkout(member, name, t)
-  return compact ? (
-    <div className="exercise-actions compact">
-      <SwapButton member={member} workoutExercises={workoutExercises} compact />
-      <button className="icon-button card-action danger-text" onClick={remove} aria-label={`${t('workout.removeExercise')}: ${name}`}>
-        <TrashIcon />
-      </button>
-    </div>
-  ) : (
-    <div className="exercise-actions">
+  return (
+    <div className="exercise-tools">
       <SwapButton member={member} workoutExercises={workoutExercises} />
-      <button className="button small danger-text" onClick={remove}>
+      <button className="link-button exercise-tool danger-text" onClick={remove} aria-label={`${t('workout.removeExercise')}: ${name}`}>
         <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
       </button>
     </div>
@@ -1068,12 +1169,13 @@ function ExerciseCard({
             {name}
           </button>
         </h2>
-        {/* one above the other, so a long name keeps the width; folded, just their icons */}
-        <CardActions member={member} name={name} workoutExercises={workoutExercises} compact={collapsed} />
         <CollapseToggle collapsed={collapsed} name={name} onToggle={onToggle} />
       </div>
       {collapsed ? (
-        setsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.setsDone', { done: setsDone, total: setsPlanned })}</p>
+        <div className="card-foot">
+          {setsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.setsDone', { done: setsDone, total: setsPlanned })}</p>}
+          <CardActions member={member} name={name} workoutExercises={workoutExercises} />
+        </div>
       ) : (
         <>
           <PastLines target={workoutExercise.target} past={past} />
@@ -1113,6 +1215,9 @@ function ExerciseCard({
           <button className="button" onClick={() => void repo.addSet(workoutExercise.id)}>
             + {t('workout.addSet')}
           </button>
+          <div className="card-foot">
+            <CardActions member={member} name={name} workoutExercises={workoutExercises} />
+          </div>
         </>
       )}
     </section>
@@ -1200,6 +1305,12 @@ function SupersetCard({
     }
   }
 
+  const tools = (
+    <SupersetTools members={members} names={names} workoutExercises={workoutExercises} canSplit={!done} onSplit={(id) => onSplit(id, slotId)} />
+  )
+  // in the round under way, each exercise's name over its rows: the letters alone are far from the names
+  const current = rounds.findIndex((r) => !roundDone(r))
+
   return (
     <section className={['card superset superset-card', collapsed && 'collapsed'].filter(Boolean).join(' ')}>
       <div className="card-header exercise-header">
@@ -1212,17 +1323,7 @@ function SupersetCard({
       </div>
       {members.map((m, j) => (
         <Fragment key={m.workoutExercise.id}>
-        {/* between two exercises: the line where the superset can be separated (two at a time), folded or
-            not, as in the routine editor; once it is all done, just the line */}
-        {j > 0 && (
-          <div className="superset-divider">
-            {!done && (
-              <button className="superset-link linked" aria-pressed onClick={() => onSplit(members[j - 1].workoutExercise.id, slotId)}>
-                {t('superset.unlink')}
-              </button>
-            )}
-          </div>
-        )}
+        {/* the exercises close together, so the rounds start right below them (Separate is at the foot) */}
         <div className="superset-member">
           <div className="superset-member-head">
             <span className="member-letter" aria-hidden="true">
@@ -1233,16 +1334,16 @@ function SupersetCard({
                 {names[j]}
               </button>
             </h3>
-            {/* in a superset, an exercise is separated from it on a divider; on its own, it can be removed */}
-            {/* as on an exercise of its own, and as in the routine editor: swap, and remove */}
-            <CardActions member={m} name={names[j]} workoutExercises={workoutExercises} compact={collapsed} />
           </div>
-          {!collapsed && <PastLines target={m.workoutExercise.target} past={past[j]} />}
+          {!collapsed && <PastLine target={m.workoutExercise.target} past={past[j]} />}
         </div>
         </Fragment>
       ))}
       {collapsed ? (
-        roundsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.roundsDone', { done: roundsDone, total: roundsPlanned })}</p>
+        <div className="card-foot">
+          {roundsPlanned > 0 && <p className="muted small collapsed-summary">{t('workout.roundsDone', { done: roundsDone, total: roundsPlanned })}</p>}
+          {tools}
+        </div>
       ) : (
         <>
           {rounds.length > 0 && (
@@ -1261,8 +1362,9 @@ function SupersetCard({
               {rounds.map((round, k) => {
                 const isDoneRound = roundDone(round)
                 const roundLabel = t('workout.round', { n: round.n })
-                // the round's check spans its rows (each set and drop)
-                const rowCount = round.parts.reduce((n, p) => n + p.sets.length, 0)
+                const named = k === current
+                // the round's check spans its rows (each set and drop, and the names after the first)
+                const rowCount = round.parts.reduce((n, p) => n + p.sets.length, 0) + (named ? round.parts.length - 1 : 0)
                 const before = waitsFor(k)
                 const tellBefore = before !== undefined ? () => notify(t('workout.finishRoundFirst', { n: before })) : undefined
                 return (
@@ -1278,6 +1380,17 @@ function SupersetCard({
                       const main = part.sets.find((s) => !s.drop) ?? part.sets[0]
                       return (
                         <Fragment key={part.workoutExerciseId}>
+                          {named && (
+                            // under the round's check (spanning from the first row), the name leaves its column free
+                            <tr className="member-caption" aria-hidden="true">
+                              <td colSpan={p === 0 ? 5 : 3}>
+                                <span>
+                                  {LETTERS[j]} · {names[j]}
+                                </span>
+                              </td>
+                              {p > 0 && <td />}
+                            </tr>
+                          )}
                           {part.sets.map((s, i) => (
                             <tr key={s.id} className={[!s.pending && 'set-done', s.drop && 'set-drop'].filter(Boolean).join(' ') || undefined}>
                               <td className="set-index">
@@ -1332,6 +1445,7 @@ function SupersetCard({
           <button className="button" onClick={() => void addRound()}>
             + {t('workout.addRound')}
           </button>
+          <div className="card-foot">{tools}</div>
         </>
       )}
     </section>

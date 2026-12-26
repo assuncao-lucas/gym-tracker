@@ -69,14 +69,18 @@ export function TodayRows({
                 onClick={() => onSummary(row.done!.workoutId)}
                 aria-label={t('week.openSummary', { name: row.name })}
               >
-                {row.name}
+                {/* done: with the dumbbell, as in History (and a ride with its bike) */}
+                🏋️ {row.name}
               </button>
             ) : !row.done && row.routine && onOpen ? (
               <button className="link-button today-row-name" onClick={() => onOpen(row.routine!)}>
                 {row.name}
               </button>
             ) : (
-              <span className="today-row-name">{row.name}</span>
+              <span className="today-row-name">
+                {row.done && '🏋️ '}
+                {row.name}
+              </span>
             )}
             {row.done ? (
               <span className="today-done-at">{t('week.doneAt', { time: prefs.time(row.done.startedAt) })}</span>

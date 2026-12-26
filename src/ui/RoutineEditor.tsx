@@ -1,4 +1,4 @@
-import { ChevronIcon, SwapLabel, TrashLabel } from './icons'
+import { ChevronIcon, LinkIcon, SwapLabel, TrashLabel } from './icons'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { repo } from '../data/instance'
@@ -365,14 +365,6 @@ export function RoutineEditor({
                               </button>
                               {draft?.notDone?.includes(id) && <span className="tag not-done-tag">{t('routines.notDoneTag')}</span>}
                             </span>
-                            <span className="exercise-actions">
-                              <button type="button" className="button small swap-exercise" onClick={() => setSwapping(id)}>
-                                <SwapLabel>{t('swap.button')}</SwapLabel>
-                              </button>
-                              <button type="button" className="button small danger-text" onClick={() => setIds(visible.filter((x) => x !== id))}>
-                                <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
-                              </button>
-                            </span>
                           </div>
                           <button
                             type="button"
@@ -386,6 +378,22 @@ export function RoutineEditor({
                           {open === id && (
                             <TargetFields label={name} exerciseId={id} target={targets[id] ?? {}} onChange={(target) => setTargets({ ...targets, [id]: target })} />
                           )}
+                          {/* as on a workout's card: two small links at the foot, away from the name */}
+                          <div className="card-foot">
+                            <div className="exercise-tools">
+                              <button type="button" className="link-button exercise-tool" onClick={() => setSwapping(id)} aria-label={`${t('swap.button')}: ${name}`}>
+                                <SwapLabel>{t('swap.button')}</SwapLabel>
+                              </button>
+                              <button
+                                type="button"
+                                className="link-button exercise-tool danger-text"
+                                onClick={() => setIds(visible.filter((x) => x !== id))}
+                                aria-label={`${t('workout.removeExercise')}: ${name}`}
+                              >
+                                <TrashLabel>{t('workout.removeExercise')}</TrashLabel>
+                              </button>
+                            </div>
+                          </div>
                         </div>
                         </Fragment>
                       )
@@ -394,6 +402,7 @@ export function RoutineEditor({
                 </div>
                 {lastIndex < visible.length - 1 && (
                   <button type="button" className="superset-link" aria-pressed={false} onClick={() => toggleLink(lastIndex)}>
+                    <LinkIcon />
                     {t('superset.link')}
                   </button>
                 )}

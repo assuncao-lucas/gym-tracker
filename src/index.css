@@ -347,6 +347,18 @@ input[type='checkbox'] {
   margin-bottom: 8px;
 }
 
+/* the create button on one line; the archived box, smaller, wraps if it must */
+.toolbar .button {
+  flex: none;
+  white-space: nowrap;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.toolbar .checkbox {
+  font-size: 14px;
+}
+
 .checkbox {
   display: flex;
   align-items: center;
@@ -851,11 +863,15 @@ legend {
   flex: 1;
 }
 
-.add-button {
+/* add an exercise to the workout (a new one if none is under way) */
+.button.add-button {
+  flex: none;
+  align-self: center;
+  margin-right: 8px;
+  padding: 4px 10px;
+  min-height: 30px;
+  font-size: 13px;
   color: var(--accent);
-  font-size: 26px;
-  font-weight: 300;
-  min-width: 48px;
 }
 
 
@@ -1360,9 +1376,39 @@ legend {
 }
 
 .routine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* the whole card opens the routine; held, it is dragged to another place */
+.routine-list .routine-card {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.routine-list .routine-card .card-header {
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.routine-list .routine-card .card-header h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-list .routine-card.dragging {
+  position: relative;
+  z-index: 4;
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.18);
+}
+
+.routine-list .routine-card.making-room {
+  transition: transform 0.15s ease;
 }
 
 .routine-card h2 {
@@ -2008,16 +2054,9 @@ textarea {
   height: 20px;
 }
 
-.routine-card-footer {
-  display: flex;
-  justify-content: flex-end;
-  margin: -6px -10px -10px 0;
-}
-
-.routine-card-footer .icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.routine-chevron {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 /* very narrow phones (320 px): keep the rest bar's buttons on screen */
@@ -3284,15 +3323,24 @@ textarea {
   margin-bottom: 0;
 }
 
+/* joining two exercises: a quiet text link with a chain, between their cards */
 .superset-link {
   align-self: center;
-  margin: 4px 0;
-  padding: 6px 12px;
-  border: 1px dashed var(--border);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0;
+  padding: 6px 10px;
+  border: 1px dashed transparent;
   border-radius: 999px;
   background: none;
   font-size: 12px;
   color: var(--muted);
+}
+
+.superset-link .button-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .superset-link.linked {
@@ -4097,6 +4145,31 @@ textarea {
   margin: 0;
 }
 
+/* a superset's exercise in one line under its name: its record and a way to beat it */
+.superset-member .member-past {
+  margin: 0 0 0 34px;
+}
+
+.member-hint .button-icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+
+/* in the round under way, each exercise's name over its rows */
+.sets.rounds .member-caption td {
+  max-width: 0;
+  padding: 6px 0 0;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .superset-member-head {
   display: flex;
   align-items: center;
@@ -4150,70 +4223,60 @@ textarea {
   vertical-align: middle;
 }
 
-/* in a superset an exercise only leaves it (in the accent, as a text action like "Remove") */
-/* Swap an exercise (the machine is taken): a plain word, like Remove, so the name keeps its room */
-/* an exercise's Swap above its Remove, right-aligned, so a long name keeps the card's width */
-.exercise-actions {
-  flex: none;
+/* an exercise's Swap and Remove: two small text links at the foot of its card (under the name in
+   a superset), away from the fold button */
+.card-foot {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-}
-
-/* in a superset, each exercise's Swap and Remove line up with a card's of its own, which leave room
-   for the fold button at its right (40px, less its -4px margin, plus the header's 4px gap) */
-.superset-member-head .exercise-actions {
-  margin-right: 40px;
-}
-
-/* a folded card: the two icons side by side, small, so it stays low */
-.exercise-actions.compact {
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0;
+  justify-content: flex-start;
+  column-gap: 18px;
+  margin-top: 6px;
 }
 
-.card-action {
-  min-width: 36px;
-  min-height: 36px;
-  display: inline-flex;
+.card-foot .collapsed-summary {
+  margin: 0;
+}
+
+.exercise-tools {
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 14px;
+}
+
+.superset-member .exercise-tools {
+  margin: 0 0 2px 34px;
+}
+
+.link-button.exercise-tool {
+  min-height: 32px;
+  text-decoration: none;
+  font-size: 13px;
   color: var(--accent);
 }
 
-.card-action.danger-text {
+/* a superset's Separate: on the right, apart from Swap and Remove */
+.superset-card .exercise-tools {
+  flex: 1 0 100%;
+}
+
+.link-button.exercise-tool.superset-split {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.link-button.exercise-tool.danger-text {
   color: var(--danger);
 }
 
-/* the icons one under the other, on the left */
-.exercise-actions .button.small {
-  min-height: 30px;
-  padding: 4px 6px;
-}
-
-.exercise-actions .button {
-  display: flex;
-  justify-content: flex-start;
-  text-align: left;
-}
-
-.button.swap-exercise {
-  flex: none;
-  padding: 4px 6px;
-  background: none;
-  border-color: transparent;
-  color: var(--accent);
+.exercise-tool .button-icon {
+  width: 15px;
+  height: 15px;
 }
 
 /* in the swap list, an exercise already in the workout: shaded, and still a choice */
 .list-row.in-workout {
   opacity: 0.55;
-}
-
-.superset-member-head .button.swap-exercise {
-  font-size: 13px;
 }
 
 /* signing out (keep or remove the data) and another account's data on the phone */
@@ -4275,6 +4338,8 @@ textarea {
 
 .card.workout-help {
   gap: 8px;
+  /* scrolled to from its button: clear the sticky header, as measured */
+  scroll-margin-top: calc(var(--header-h, calc(env(safe-area-inset-top) + 64px)) + 8px);
   background: var(--accent-soft);
 }
 

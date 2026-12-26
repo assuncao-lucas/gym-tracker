@@ -100,3 +100,25 @@ test('a routine is created, started and logged', async ({ phone }) => {
   await phone.finishWorkout()
   await expect(phone.cards).toContainText(/Séries: 1 · Volume: 600\skg/)
 })
+
+test('routines are put in another order by their handle, and keep it', async ({ phone }) => {
+  const { page } = phone
+  await phone.tab('Treino')
+  for (const name of ['Treino A', 'Treino B']) {
+    await phone.button(/Nova rotina/).click()
+    await page.getByRole('dialog').getByRole('textbox').first().fill(name)
+    await page.getByRole('dialog').getByRole('button', { name: '+ Exercícios' }).click()
+    const picker = page.getByRole('dialog', { name: 'Adicionar exercícios' })
+    await picker.getByRole('button', { name: 'Supino reto com barra', exact: true }).click()
+    await picker.getByRole('button', { name: /^Adicionar/ }).last().click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Salvar', exact: true }).last().click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  const names = page.locator('.routine-list .routine-card h2 .link-button')
+  await expect(names).toHaveText([/Treino A/, /Treino B/])
+  await page.getByRole('button', { name: /^Mover Treino A/ }).press('ArrowDown')
+  await expect(names).toHaveText([/Treino B/, /Treino A/])
+  await page.reload()
+  await phone.tab('Treino')
+  await expect(names).toHaveText([/Treino B/, /Treino A/])
+})

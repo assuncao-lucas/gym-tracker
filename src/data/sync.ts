@@ -40,6 +40,14 @@ const pageSize = (table: SyncTable) => (table === 'rides' ? RIDES_PAGE_SIZE : PA
 /** Pulls re-read this much before the saved cursor, for transactions that commit out of order. */
 const CURSOR_OVERLAP_MS = 60_000
 
+/**
+ * Pulled in this order (pushes keep the server's, SYNC_TABLE_NAMES): what names things first, so a
+ * phone just signed in shows each workout under its routine and the day's rides as done, not
+ * "Free workout" and cardio to do while the sets (the biggest table) are still coming. A workout's
+ * exercises come before the workout: it shows up already knowing its routine.
+ */
+const PULL_ORDER: readonly SyncTable[] = ['exercises', 'routines', 'workoutExercises', 'workouts', 'rides', 'sets']
+
 type AnyRecord = SyncedRecords[SyncTable] & { [PENDING]?: number }
 
 export type SyncResult = 'synced' | 'otherAccount'
@@ -75,7 +83,7 @@ export class SyncEngine {
       await this.markAllPending()
       pull = true
     }
-    if (pull) for (const table of SYNC_TABLE_NAMES) await this.pullTable(table)
+    if (pull) for (const table of PULL_ORDER) await this.pullTable(table)
     for (const table of SYNC_TABLE_NAMES) await this.pushTable(table)
     if (first) await this.setState('owner', this.userId)
     if (this.email && (await this.state<string>('ownerEmail')) !== this.email) await this.setState('ownerEmail', this.email)

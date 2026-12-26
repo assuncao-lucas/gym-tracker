@@ -68,11 +68,11 @@ export function ExercisesScreen() {
                 </button>
                 {!e.archived && !inWorkout.has(e.id) && (
                   <button
-                    className="icon-button add-button"
+                    className="button small add-button"
                     aria-label={`${t('exercises.addToWorkout')}: ${prefs.exName(e)}`}
                     onClick={() => void addToWorkout(e.id)}
                   >
-                    +
+                    + {t('exercises.addShort')}
                   </button>
                 )}
               </li>

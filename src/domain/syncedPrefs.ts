@@ -5,6 +5,9 @@
 /** The days cardio is planned for (see ui/cardioPlan.ts). */
 export const CARDIO_PLAN_KEY = 'gym-tracker.cardioPlan'
 
+/** The routines' order in the Workout tab, as dragged (see ui/routineOrder.ts). */
+export const ROUTINE_ORDER_KEY = 'gym-tracker.routineOrder'
+
 /** The settings that travel with the account (not this phone's backup date, tour or notices). */
 export const SYNCED_PREF_KEYS = [
   'gym-tracker.lang',
@@ -19,6 +22,7 @@ export const SYNCED_PREF_KEYS = [
   CARDIO_PLAN_KEY,
   // the first day of the week, chosen in the week plan (see ui/weekStart.ts)
   'gym-tracker.weekFromSunday',
+  ROUTINE_ORDER_KEY,
 ] as const
 
 /** When this phone's settings last changed, and which account they were last synced with. */
@@ -123,8 +127,8 @@ export function markPrefsChanged() {
   window.dispatchEvent(new Event(PREFS_CHANGED_EVENT))
 }
 
-/** The week plan's part of the settings: the cardio days and the first day of the week. */
-export const PLAN_PREF_KEYS = [CARDIO_PLAN_KEY, 'gym-tracker.weekFromSunday'] as const
+/** The week plan's part of the settings (the cardio days, the first day of the week) and the routines' order. */
+export const PLAN_PREF_KEYS = [CARDIO_PLAN_KEY, 'gym-tracker.weekFromSunday', ROUTINE_ORDER_KEY] as const
 
 /**
  * Signing out and removing this phone's data: the week plan goes with the routines, though it is
