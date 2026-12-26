@@ -21,6 +21,7 @@ import { MergeIcon, PencilIcon } from '../ui/icons'
 import { LoadEstimate } from '../ui/LoadEstimate'
 import { useExercisesInWorkout } from '../ui/useExercisesInWorkout'
 import { useToast } from '../ui/useToast'
+import { guardNewWorkout } from '../ui/accountGate'
 import { useNav } from '../nav'
 
 const RANGES = ['3m', '6m', '1y', 'all'] as const
@@ -101,6 +102,7 @@ export function ExerciseProgressScreen({
   const helpKey = metric === 'e1rm' ? 'progress.e1rmHelp' : metric === 'topWeight' ? 'progress.topWeightHelp' : metric === 'bestSet' ? 'progress.bestSetHelp' : 'progress.volumeHelp'
 
   const addToWorkout = async () => {
+    if (!(await guardNewWorkout())) return
     await repo.addExerciseToActiveWorkout(exercise.id)
     setToast(t('exercises.addedToWorkout'))
   }

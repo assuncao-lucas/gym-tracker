@@ -9,6 +9,7 @@ import { CardioCat } from '../ui/Cat'
 import { rideClock } from '../ui/rideClock'
 import { RideSummary } from '../ui/RideSummary'
 import { Speed } from '../ui/Speed'
+import { guardStart } from '../ui/accountGate'
 
 const KIND_KEY = 'gym-tracker.cardioKind'
 const PROTECT_KEY = 'gym-tracker.rideProtect'
@@ -65,7 +66,7 @@ function RideStart() {
         ))}
       </div>
       <CardioCat cat={cat} kind={kind} className="ride-cat" />
-      <button className="button primary large" onClick={() => void startRide(kind, protect)}>
+      <button className="button primary large" onClick={() => guardStart() && void startRide(kind, protect)}>
         {t('ride.start')}
       </button>
       <label className="checkbox setting-check">

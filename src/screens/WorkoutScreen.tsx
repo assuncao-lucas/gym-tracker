@@ -30,6 +30,7 @@ import { TodayHeading, TodayRows } from '../ui/TodayRows'
 import { useTodayPlan } from '../ui/useTodayPlan'
 import { RecordLines, UpArrow } from '../ui/RecordLines'
 import { RoutineEditor, type RoutineDraft } from '../ui/RoutineEditor'
+import { guardStart } from '../ui/accountGate'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -59,7 +60,10 @@ export function WorkoutScreen() {
 function NoWorkout() {
   const prefs = usePrefs()
   const { t } = prefs
-  const startRoutine = (id: string) => void startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
+  // without an account, only the first one: then it asks for one
+  const startRoutine = (id: string) => {
+    if (guardStart()) void startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
+  }
   const hasRoutines = useLiveQuery(async () => (await repo.listRoutines()).length > 0, [], false)
   return (
     <div className="no-workout">
@@ -77,7 +81,7 @@ function NoWorkout() {
             📋 {t('workout.pickRoutine')}
           </button>
         )}
-        <button className="button" onClick={() => void repo.startWorkout()}>
+        <button className="button" onClick={() => guardStart() && void repo.startWorkout()}>
           🏋️ {t('firstSteps.free')}
         </button>
       </div>

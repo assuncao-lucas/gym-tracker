@@ -23,6 +23,7 @@ import { TOUR_DONE_KEY, TourContext } from './tourContext'
 import { takeUpdateResult } from './update'
 import { CrashBoundary } from './ui/CrashBoundary'
 import { DialogHost } from './ui/DialogHost'
+import { AccountGateHost } from './ui/AccountGateSheet'
 import { setHeaderSlot } from './ui/headerSlot'
 
 const TABS = [
@@ -169,6 +170,7 @@ export default function App() {
       {touring && <Tour onDone={endTour} />}
       <TermsGate />
       <RestPushOffer touring={touring} />
+      <AccountGateHost />
       <DialogHost />
       </TourContext.Provider>
     </NavContext.Provider>

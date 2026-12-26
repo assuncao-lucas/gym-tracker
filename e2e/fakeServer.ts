@@ -12,6 +12,8 @@ type Row = Record<string, unknown> & { id: string; updated_at: number; server_up
 export class FakeServer {
   readonly email = 'e2e@example.com'
   password = 'Uma-senha-123'
+  /** The account's sign-up, as the owner left it. */
+  status: 'approved' | 'pending' | 'rejected' = 'approved'
   offline = false
   readonly unknown: string[] = []
   /** The scope of each sign-out asked for ('local', 'others' or 'global'). */
@@ -70,7 +72,7 @@ export class FakeServer {
       this.signOuts.push(url.searchParams.get('scope') ?? 'global')
       return route.fulfill({ status: 204, headers })
     }
-    if (path === '/rest/v1/profiles') return this.single(reply, request.headers().accept, { status: 'approved', is_admin: false, terms_version: TERMS_VERSION })
+    if (path === '/rest/v1/profiles') return this.single(reply, request.headers().accept, { status: this.status, is_admin: false, terms_version: TERMS_VERSION })
 
 
     const table = /^\/rest\/v1\/(exercises|workouts|workout_exercises|sets|routines|rides)$/.exec(path)?.[1]

@@ -42,6 +42,19 @@ test('cardio in the week plan: done by any ride or run, and kept with the accoun
   await expect(card).toContainText('Programados: 1 | Feitos: 1')
   await expect(card).toContainText('Tudo feito por hoje!')
   await expect(page.locator('.week-progress')).toContainText('cárdio: 1 de 1')
+
+  // signing out and removing the phone's data takes the plan too; the account keeps it
+  await other.page.getByRole('dialog', { name: 'Programação da semana' }).getByRole('button', { name: 'Fechar', exact: true }).last().click()
+  await other.tab('Ajustes')
+  await other.button('Sair').click()
+  await other.page.getByRole('dialog').getByRole('button', { name: /Sair e apagar deste celular/ }).click()
+  await other.tab('Início')
+  await expect(other.page.getByRole('button', { name: 'Iniciar Cárdio' })).toHaveCount(0)
+  await expect(other.button('📅 Programação da semana')).toHaveCount(0)
+  expect(await other.page.evaluate(() => [localStorage.getItem('gym-tracker.cardioPlan'), localStorage.getItem('gym-tracker.weekFromSunday')])).toEqual([null, null])
+  await other.signIn(server)
+  await other.tab('Início')
+  await expect(other.page.getByRole('button', { name: 'Iniciar Cárdio' })).toBeVisible()
 })
 
 for (const { name, icon, kind } of [

@@ -10,6 +10,7 @@ import {
 } from './accountContext'
 import { supabase } from './data/supabase'
 import { TERMS_VERSION } from './i18n/terms'
+import { setAccountRequested } from './ui/accountGate'
 
 function toUser(session: Session): AccountUser {
   return { id: session.user.id, email: session.user.email ?? '' }
@@ -65,6 +66,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const outcome: AccountNotice = data?.status === 'rejected' ? 'rejected' : 'pending'
       await supabase.auth.signOut({ scope: 'local' })
       setNotice(outcome)
+      // waiting for approval, the app keeps working on this phone; turned away, it asks again
+      setAccountRequested(outcome === 'pending')
       return outcome
     }
     admitted.current = session.user.id
@@ -111,7 +114,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           options: { data: { terms_version: TERMS_VERSION } },
         })
         if (error) return accountError(error)
-        if (!data.session) return 'confirm'
+        if (!data.session) {
+          setAccountRequested(true)
+          return 'confirm'
+        }
         const outcome = await admit(data.session)
         return outcome === 'pending' || outcome === 'rejected' ? outcome : null
       },

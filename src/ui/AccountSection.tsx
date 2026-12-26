@@ -17,12 +17,11 @@ export function AccountSection() {
   const sync = useSync()
   // Coming from the start screen's "Create an account" card: open on the sign-up form, scrolled into view.
   const [requested] = useState(takeSignUpRequest)
-  const [mode, setMode] = useState<'signIn' | 'signUp'>(requested ? 'signUp' : 'signIn')
+  const [mode, setMode] = useState<'signIn' | 'signUp'>(requested ?? 'signIn')
   const form = useRef<HTMLElement>(null)
-  const signedOut = account.available && account.user === null && !account.termsNeeded
   useEffect(() => {
-    if (requested && signedOut) form.current?.scrollIntoView({ block: 'start' })
-  }, [requested, signedOut])
+    if (requested) form.current?.scrollIntoView({ block: 'start' })
+  }, [requested, account.user, account.termsNeeded])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -49,7 +48,7 @@ export function AccountSection() {
   // Signed in on older terms: nothing syncs until they are accepted.
   if (account.termsNeeded) {
     return (
-      <section className="account">
+      <section className="account" ref={form}>
         {reading && <TermsPrompt onClose={() => setReading(false)} />}
         <h3>{t('account.title')}</h3>
         <p>{t('account.signedInAs', { email: account.termsNeeded.email })}</p>
@@ -72,7 +71,7 @@ export function AccountSection() {
   if (account.user) {
     return (
       <>
-      <section className="account">
+      <section className="account" ref={form}>
         <h3>{t('account.title')}</h3>
         <p>{t('account.signedInAs', { email: account.user.email })}</p>
         <SyncStatusLine />

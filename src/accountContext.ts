@@ -102,16 +102,19 @@ export function useAccount(): Account {
   return account
 }
 
-let signUpRequested = false
+let formRequested: 'signUp' | 'signIn' | null = null
 
-/** The start screen's "Create an account" card: Settings then opens on the sign-up form. */
-export function requestSignUp(): void {
-  signUpRequested = true
+/**
+ * A "Create an account" (or "Sign in") button outside Settings: Settings then opens on that form,
+ * scrolled into view.
+ */
+export function requestSignUp(mode: 'signUp' | 'signIn' = 'signUp'): void {
+  formRequested = mode
 }
 
 /** Reads the request once (Settings → Account), so a later visit opens as usual. */
-export function takeSignUpRequest(): boolean {
-  const requested = signUpRequested
-  signUpRequested = false
+export function takeSignUpRequest(): 'signUp' | 'signIn' | null {
+  const requested = formRequested
+  formRequested = null
   return requested
 }

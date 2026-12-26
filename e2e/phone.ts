@@ -154,8 +154,11 @@ export class Phone {
 
 interface Fixtures {
   server: FakeServer
-  /** Another phone, with nothing on it, talking to the same server. */
-  newPhone(): Promise<Phone>
+  /**
+   * Another phone, with nothing on it, talking to the same server. Without an account the app
+   * allows one workout; the tests may do more (as after a sign-up sent), unless `gate` is set.
+   */
+  newPhone(options?: { gate?: boolean }): Promise<Phone>
   phone: Phone
 }
 
@@ -168,12 +171,13 @@ export const test = base.extend<Fixtures>({
   newPhone: async ({ browser, contextOptions, server }, provide) => {
     const contexts: BrowserContext[] = []
     const phones: Phone[] = []
-    await provide(async () => {
+    await provide(async ({ gate = false } = {}) => {
       const context = await (browser as Browser).newContext(contextOptions)
       contexts.push(context)
       await server.connect(context)
       // the guided tour opens by itself on a new phone
       await context.addInitScript(() => localStorage.setItem('gym-tracker.tourDone', '1'))
+      if (!gate) await context.addInitScript(() => localStorage.setItem('gym-tracker.accountRequested', '1'))
       const phone = new Phone(await context.newPage())
       phones.push(phone)
       await phone.open()

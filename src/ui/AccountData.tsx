@@ -6,6 +6,7 @@ import { clearLocalData } from '../data/sync'
 import { repo } from '../data/instance'
 import { askConfirm } from '../dialog'
 import { maskEmail } from '../domain/email'
+import { clearPlanPrefs } from '../domain/syncedPrefs'
 import { usePrefs } from '../prefsContext'
 import { useRestTimer } from '../restTimerContext'
 import { useSync } from '../syncContext'
@@ -46,6 +47,7 @@ export function SignOutSheet({ onClose }: { onClose(): void }) {
     if (erase) {
       timer.stop()
       await clearLocalData(repo.db)
+      clearPlanPrefs()
     }
     onClose()
   }

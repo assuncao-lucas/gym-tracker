@@ -116,3 +116,17 @@ export function ChevronIcon({ open, className = 'chevron' }: { open: boolean; cl
     </svg>
   )
 }
+
+/**
+ * The account: a cat's head, as a line icon in the theme's colour. Filled once signed in, so the
+ * start screen shows at a glance whether the workouts are kept in the cloud.
+ */
+export function AccountIcon({ signedIn }: { signedIn: boolean }) {
+  return (
+    <svg className="account-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4.6 11.2 5 3.6l4.6 3.6a8.6 8.6 0 0 1 4.8 0L19 3.6l.4 7.6c.5 5.2-3 8.8-7.4 8.8s-7.9-3.6-7.4-8.8Z" fill={signedIn ? 'currentColor' : 'none'} />
+      <circle cx="9.2" cy="12.6" r=".6" fill={signedIn ? 'var(--surface)' : 'currentColor'} stroke={signedIn ? 'var(--surface)' : 'currentColor'} />
+      <circle cx="14.8" cy="12.6" r=".6" fill={signedIn ? 'var(--surface)' : 'currentColor'} stroke={signedIn ? 'var(--surface)' : 'currentColor'} />
+    </svg>
+  )
+}

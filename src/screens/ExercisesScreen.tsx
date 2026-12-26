@@ -9,6 +9,7 @@ import { groupByMuscle, matchesSearch, nameFromSearch } from '../ui/exerciseList
 import { useExercisesInWorkout } from '../ui/useExercisesInWorkout'
 import { useToast } from '../ui/useToast'
 import { RoutineChips } from '../ui/RoutineChips'
+import { guardNewWorkout } from '../ui/accountGate'
 import type { MuscleGroup } from '../domain/types'
 
 export function ExercisesScreen() {
@@ -23,6 +24,7 @@ export function ExercisesScreen() {
   const [toast, setToast] = useToast()
 
   const addToWorkout = async (id: string) => {
+    if (!(await guardNewWorkout())) return
     await repo.addExerciseToActiveWorkout(id)
     setToast(t('exercises.addedToWorkout'))
   }

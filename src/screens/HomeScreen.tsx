@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { requestSignUp, useAccount } from '../accountContext'
 import { repo } from '../data/instance'
 import { workoutsNeedingBackup } from '../domain/backup'
@@ -10,9 +11,13 @@ import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { useSync } from '../syncContext'
 import { Cat } from '../ui/Cat'
+import { useHeaderSlot } from '../ui/headerSlot'
+import { AccountIcon } from '../ui/icons'
 import { correctedText, parseCorrection } from '../ui/correction'
 import { HeroNotes } from '../ui/HeroNotes'
 import { InstallNotice } from '../ui/InstallGuide'
+import { AccountNudge } from '../ui/AccountGateSheet'
+import { guardStart } from '../ui/accountGate'
 import { useRoutineSheets } from '../ui/routineSheets'
 import { showRoutinesNext } from '../ui/catalogScroll'
 import { startRoutineFolded } from '../ui/collapsed'
@@ -99,9 +104,12 @@ export function HomeScreen() {
   const cardioPlan = useCardioPlan()
   const anyRide = useLiveQuery(async () => (await repo.db.rides.limit(1).count()) > 0, [], false)
   // a workout started here opens in the Workout tab
-  const begin = (start: Promise<unknown>) => void start.then(() => nav.openTab('workout'))
-  const startRoutine = (id: string) => begin(startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit)))
-  const startFree = () => begin(repo.startWorkout())
+  // (without an account, only the first one: then it asks for one)
+  const begin = (start: () => Promise<unknown>) => {
+    if (guardStart()) void start().then(() => nav.openTab('workout'))
+  }
+  const startRoutine = (id: string) => begin(() => startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit)))
+  const startFree = () => begin(() => repo.startWorkout())
   // a workout running takes no other start (it would load into it)
   const sheets = useRoutineSheets(routines, exerciseById, active === null ? startRoutine : undefined)
   const intro = useIntro()
@@ -110,8 +118,10 @@ export function HomeScreen() {
 
   return (
     <div className="start-screen">
+      <AccountButton />
       <UpdateNotice tab="home" />
       <BackupReminder />
+      <AccountNudge />
       <InstallNotice />
       <div className={intro ? 'hero' : 'hero no-intro'}>
         <div className="hero-art">
@@ -171,6 +181,33 @@ export function HomeScreen() {
       {planning && <WeekPlanner routines={routines} onOpen={sheets.open} onClose={() => setPlanning(false)} />}
       {sheets.sheets}
     </div>
+  )
+}
+
+/**
+ * In the title bar, as in many apps: "Sign in" with the cat while signed out, the cat as an avatar
+ * once signed in; either opens Settings → Account (the sign-in form when signed out).
+ */
+function AccountButton() {
+  const { t } = usePrefs()
+  const account = useAccount()
+  const nav = useNav()
+  const slot = useHeaderSlot()
+  if (!slot || !account.available) return null
+  const signedIn = Boolean(account.user || account.termsNeeded)
+  return createPortal(
+    <button
+      className={signedIn ? 'account-button avatar' : 'account-button'}
+      aria-label={signedIn ? t('account.title') : undefined}
+      onClick={() => {
+        requestSignUp('signIn')
+        nav.openTab('settings')
+      }}
+    >
+      <AccountIcon signedIn={signedIn} />
+      {!signedIn && t('account.signIn')}
+    </button>,
+    slot,
   )
 }
 

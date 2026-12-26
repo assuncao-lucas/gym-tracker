@@ -122,3 +122,17 @@ export function markPrefsChanged() {
   localStorage.setItem(PREFS_UPDATED_KEY, String(Date.now()))
   window.dispatchEvent(new Event(PREFS_CHANGED_EVENT))
 }
+
+/** The week plan's part of the settings: the cardio days and the first day of the week. */
+export const PLAN_PREF_KEYS = [CARDIO_PLAN_KEY, 'gym-tracker.weekFromSunday'] as const
+
+/**
+ * Signing out and removing this phone's data: the week plan goes with the routines, though it is
+ * kept among the settings. Only here: the account keeps its own, and as this phone no longer
+ * belongs to it, the next sign-in takes the account's settings whole.
+ */
+export function clearPlanPrefs(storage: Pick<Storage, 'removeItem'> = localStorage) {
+  for (const key of PLAN_PREF_KEYS) storage.removeItem(key)
+  storage.removeItem(PREFS_ACCOUNT_KEY)
+  window.dispatchEvent(new Event(PREFS_PULLED_EVENT))
+}
