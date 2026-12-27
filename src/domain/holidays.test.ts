@@ -19,9 +19,9 @@ describe('holidays', () => {
   })
 
   it('knows the other holidays, moving ones included, but shows only drawn costumes', () => {
-    expect(holidayOn(d(2026, 12, 31))?.costume).toBe('partyHat')
-    expect(holidayOn(d(2027, 1, 1))?.costume).toBe('partyHat')
-    expect(holidayOn(d(2027, 1, 2))).toBeUndefined()
+    expect(holidayOn(d(2026, 12, 31))?.costume).toBe('tiara')
+    expect(holidayOn(d(2027, 1, 2))?.costume).toBe('tiara')
+    expect(holidayOn(d(2027, 1, 3))).toBeUndefined()
     // Carnival 2027: Saturday Feb 6 to Tuesday Feb 9 (Easter on Mar 28)
     expect(holidayOn(d(2027, 2, 6))?.costume).toBe('carnivalMask')
     expect(holidayOn(d(2027, 2, 9))?.costume).toBe('carnivalMask')
@@ -30,5 +30,13 @@ describe('holidays', () => {
     expect(holidayOn(d(2027, 6, 24))?.costume).toBe('strawHat')
     expect(holidayOn(d(2027, 10, 31))?.costume).toBe('witchHat')
     expect(costumeOn(d(2027, 6, 24))).toBeUndefined()
+  })
+
+  it('dresses the cats for New Year from Dec 30 to Jan 2', () => {
+    expect(costumeOn(d(2026, 12, 29, 23))).toBeUndefined()
+    expect(costumeOn(d(2026, 12, 30, 0))).toBe('tiara')
+    expect(costumeOn(d(2027, 1, 1))).toBe('tiara')
+    expect(costumeOn(d(2027, 1, 2, 23))).toBe('tiara')
+    expect(costumeOn(d(2027, 1, 3, 0))).toBeUndefined()
   })
 })

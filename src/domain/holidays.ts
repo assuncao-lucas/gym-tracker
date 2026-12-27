@@ -1,11 +1,14 @@
 // The cats dress up on holidays: a table of dates (fixed, or computed from Easter), checked against
 // the phone's date, so each release carries the whole year. Plan: PLAN.md, "the cats dress up".
 
-/** What the cats wear. Only the drawn ones show (see DRAWN_COSTUMES); the others wait for their drawing. */
-export type Costume = 'santa' | 'partyHat' | 'carnivalMask' | 'bunnyEars' | 'strawHat' | 'witchHat'
+/**
+ * What the cats wear. Only the drawn ones show (see DRAWN_COSTUMES); the others wait for their drawing.
+ * `birthdayHat` is drawn but on no holiday: kept for the person's birthday, once an account can have one.
+ */
+export type Costume = 'santa' | 'tiara' | 'topHat' | 'birthdayHat' | 'carnivalMask' | 'bunnyEars' | 'strawHat' | 'witchHat'
 
 /** The costumes already drawn (ui/Cat.tsx). */
-export const DRAWN_COSTUMES: ReadonlySet<Costume> = new Set<Costume>(['santa'])
+export const DRAWN_COSTUMES: ReadonlySet<Costume> = new Set<Costume>(['santa', 'tiara'])
 
 export interface Holiday {
   costume: Costume
@@ -36,7 +39,7 @@ export function easter(year: number): Date {
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date)
 const plusDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 
-/** The holidays of a year, in order (New Year's starts on Dec 31 and ends on Jan 1 of the next). */
+/** The holidays of a year, in order (New Year's starts on Dec 30 and ends on Jan 2 of the next). */
 export function holidaysOf(year: number): Holiday[] {
   const sunday = easter(year)
   return [
@@ -48,14 +51,14 @@ export function holidaysOf(year: number): Holiday[] {
     { costume: 'strawHat', from: day(year, 6, 13), to: day(year, 6, 29) },
     { costume: 'witchHat', from: day(year, 10, 29), to: day(year, 10, 31) },
     { costume: 'santa', from: day(year, 12, 18), to: day(year, 12, 26) },
-    { costume: 'partyHat', from: day(year, 12, 31), to: day(year + 1, 1, 1) },
+    { costume: 'tiara', from: day(year, 12, 30), to: day(year + 1, 1, 2) },
   ]
 }
 
 /** The holiday on a date, if any (also one not drawn yet). */
 export function holidayOn(date: Date): Holiday | undefined {
   const today = day(date.getFullYear(), date.getMonth() + 1, date.getDate())
-  // last year's New Year's ends on Jan 1
+  // last year's New Year's ends on Jan 2
   return [...holidaysOf(date.getFullYear() - 1), ...holidaysOf(date.getFullYear())].find((h) => h.from <= today && today <= h.to)
 }
 

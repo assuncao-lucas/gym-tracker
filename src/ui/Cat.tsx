@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode, type SVGProps } from 'react'
 import type { CatId } from '../cats'
 import { SNACK } from './snack'
 import { costumeOn, type Costume as CostumeName } from '../domain/holidays'
@@ -342,6 +342,11 @@ interface Props {
   pickUp?: number
   /** Lifting: press once and hold the dumbbells up, instead of pressing over and over. */
   once?: boolean
+  /**
+   * New Year: the champagne in its ice bucket on the floor beside the cat. Off where the scene
+   * has one bucket for all its cats (the podium, see ChampagneBucket).
+   */
+  bucket?: boolean
   /** Lifting: press one arm at a time (alternating dumbbell press), half a press apart. */
   alternate?: boolean
   /** Lifting: start pressing this many seconds later, so cats side by side are not in step. */
@@ -448,9 +453,404 @@ function Snow({ box: [bx, by, bw, bh], still }: { box: readonly [number, number,
   )
 }
 
+/**
+ * A party hat for a birthday (see domain/holidays), drawn for the upright head (centre 60,42): a golden
+ * cone between the ears, a little tilted, with pink and teal stripes and a few dots, a silver fringe
+ * at its rim and a burst of streamers at its tip. Narrow, so the ears stay out.
+ */
+function PartyHat() {
+  const clip = useId()
+  const cone = 'M52 27.6 L60.5 9.5 L69 27.6 Q60.5 30.2 52 27.6 Z'
+  // the streamers at the tip: angle (degrees from straight up), length and colour
+  const streamers: readonly (readonly [number, number, string])[] = [
+    [-70, 2.6, '#ef5b8c'], [-35, 3.2, '#2bb3a3'], [0, 3.4, '#7c6cf0'], [35, 3.2, '#ef5b8c'], [70, 2.6, '#2bb3a3'], [-52, 2.3, '#f6c343'], [52, 2.3, '#f6c343'],
+  ]
+  return (
+    <g transform="rotate(9 60.5 27.6)">
+      <clipPath id={clip}>
+        <path d={cone} />
+      </clipPath>
+      <path d={cone} fill="#f6c343" />
+      <g clipPath={`url(#${clip})`}>
+        {/* stripes going round the cone, and a shade down its far side */}
+        <path d="M44 27.4 L77 19.6 L77 22.8 L44 30.6 Z M44 15.6 L77 7.8 L77 11 L44 18.8 Z" fill="#ef5b8c" />
+        <path d="M44 21.5 L77 13.7 L77 16.9 L44 24.7 Z" fill="#2bb3a3" />
+        <path d="M60.5 9.5 L69 27.6 Q66 29.3 62.5 29.5 Z" fill="#000" opacity="0.12" />
+        {[[56.8, 22.6], [63.4, 26], [59.8, 17.2], [62.4, 20.4]].map(([x, y]) => (
+          <circle key={`${x}`} cx={x} cy={y} r="0.75" fill="#fff" opacity="0.9" />
+        ))}
+      </g>
+      <path d={cone} fill="none" stroke="#c48d12" strokeWidth="0.9" strokeLinejoin="round" />
+      {/* the silver fringe along the rim */}
+      <path
+        d="M51.8 27.6 Q60.5 30.6 69.2 27.6"
+        fill="none"
+        stroke="#d5dbe4"
+        strokeWidth="2.2"
+        strokeDasharray="0.9 0.7"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      {/* the streamers bursting from the tip */}
+      {streamers.map(([angle, length, colour]) => (
+        <path key={angle} d={`M60.5 9.5 v${-length}`} transform={`rotate(${angle} 60.5 9.5)`} stroke={colour} strokeWidth="1.2" strokeLinecap="round" />
+      ))}
+      <circle cx="60.5" cy="9.5" r="1.3" fill="#f6c343" stroke="#c48d12" strokeWidth="0.6" />
+    </g>
+  )
+}
+
+// the confetti's colours, in turn
+const CONFETTI = ['#ef5b8c', '#2bb3a3', '#f6c343', '#7c6cf0', '#ff8a3d']
+
+/**
+ * Confetti falling slowly behind the cat, over the box [x, y, w, h] of the drawing: little coloured
+ * strips spinning as they drift down (the snowflakes' places and pace). Still, spread over the box,
+ * when motion is reduced.
+ */
+function Confetti({ box: [bx, by, bw, bh], still }: { box: readonly [number, number, number, number]; still: boolean }) {
+  return (
+    <g aria-hidden="true">
+      {FLAKES.map(([fx, size, dur, start], i) => {
+        const x = bx + fx * bw
+        const w = size * 1.5
+        const h = size * 0.75
+        const piece = (spin?: ReactNode) => (
+          <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="0.3" fill={CONFETTI[i % CONFETTI.length]} transform={`rotate(${(i * 47) % 180})`}>
+            {spin}
+          </rect>
+        )
+        if (still) return <g key={i} transform={`translate(${x} ${by + 4 + start * (bh - 8)})`}>{piece()}</g>
+        const sway = i % 2 ? 3 : -3
+        const turn = i % 2 ? 360 : -360
+        return (
+          <g key={i} transform={`translate(${x} ${by - 4})`}>
+            <g>
+              <animateTransform attributeName="transform" type="translate" values={`0 0;${sway} ${(bh + 8) / 2};0 ${bh + 8}`} dur={`${dur}s`} begin={`${-start * dur}s`} repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.85;1" dur={`${dur}s`} begin={`${-start * dur}s`} repeatCount="indefinite" />
+              {piece(
+                <animateTransform attributeName="transform" type="rotate" from={(i * 47) % 180} to={((i * 47) % 180) + turn} dur={`${2 + (i % 3)}s`} repeatCount="indefinite" />,
+              )}
+            </g>
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+const GOLD = '#e9b949'
+const GOLD_DARK = '#b07f17'
+
+/** A five-pointed star, centred on 0,0, of outer radius r. */
+const starPath = (r: number) =>
+  Array.from({ length: 10 }, (_, i) => {
+    const a = (Math.PI / 5) * i - Math.PI / 2
+    const radius = i % 2 ? r * 0.45 : r
+    return `${i ? 'L' : 'M'}${(Math.cos(a) * radius).toFixed(2)} ${(Math.sin(a) * radius).toFixed(2)}`
+  }).join(' ') + ' Z'
+
+/**
+ * A thin golden tiara for New Year (see domain/holidays), drawn for the upright head (centre 60,42):
+ * a band over the top of the head, between the ears, with three small gems and a star standing in
+ * the middle. Low, clear of the dumbbells.
+ */
+function Tiara() {
+  return (
+    <g>
+      <path d="M46.5 30.5 Q60 22 73.5 30.5" fill="none" stroke={GOLD_DARK} strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M46.5 30.5 Q60 22 73.5 30.5" fill="none" stroke={GOLD} strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M50 27.4 Q60 22.4 70 27.4" fill="none" stroke="#fff3c4" strokeWidth="0.5" strokeLinecap="round" opacity="0.8" />
+      {[
+        [52.4, 27.2],
+        [67.6, 27.2],
+      ].map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="1" fill="#f7f3ea" stroke={GOLD_DARK} strokeWidth="0.4" />
+      ))}
+      <path d="M60 26.2 v-2.6" stroke={GOLD_DARK} strokeWidth="1.1" strokeLinecap="round" />
+      <g transform="translate(60 20)">
+        <path d={starPath(3.6)} fill={GOLD} stroke={GOLD_DARK} strokeWidth="0.6" strokeLinejoin="round" />
+        <path d="M-1.2 -1.4 L0 -2.6" stroke="#fff3c4" strokeWidth="0.6" strokeLinecap="round" />
+      </g>
+    </g>
+  )
+}
+
+/**
+ * A small black top hat for New Year (see domain/holidays), drawn for the upright head (centre
+ * 60,42): tilted to one side between the ears, with a golden band and a sheen down the crown.
+ */
+function TopHat() {
+  return (
+    <g transform="rotate(-9 60 27)">
+      <path d="M53.6 12.6 L66.4 12.6 L65.6 25.6 L54.4 25.6 Z" fill="#262a33" stroke="#11141a" strokeWidth="0.8" strokeLinejoin="round" />
+      <ellipse cx="60" cy="12.6" rx="6.4" ry="1.4" fill="#343944" stroke="#11141a" strokeWidth="0.7" />
+      <path d="M54.2 21.8 L65.8 21.8 L65.6 24.4 L54.4 24.4 Z" fill={GOLD} stroke={GOLD_DARK} strokeWidth="0.4" />
+      <path d="M56 14.4 L56.6 21" stroke="#5b6270" strokeWidth="1" strokeLinecap="round" opacity="0.8" />
+      <ellipse cx="60" cy="26.4" rx="10.2" ry="2.1" fill="#262a33" stroke="#11141a" strokeWidth="0.8" />
+      <path d="M51.6 26 Q60 24.6 68.4 26" fill="none" stroke="#5b6270" strokeWidth="0.6" strokeLinecap="round" opacity="0.7" />
+    </g>
+  )
+}
+
+// the fireworks: where in the drawing (0..1, 0..1), size, the second each bursts in its loop, colour
+const SILVER = '#c3cbd8'
+const CHAMPAGNE = '#f1d27a'
+const BURSTS: readonly (readonly [x: number, y: number, r: number, at: number, colour: string])[] = [
+  [0.15, 0.18, 11, 0, GOLD], [0.85, 0.14, 10, 0.5, SILVER], [0.5, 0.05, 8, 1, CHAMPAGNE], [0.92, 0.48, 8, 1.5, GOLD],
+  [0.08, 0.5, 8.5, 2, SILVER], [0.3, 0.1, 7, 2.5, SILVER], [0.72, 0.3, 7.5, 3, GOLD], [0.2, 0.36, 6.5, 3.4, CHAMPAGNE],
+  [0.66, 0.06, 9, 3.9, GOLD], [0.95, 0.75, 6, 0.8, CHAMPAGNE], [0.05, 0.78, 6, 2.8, GOLD],
+]
+const BURST_S = 4.4
+
+/**
+ * Fireworks behind the cat, over the box [x, y, w, h] of the drawing: golden and silver bursts
+ * opening one after another and fading. Still bursts, half seen, when motion is reduced.
+ */
+function Fireworks({ box: [bx, by, bw, bh], still }: { box: readonly [number, number, number, number]; still: boolean }) {
+  return (
+    <g aria-hidden="true">
+      {BURSTS.map(([fx, fy, r, at, colour], i) => {
+        const rays = Array.from({ length: 12 }, (_, k) => {
+          const a = (Math.PI / 6) * k
+          const [c, s] = [Math.cos(a), Math.sin(a)]
+          return `M${(c * r * 0.35).toFixed(2)} ${(s * r * 0.35).toFixed(2)} L${(c * r).toFixed(2)} ${(s * r).toFixed(2)}`
+        }).join(' ')
+        const sparks = Array.from({ length: 12 }, (_, k) => {
+          const a = (Math.PI / 6) * k + Math.PI / 12
+          return [Math.cos(a) * r * 1.12, Math.sin(a) * r * 1.12]
+        })
+        const body = (
+          <>
+            <path d={rays} stroke={colour} strokeWidth="0.9" strokeLinecap="round" />
+            {sparks.map(([x, y], k) => (
+              <circle key={k} cx={x.toFixed(2)} cy={y.toFixed(2)} r="0.7" fill={colour} />
+            ))}
+            {/* an inner ring of sparks, and a flash in the middle */}
+            {sparks.map(([x, y], k) => (
+              <circle key={`i${k}`} cx={(x * 0.55).toFixed(2)} cy={(y * 0.55).toFixed(2)} r="0.45" fill="#fff8e1" />
+            ))}
+            <circle r={r * 0.12} fill="#fff8e1" />
+          </>
+        )
+        const at0 = `${-((BURST_S - at) % BURST_S)}s`
+        return (
+          <g key={i} transform={`translate(${bx + fx * bw} ${by + fy * bh})`}>
+            {still ? (
+              <g opacity="0.7">{body}</g>
+            ) : (
+              <g opacity="0">
+                <animateTransform attributeName="transform" type="scale" values="0.2;1;1.1;1.1" keyTimes="0;0.18;0.4;1" dur={`${BURST_S}s`} begin={at0} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0;1;0.9;0;0" keyTimes="0;0.08;0.25;0.5;1" dur={`${BURST_S}s`} begin={at0} repeatCount="indefinite" />
+                {body}
+              </g>
+            )}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+// the twinkles: where in the drawing (0..1, 0..1), size, and when each one shines in its loop
+const TWINKLES: readonly (readonly [x: number, y: number, r: number, at: number])[] = [
+  [0.14, 0.18, 2.6, 0], [0.86, 0.14, 2.2, 0.7], [0.92, 0.5, 1.8, 1.5], [0.08, 0.52, 2, 2.1], [0.66, 0.06, 1.6, 2.8], [0.3, 0.08, 1.5, 3.4], [0.78, 0.34, 1.4, 1.1],
+]
+const TWINKLE_S = 3.6
+
+/**
+ * Golden sparkles behind the cat, over the box [x, y, w, h] of the drawing: four-pointed stars
+ * shining one after another. Half shown, still, when motion is reduced.
+ */
+function Sparkles({ box: [bx, by, bw, bh], still }: { box: readonly [number, number, number, number]; still: boolean }) {
+  return (
+    <g aria-hidden="true">
+      {TWINKLES.map(([fx, fy, r, at], i) => {
+        const d = `M0 ${-r} Q${r * 0.18} ${-r * 0.18} ${r} 0 Q${r * 0.18} ${r * 0.18} 0 ${r} Q${-r * 0.18} ${r * 0.18} ${-r} 0 Q${-r * 0.18} ${-r * 0.18} 0 ${-r} Z`
+        const at0 = `${-((TWINKLE_S - at) % TWINKLE_S)}s`
+        return (
+          <g key={i} transform={`translate(${bx + fx * bw} ${by + fy * bh})`}>
+            {still ? (
+              <path d={d} fill={GOLD} opacity="0.6" />
+            ) : (
+              <path d={d} fill={GOLD} opacity="0">
+                <animateTransform attributeName="transform" type="scale" values="0.3;1;0.3;0.3" keyTimes="0;0.2;0.4;1" dur={`${TWINKLE_S}s`} begin={at0} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0;1;0;0" keyTimes="0;0.2;0.4;1" dur={`${TWINKLE_S}s`} begin={at0} repeatCount="indefinite" />
+              </path>
+            )}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+// the champagne spilling from a bottle: sideways and upward reach, seconds, and delay
+const DROPS: readonly (readonly [dx: number, up: number, dur: number, delay: number])[] = [
+  [-4, 9, 1.1, 0], [3.2, 11, 1.3, 0.2], [-1.4, 13, 1.2, 0.4], [4.6, 8, 1, 0.6], [0.8, 12, 1.4, 0.8], [-5, 7, 1.15, 0.3],
+  [2.2, 14, 1.25, 1], [-2.6, 10.5, 1.05, 0.7], [5.4, 10, 1.3, 0.1], [-0.4, 8.5, 0.95, 0.5],
+]
+
+/**
+ * A champagne bottle for New Year, centred on 0,0 (its shoulders): green glass with a cream label
+ * and gold foil on the neck. `open`: foam bubbling at its mouth and running down the neck, and
+ * champagne spilling up and out of it (still drops when motion is reduced).
+ */
+function ChampagneBottle({ tilt, open, still }: { tilt: number; open: boolean; still: boolean }) {
+  return (
+    <g transform={`rotate(${tilt})`}>
+      <path
+        d="M-5.4 1.4 Q-5.4 -3.2 -1.8 -6 L-1.5 -11.4 L1.5 -11.4 L1.8 -6 Q5.4 -3.2 5.4 1.4 L5.4 13.4 Q5.4 15.4 3.4 15.4 L-3.4 15.4 Q-5.4 15.4 -5.4 13.4 Z"
+        fill="#1e5a3b"
+        stroke="#113522"
+        strokeWidth="0.7"
+        strokeLinejoin="round"
+      />
+      <path d="M-3.8 2.4 V13.4" stroke="#6aa684" strokeWidth="0.9" strokeLinecap="round" opacity="0.55" />
+      <rect x="-4.6" y="5.6" width="9.2" height="6" rx="0.7" fill="#f4ecd6" stroke="#c9b98f" strokeWidth="0.3" />
+      <path d="M-3 8.6 H3" stroke={GOLD_DARK} strokeWidth="0.7" strokeLinecap="round" />
+      <path d="M-1.8 -7.8 L1.8 -7.8 L1.5 -11.8 L-1.5 -11.8 Z" fill={GOLD} stroke={GOLD_DARK} strokeWidth="0.3" />
+      {open && (
+        <g>
+          {/* foam running down the neck, and bubbling over the mouth */}
+          <path d="M1.4 -12 Q2.6 -10 2 -8.4 Q1.6 -7 2.6 -5.8 Q3.3 -4.6 2.6 -3.2" fill="none" stroke="#fffaf0" strokeWidth="1.3" strokeLinecap="round" />
+          <path d="M-1.4 -12 Q-2.2 -10.6 -1.8 -9.4" fill="none" stroke="#fffaf0" strokeWidth="1.1" strokeLinecap="round" />
+          <circle cx="0" cy="-12.8" r="1.9" fill="#fffaf0" />
+          <circle cx="-1.4" cy="-13.9" r="1.3" fill="#fffaf0" />
+          <circle cx="1.5" cy="-13.8" r="1.4" fill="#fffaf0" />
+          <circle cx="0.2" cy="-15" r="1.1" fill="#fff4cf" />
+          {DROPS.map(([dx, up, dur, delay], i) => {
+            const r = i % 3 ? 0.75 : 1.05
+            const fill = i % 2 ? CHAMPAGNE : '#fffaf0'
+            if (still) return i < 4 ? <circle key={i} cx={dx * 0.6} cy={-13 - up * 0.6} r={r} fill={fill} /> : null
+            return (
+              <circle key={i} cx="0" cy="-13" r={r} fill={fill} opacity="0">
+                <animateTransform attributeName="transform" type="translate" values={`0 0;${dx * 0.6} ${-up};${dx} ${-up * 0.7};${dx * 1.3} 2`} keyTimes="0;0.45;0.7;1" dur={`${dur}s`} begin={`${delay}s`} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.75;1" dur={`${dur}s`} begin={`${delay}s`} repeatCount="indefinite" />
+              </circle>
+            )
+          })}
+        </g>
+      )}
+    </g>
+  )
+}
+
+/**
+ * A silver ice bucket on the floor for New Year, its bottom centred on 0,0: the bottle opened and
+ * spilling, leaning out of the ice, and drops of cold down the metal.
+ */
+function IceBucket({ still }: { still: boolean }) {
+  const ice: readonly (readonly [number, number, number])[] = [
+    [-6.4, -15.4, -12], [-2.2, -16.4, 10], [5.2, -15.6, 16], [7.6, -14.6, -8],
+  ]
+  return (
+    <g>
+      {/* the inside of the bucket and the back of its rim, behind the bottle */}
+      <ellipse cx="0" cy="-14" rx="9.4" ry="1.7" fill="#6f7a89" />
+      <path d="M-9.8 -14 A9.8 1.7 0 0 1 9.8 -14" fill="none" stroke="#7f8a99" strokeWidth="1.1" />
+      <g transform="translate(1.6 -19) rotate(16)">
+        <ChampagneBottle tilt={0} open still={still} />
+      </g>
+      {ice.map(([x, y, turn]) => (
+        <rect key={x} x={x - 2} y={y - 2} width="4" height="4" rx="0.8" transform={`rotate(${turn} ${x} ${y})`} fill="#dff1fb" stroke="#a9cfe3" strokeWidth="0.4" opacity="0.95" />
+      ))}
+      {/* the bucket: wider at the top, with a rim, two handles, a shine and drops of cold */}
+      <path d="M-9.4 -14 A9.4 1.7 0 0 0 9.4 -14 L6.8 -0.6 Q0 1 -6.8 -0.6 Z" fill="#c9d1dc" stroke="#7f8a99" strokeWidth="0.7" strokeLinejoin="round" />
+      <path d="M-6.6 -11.6 L-5 -2" stroke="#f4f7fb" strokeWidth="1.4" strokeLinecap="round" opacity="0.9" />
+      <path d="M4.6 -11.8 L3.8 -2" stroke="#9aa5b4" strokeWidth="1" strokeLinecap="round" opacity="0.6" />
+      <path d="M-9.8 -14 A9.8 1.7 0 0 0 9.8 -14" fill="none" stroke="#7f8a99" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="M-9.6 -11.6 q-2.4 1.6 -0.4 3.6 M9.6 -11.6 q2.4 1.6 0.4 3.6" fill="none" stroke="#7f8a99" strokeWidth="0.9" strokeLinecap="round" />
+      {[[-2.4, -8.6], [1.6, -5.2], [5.4, -9.8]].map(([x, y]) => (
+        <ellipse key={x} cx={x} cy={y} rx="0.45" ry="0.7" fill="#ffffff" opacity="0.85" />
+      ))}
+      {/* the champagne that ran over, pooling on the floor */}
+      <ellipse cx="3.4" cy="0.4" rx="9" ry="1.2" fill={CHAMPAGNE} opacity="0.55" />
+    </g>
+  )
+}
+
+/**
+ * A garland of flowers round the neck (white at New Year, bright at Carnival: see LEIS), its
+ * flowers along the curve from `from` to `to` that sags down to `via` (a quadratic's control point),
+ * with a leaf between each two.
+ */
+function Lei({ kind, from, via, to, count, size = 1 }: { kind: keyof typeof LEIS; from: Pt; via: Pt; to: Pt; count: number; size?: number }) {
+  const { petals, centre } = LEIS[kind]
+  const at = (t: number): Pt => [
+    (1 - t) ** 2 * from[0] + 2 * (1 - t) * t * via[0] + t * t * to[0],
+    (1 - t) ** 2 * from[1] + 2 * (1 - t) * t * via[1] + t * t * to[1],
+  ]
+  const flowers = Array.from({ length: count }, (_, i) => at(i / (count - 1)))
+  const leaves = Array.from({ length: count - 1 }, (_, i) => at((i + 0.5) / (count - 1)))
+  return (
+    <g>
+      {leaves.map(([x, y], i) => (
+        <ellipse key={i} cx={x} cy={y + 1.6 * size} rx={1.1 * size} ry={2 * size} transform={`rotate(${i % 2 ? 35 : -35} ${x} ${y + 1.6 * size})`} fill="#5f9b63" />
+      ))}
+      {flowers.map(([x, y], i) => (
+        <g key={i} transform={`translate(${x} ${y}) scale(${size}) rotate(${i * 23})`}>
+          {[0, 72, 144, 216, 288].map((a) => (
+            <circle key={a} cx={1.45 * Math.cos((a * Math.PI) / 180)} cy={1.45 * Math.sin((a * Math.PI) / 180)} r="1.35" fill={petals[i % petals.length][0]} stroke={petals[i % petals.length][1]} strokeWidth="0.3" />
+          ))}
+          <circle r="0.95" {...centre} />
+        </g>
+      ))}
+    </g>
+  )
+}
+type Pt = readonly [number, number]
+/** The garland a costume comes with, if any (Carnival's is ready for when its mask is drawn). */
+function lei(costume: CostumeName | undefined): keyof typeof LEIS | undefined {
+  if (costume === 'tiara') return 'newYear'
+  if (costume === 'carnivalMask') return 'carnival'
+  return undefined
+}
+/** The garlands: their flowers' petals in turn ([fill, edge]) and the flowers' centre. */
+const LEIS = {
+  /** New Year: the white of the réveillon, a cream flower now and then, golden centres. */
+  newYear: {
+    petals: [['#ffffff', '#d9cfb4'], ['#fbeec4', '#d9cfb4'], ['#ffffff', '#d9cfb4']],
+    centre: { fill: GOLD },
+  },
+  /** Carnival: pink, yellow, purple, coral and sky blue, with cream centres. */
+  carnival: {
+    petals: [['#f27ba8', '#c94f7e'], ['#ffd54a', '#d9a514'], ['#b57be0', '#8550b3'], ['#ff8a5c', '#d9612f'], ['#6cc4f0', '#3b93c2']],
+    centre: { fill: '#fff4c2', stroke: GOLD, strokeWidth: 0.3 },
+  },
+} satisfies Record<string, { petals: readonly (readonly [string, string])[]; centre: SVGProps<SVGCircleElement> }>
+
+/**
+ * The New Year ice bucket on its own, for a scene with several cats (the podium); nothing on other
+ * days. Its floor is 42/44 of the way down, and it is 28 wide by 44 high (BUCKET_SHAPE in PodiumArt).
+ */
+export function ChampagneBucket({ className }: { className?: string }) {
+  const [costume] = useState(() => costumeOn(new Date()))
+  if (costume !== 'tiara') return null
+  return (
+    <svg className={className} viewBox="-14 -42 28 44" aria-hidden="true">
+      <IceBucket still={prefersReducedMotion()} />
+    </svg>
+  )
+}
+
+
+/** What is behind the cat on a holiday: snow at Christmas, fireworks or sparkles at New Year, confetti on a birthday. */
+function Backdrop({ costume, box, still }: { costume: CostumeName | undefined; box: readonly [number, number, number, number]; still: boolean }) {
+  if (costume === 'santa') return <Snow box={box} still={still} />
+  if (costume === 'tiara') return <Fireworks box={box} still={still} />
+  if (costume === 'topHat') return <Sparkles box={box} still={still} />
+  if (costume === 'birthdayHat') return <Confetti box={box} still={still} />
+  return null
+}
+
 /** What a cat wears on its head today (a holiday's costume), drawn for the upright head. */
 function Costume({ costume }: { costume: CostumeName | undefined }) {
-  return costume === 'santa' ? <SantaHat /> : null
+  if (costume === 'santa') return <SantaHat />
+  if (costume === 'tiara') return <Tiara />
+  if (costume === 'topHat') return <TopHat />
+  if (costume === 'birthdayHat') return <PartyHat />
+  return null
 }
 
 /** The upright head (ears, face) shared by the lifting cat and the settings face. */
@@ -496,13 +896,14 @@ function UprightHead({ coat, clip, happyAt, costume }: { coat: Coat; clip: strin
   )
 }
 
-export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, once, alternate, delay = 0 }: Props) {
+export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, once, alternate, delay = 0, bucket = true }: Props) {
   const id = useId()
   const coat = COATS[cat]
   const still = prefersReducedMotion()
   const a11y = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true }
   // a holiday's costume, read when the cat is drawn (it comes and goes by itself on the next drawing)
   const [costume] = useState(() => costumeOn(new Date()))
+  const garland = lei(costume)
 
   if (pose === 'face') {
     return (
@@ -517,7 +918,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
     const tail = 'M94 88 C90 96 52 97 40 92'
     return (
       <svg className={className} viewBox="14 18 106 82" {...a11y}>
-        {costume === 'santa' && <Snow box={[14, 18, 106, 82]} still={still} />}
+        <Backdrop costume={costume} box={[14, 18, 106, 82]} still={still} />
         <clipPath id={`${id}body`}>
           <path d="M30 90 C26 66 50 56 70 58 C92 60 100 76 96 90 Z" />
         </clipPath>
@@ -533,14 +934,15 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
         <path d={tail} fill="none" stroke={coat.tail ?? coat.limb} strokeWidth="6.5" strokeLinecap="round" />
         {coat.sleep.tail}
         {/* head resting on the floor */}
-        {/* (under a costume, the ears are tucked in) */}
-        {!costume && (
+        {/* (under the Santa hat, the ears are tucked in; a party hat sits between them) */}
+        {costume !== 'santa' && (
           <>
             {/* their bases inside the head, which is drawn over them, so they grow out of it */}
             <path d="M22 70 L21 54 L32.5 64 Z M41.5 65 L46.5 51.5 L50 69.5 Z" fill={coat.ear ?? coat.fur} stroke={coat.outline ?? coat.ear ?? coat.fur} strokeWidth="2" strokeLinejoin="round" />
             <path d="M24.5 66 L24 58 L29.5 63.5 Z M43.4 63.6 L46.3 56.2 L48.4 66.5 Z" fill={coat.earInner} />
           </>
         )}
+        {garland && <Lei kind={garland} from={[22, 82]} via={[36, 99]} to={[51, 81]} count={8} size={0.9} />}
         <ellipse cx="36" cy="76" rx="17" ry="14" fill={coat.fur} />
         <g clipPath={`url(#${id}head)`}>{coat.sleep.head}</g>
         {coat.outline && <ellipse cx="36" cy="76" rx="17" ry="14" fill="none" {...edge(coat)} />}
@@ -555,8 +957,12 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
           </g>
         )}
         <ellipse cx="48" cy="90" rx="7" ry="3.6" fill={coat.paw} {...pawEdge(coat)} />
-        {/* its dumbbells on the floor, waiting (it picks them up when it wakes, see pickUp) */}
-        {[99, 112].map((x) => (
+        {/* its dumbbells on the floor, waiting (it picks them up when it wakes, see pickUp); at New Year, the champagne */}
+        {costume === 'tiara' ? (
+          bucket && <g transform="translate(108 95) scale(0.85)">
+            <IceBucket still={still} />
+          </g>
+        ) : [99, 112].map((x) => (
           <g key={x} transform={`translate(${x} 93) scale(0.7)`}>
             <rect x="-9" y="-1.2" width="18" height="2.4" rx="1" className="cat-bar" />
             <rect x="-11" y="-5" width="5" height="10" rx="1.5" className="cat-iron" />
@@ -604,10 +1010,17 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
   /** An attribute's values over a press: rest, up, rest; or just rest, up when pressing once. */
   const press = (rest: string | number, up: string | number) => (once ? `${rest};${up}` : `${rest};${up};${rest}`)
   const reach = ['M45 64 Q36 78 35 90', 'M75 64 Q84 78 85 90']
+
   const introTiming = { begin: '0.01s', dur: `${intro}s`, fill: 'freeze' as const, calcMode: 'spline' as const }
   return (
     <svg className={className} viewBox="10 -2 100 100" {...a11y}>
-      {costume === 'santa' && <Snow box={[10, -2, 100, 100]} still={still} />}
+      <Backdrop costume={costume} box={[10, -2, 100, 100]} still={still} />
+      {/* New Year: the champagne in its ice bucket on the floor, beside the cat */}
+      {costume === 'tiara' && bucket && (
+        <g transform="translate(24 96) scale(1.2)">
+          <IceBucket still={still} />
+        </g>
+      )}
       <defs>
         {/* one dumbbell per arm timing (the same one twice unless alternating) */}
         {(alternate ? sides : [lift]).map((timing, side) => (
@@ -699,6 +1112,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
           ))}
         </g>
       ))}
+      {garland && <Lei kind={garland} from={[43.5, 55]} via={[60, 80]} to={[76.5, 55]} count={11} />}
       <UprightHead coat={coat} clip={`${id}head`} happyAt={snackAt === undefined || still ? undefined : snackAt + SNACK.happy} costume={costume} />
       {snackAt !== undefined && !still && <Snack coat={coat} at={snackAt} />}
           </g>

@@ -1,13 +1,15 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CatId } from '../cats'
 import { usePrefs } from '../prefsContext'
-import { Cat } from './Cat'
+import { costumeOn } from '../domain/holidays'
+import { Cat, ChampagneBucket } from './Cat'
 
 /**
  * The podium scene at the foot of Settings. The word PumP is the podium: the first P is the top
  * step (the orange cat, pressing its record dumbbells), the last P the second (the tortoiseshell,
  * pressing one arm at a time) and "um" the third (the white one); the calico sleeps on the floor
  * beside it. The cats are the app's own, animated (still when the system asks for reduced motion).
+ * At New Year one bucket of champagne stands on the floor left of the podium, for all of them.
  *
  * The podium takes the theme's accent, and its letters are cut out of it: they show the page
  * behind, inside a rim of the page's colour that fades downwards, so they follow the appearance
@@ -20,6 +22,9 @@ const PAD = 24 // room around the letters on each step
 const LIFT_H = 0.99 // a lifting cat's height (to its feet) per unit of width
 const RIM = 11 // the rim around each letter, in all (half on each side)
 type Box = { x: number; y: number; w: number; h: number }
+/** The New Year bucket's drawing (see ChampagneBucket): its width and height, and where its floor is. */
+const BUCKET_SHAPE = { w: 28, h: 44, floor: 42 }
+const BUCKET_W = 84 // its width on the podium
 
 /** Letters as stroke paths (square-ended block letters), so no font is needed. */
 function glyphP(left: number, H: number) {
@@ -41,7 +46,7 @@ function glyphsUm(left: number, X: number, sw: number, gap: number) {
 
 type Placed = { cat: CatId; box: Box } & ({ pose: 'lift'; plates: number; alternate: boolean; delay: number } | { pose: 'sleep' })
 
-function layout() {
+function layout(withBucket: boolean) {
   // letter sizes: the winner's P is the biggest
   const H1 = 118
   const H2 = 86
@@ -87,18 +92,23 @@ function layout() {
     lifting('orange', 0, 226, 2),
   ]
 
-  const boxes: Box[] = [...cats.map((c) => c.box), { x: 0, y: steps[0].top - 16, w: steps[2].x2, h: FLOOR - steps[0].top + 16 }]
+  const k = BUCKET_W / BUCKET_SHAPE.w
+  const bucket = withBucket ? { x: -BUCKET_W - 6, y: FLOOR - BUCKET_SHAPE.floor * k, w: BUCKET_W, h: BUCKET_SHAPE.h * k } : undefined
+
+  const boxes: Box[] = [...cats.map((c) => c.box), ...(bucket ? [bucket] : []), { x: 0, y: steps[0].top - 16, w: steps[2].x2, h: FLOOR - steps[0].top + 16 }]
   const minX = Math.min(...boxes.map((b) => b.x)) - 4
   const maxX = Math.max(...boxes.map((b) => b.x + b.w)) + 4
   const minY = Math.min(...boxes.map((b) => b.y)) - 4
   const view = { x: minX, y: minY, w: maxX - minX, h: FLOOR + 6 - minY }
-  return { steps, letters, cats, view, lettersTop: steps[0].top + 18 }
+  return { steps, letters, cats, bucket, view, lettersTop: steps[0].top + 18 }
 }
 
 export function PodiumArt() {
   const { t } = usePrefs()
   const id = useId()
-  const { steps, letters, cats, view, lettersTop } = layout()
+  // a holiday's extras, read when the scene is drawn, as the cats do
+  const [costume] = useState(() => costumeOn(new Date()))
+  const { steps, letters, cats, bucket, view, lettersTop } = layout(costume === 'tiara')
   const pct = (b: Box): CSSProperties => ({
     left: `${((b.x - view.x) / view.w) * 100}%`,
     top: `${((b.y - view.y) / view.h) * 100}%`,
@@ -139,9 +149,14 @@ export function PodiumArt() {
       </svg>
       {cats.map((c, i) => (
         <div key={i} className="podium-cat" style={pct(c.box)}>
-          {c.pose === 'lift' ? <Cat cat={c.cat} pose="lift" plates={c.plates} alternate={c.alternate} delay={c.delay} /> : <Cat cat={c.cat} pose="sleep" />}
+          {c.pose === 'lift' ? <Cat cat={c.cat} pose="lift" plates={c.plates} alternate={c.alternate} delay={c.delay} bucket={false} /> : <Cat cat={c.cat} pose="sleep" bucket={false} />}
         </div>
       ))}
+      {bucket && (
+        <div className="podium-cat" style={pct(bucket)}>
+          <ChampagneBucket />
+        </div>
+      )}
     </div>
   )
 }
