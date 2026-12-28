@@ -249,7 +249,8 @@ For Christmas (the coming week), every cat wears a Santa hat; the idea extends t
 - **What changes:** an accessory drawn over the cat (SVG, like the cats), in every pose (face, lift, sleep) and every place (start screen, workout panel, records, summary, tour, Settings, podium). The coats stay.
 - **Calendar:** a table of holidays with start and end dates (fixed dates, or computed from Easter for the moving ones: Carnival, Easter), checked against the phone's date; the latest release carries the whole year, so nothing has to be published on the day.
 - **Christmas first:** Santa hat, Dec 18–26, with snow falling behind the cat (done in v0.31.0; the sleeping cat wears it over its ears).
-- **The other holidays (to draw):** the dates are in `domain/holidays.ts` already, each shown once its drawing exists: New Year party hat (Dec 31–Jan 1), Carnival mask (Easter − 50 to − 47 days), Easter bunny ears (Good Friday to Easter Sunday), Festa Junina straw hat (Jun 13–29), Halloween witch hat (Oct 29–31).
+- **New Year (done in v0.55.0):** Dec 30–Jan 2, tiara, fireworks, white flower garland, champagne in an ice bucket; the colourful garland is kept for Carnival and the party hat for a birthday.
+- **The other holidays (to draw):** the dates are in `domain/holidays.ts` already, each shown once its drawing exists: Carnival mask (Easter − 50 to − 47 days), Easter bunny ears (Good Friday to Easter Sunday), Festa Junina straw hat (Jun 13–29), Halloween witch hat (Oct 29–31).
 - Decided: no Settings switch to turn the costumes off.
 
 ## Next: feedback from the first real workout (2026-12-12)
@@ -374,7 +375,7 @@ Not needed for 1.0: the routine import by photo, more costumes. Later: split `Wo
 - **Clearer record hints in a workout:** done in v0.37.0 (records shown as the 10RM, "To beat the
   record: ↑load × reps" for each pending set's reps, "65 kg × ↑10" for a reps record, no weight
   record).
-- **Consistency sweep of the whole app:** go through every screen and flow looking for things done
+- **Consistency sweep of the whole app (done in v0.56.0):** go through every screen and flow looking for things done
   in two different ways (labels, button styles and weights, where actions sit, confirmations, how
   sheets close and go back, icons such as the pencil and the trash) and unify them.
 
@@ -520,4 +521,5 @@ A web app cannot get the rest bell fully right on iPhone: Safari only lets a pag
 - **v0.54.0:** usability, second pass. Workout: a shorter how-to (opened from its button, the screen goes up to it), "Discard workout" only at the top, Swap/Remove as small links at the foot of a card (away from the fold button; same in the routine editor), a quieter "Join in a superset" with a chain icon. Supersets: the exercises close together with their record in one line, each name over its rows in the round under way, Swap/Remove (asking which) and Separate at the foot. Routines: a tap anywhere on the card opens it (no pencil or trash), spaced cards, dragged into any order (kept with the account settings). Exercises: a one-line create button, "+ Workout" on each row. Home: a done workout with the dumbbell in Today; after signing in, routine and ride names arrive before the workouts (no generic names meanwhile).
 - **v0.55.0:** New Year cats, Dec 30 to Jan 2: a golden tiara, fireworks behind, a garland of white flowers, and an open bottle of champagne spilling in an ice bucket on the floor (one bucket by the podium in Settings). The cardio cats stay as they are. Drawn but kept for later: a party hat with confetti (for a birthday) and a colourful garland (for Carnival).
 - **v0.55.1:** iPhone fix, again: the tab and rest bars could stay mid-screen after the keyboard closed, when it was slow to go (the page scrolled while typing). The page is checked again a few times after a field loses focus, and at every touch, scroll and return to the app, so a short screen is mended at the next touch; if it cannot be, the sizes go once to the error log in Settings.
+- **v0.56.0:** consistency pass. Sheets close only by a bigger drawn cross at the top (no Close button at the foot: workout and ride summaries, week plan, install guide, terms); notices and the rest bar use the same cross. History cards open with a tap anywhere, like routine cards; Edit and Delete are at the foot of the workout's details (a ride's Delete was already in its summary). Home's backup notice says "Export backup", as Settings does. Yes/no settings are checkboxes ("Show the cat on the workout screen"). Settings: one heading style for every part, small grey explanations, every lone button full width.
 - **Next:** getting to version 1.0 (see the backlog, first in line). Then the other holiday costumes (to draw). The routine import by photo or PDF is in the backlog, designed but not started. M7 (rest alarm by Web Push) shipped in v0.43.0.

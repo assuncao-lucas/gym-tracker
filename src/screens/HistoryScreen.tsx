@@ -7,7 +7,7 @@ import type { SetEntry, Workout, WorkoutExercise } from '../domain/types'
 import { usePrefs } from '../prefsContext'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { EditWorkoutSheet } from '../ui/EditWorkoutSheet'
-import { PencilIcon, TrashIcon } from '../ui/icons'
+import { TrashIcon } from '../ui/icons'
 import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
 import { askConfirm } from '../dialog'
 import { createPortal } from 'react-dom'
@@ -145,7 +145,6 @@ export function HistoryScreen() {
       workout={w}
       contents={contents}
       onSummary={() => setSummaryOf(w.id)}
-      onEdit={() => setEditingId(w.id)}
     />
   )
   // the workouts on screen (the previous day's, for a moment, while a picked day's load)
@@ -157,7 +156,21 @@ export function HistoryScreen() {
   return (
     <div>
       {trash}
-      {summaryOf && <WorkoutSummary workoutId={summaryOf} onClose={() => setSummaryOf(undefined)} />}
+      {summaryOf && (
+        <WorkoutSummary
+          workoutId={summaryOf}
+          onClose={() => setSummaryOf(undefined)}
+          onEdit={() => {
+            setSummaryOf(undefined)
+            setEditingId(summaryOf)
+          }}
+          onDelete={async () => {
+            if (!(await askConfirm(t('history.confirmDelete'), { confirmLabel: t('common.delete') }))) return
+            setSummaryOf(undefined)
+            void repo.deleteWorkout(summaryOf)
+          }}
+        />
+      )}
       {editingId && <EditWorkoutSheet workoutId={editingId} onClose={() => setEditingId(undefined)} />}
       {rideOpen && <RideSummary rideId={rideOpen} onClose={() => setRideOpen(undefined)} />}
       <MonthCalendar
@@ -196,18 +209,11 @@ export function HistoryScreen() {
   )
 }
 
-/** A workout in short, under its routine's name; a tap opens its details (exercises, sets, records). */
-function HistoryCard({
-  workout: w,
-  contents,
-  onSummary,
-  onEdit,
-}: {
-  workout: Workout
-  contents: Contents
-  onSummary(): void
-  onEdit(): void
-}) {
+/**
+ * A workout in short, under its routine's name; a tap anywhere opens its details (exercises, sets,
+ * records), where it can also be edited or deleted (as a routine card opens its details).
+ */
+function HistoryCard({ workout: w, contents, onSummary }: { workout: Workout; contents: Contents; onSummary(): void }) {
   const prefs = usePrefs()
   const { t } = prefs
   const workoutName = useWorkoutName()
@@ -231,18 +237,6 @@ function HistoryCard({
           <span className="nowrap">{t('history.volume', { volume: prefs.weight(volumeKg(sets)) })}</span>
         </span>
       </button>
-      <div className="history-actions">
-        <button className="icon-button" onClick={onEdit} aria-label={t('history.edit')}>
-          <PencilIcon />
-        </button>
-        <button
-          className="icon-button danger-text"
-          onClick={async () => (await askConfirm(t('history.confirmDelete'), { confirmLabel: t('common.delete') })) && void repo.deleteWorkout(w.id)}
-          aria-label={t('history.delete')}
-        >
-          <TrashIcon />
-        </button>
-      </div>
     </section>
   )
 }

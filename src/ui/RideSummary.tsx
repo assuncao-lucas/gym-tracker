@@ -6,7 +6,7 @@ import { CardioCat } from './Cat'
 import { Sheet } from './common'
 import { rideClock, ridePace } from './rideClock'
 import { Speed } from './Speed'
-import { TrashIcon, TrashLabel } from './icons'
+import { TrashLabel } from './icons'
 import { useFinishedRides } from './rides'
 
 const [WIDTH, HEIGHT] = [320, 150]
@@ -60,9 +60,6 @@ export function RideSummary({ rideId, celebrate, onClose }: { rideId: string; ce
         </dl>
         {isLongestRide(ride, rides) && <p className="ride-longest">★ {t('ride.longest', name)}</p>}
         {rideApproximate(ride) && <p className="muted small">{t('ride.approximate', { distance: num(ride.gapM / 1000, 1) })}</p>}
-        <button className="button primary large" onClick={onClose}>
-          {t('common.close')}
-        </button>
         {!celebrate && (
           <button className="button danger-text" onClick={() => void remove()}>
             <TrashLabel>{t('ride.delete', name)}</TrashLabel>
@@ -77,7 +74,6 @@ export function RideSummary({ rideId, celebrate, onClose }: { rideId: string; ce
 export function RideCard({ ride, onOpen }: { ride: Ride; onOpen(): void }) {
   const prefs = usePrefs()
   const { t, num } = prefs
-  const name = { kind: t(`ride.kind.${rideKind(ride)}`).toLowerCase() }
   return (
     <section className="card history-card">
       <button className="history-open" onClick={onOpen}>
@@ -97,15 +93,6 @@ export function RideCard({ ride, onOpen }: { ride: Ride; onOpen(): void }) {
           <span className="nowrap">{num(rideAverageKmh(ride), 1)} km/h</span> · <span className="nowrap">{ridePace(rideAverageKmh(ride))} min/km</span>
         </span>
       </button>
-      <div className="history-actions">
-        <button
-          className="icon-button danger-text"
-          onClick={async () => (await askConfirm(t('ride.confirmDelete', name), { confirmLabel: t('common.delete') })) && void repo.deleteRide(ride.id)}
-          aria-label={t('ride.delete', name)}
-        >
-          <TrashIcon />
-        </button>
-      </div>
     </section>
   )
 }

@@ -58,7 +58,7 @@ export function RestPushSetting() {
       <p className="muted small">{t(blocker ? hint[blocker] : 'settings.restPushHint')}</p>
       {error && <p className="error small">{t('settings.restPushError')}</p>}
       {on && !blocker && (
-        <button className="button small" onClick={test}>
+        <button className="button" onClick={test}>
           {t('settings.restPushTest')}
         </button>
       )}

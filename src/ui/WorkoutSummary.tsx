@@ -9,7 +9,7 @@ import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
 import { Burst } from './Burst'
 import { Cat } from './Cat'
-import { DumbbellIcon } from './icons'
+import { DumbbellIcon, PencilIcon, TrashIcon } from './icons'
 import { SNACK } from './snack'
 import { Sheet } from './common'
 import { NotesSheet } from './HeroNotes'
@@ -30,7 +30,23 @@ const CHANGE_ICON: Record<Change, string> = { record: '★', up: '↑', same: '=
  * against last time (also opened from History, as the workout's details). Right after finishing (`celebrate`), the cat lifts, with two extra plates when there
  * is any record, and the records written on the log sheet beside it.
  */
-export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: string; celebrate?: boolean; onClose(): void }) {
+/**
+ * `onEdit`, `onDelete`: from History, the workout's own actions at the foot (as a routine's details
+ * have theirs), so its card is one tap target.
+ */
+export function WorkoutSummary({
+  workoutId,
+  celebrate,
+  onClose,
+  onEdit,
+  onDelete,
+}: {
+  workoutId: string
+  celebrate?: boolean
+  onClose(): void
+  onEdit?(): void
+  onDelete?(): void
+}) {
   const prefs = usePrefs()
   const { t, unit } = prefs
   const { openExercise } = useNav()
@@ -216,9 +232,17 @@ export function WorkoutSummary({ workoutId, celebrate, onClose }: { workoutId: s
           </div>
         )}
 
-        <button className="button primary large" onClick={onClose}>
-          {t('summary.done')}
-        </button>
+        {onEdit && onDelete && (
+          <div className="button-row">
+            <button className="button" onClick={onEdit}>
+              <PencilIcon /> {t('history.edit')}
+            </button>
+            <button className="button danger-text" onClick={onDelete}>
+              <TrashIcon /> {t('history.delete')}
+            </button>
+          </div>
+        )}
+
       </div>
     </Sheet>
   )

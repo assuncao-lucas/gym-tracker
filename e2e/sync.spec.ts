@@ -13,6 +13,7 @@ test('a workout logged on one phone shows on the other, and a deletion too', asy
   const names = server.rows('exercises').map((e) => e.builtin_key)
   expect(new Set(names).size).toBe(names.length)
 
+  await other.cards.first().locator('.history-open').click()
   await other.button('Excluir treino').click()
   await other.confirm('Excluir')
   await expect.poll(() => server.rows('workouts').filter((w) => w.deleted_at).length).toBe(1)

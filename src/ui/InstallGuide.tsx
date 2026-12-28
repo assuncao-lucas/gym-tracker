@@ -3,6 +3,7 @@ import type { MessageKey } from '../i18n/en'
 import { detectDevice, hideInstallNotice, installNoticeHidden, isInstalled, promptInstall, useCanPromptInstall, type Browser } from '../install'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
+import { CloseIcon } from './icons'
 
 type Guide = { browser: Browser; title: MessageKey; steps: MessageKey[] }
 
@@ -76,9 +77,6 @@ export function InstallSheet({ onClose }: { onClose(): void }) {
       <p className="muted small">{t(platform === 'ios' ? 'install.ios.note' : 'install.android.other')}</p>
       {platform === 'ios' && <p className="notice-text small">{t('install.ios.data')}</p>}
 
-      <button className="button large" onClick={onClose}>
-        {t('common.close')}
-      </button>
     </Sheet>
   )
 }
@@ -104,7 +102,7 @@ export function InstallNotice() {
             setHidden(true)
           }}
         >
-          ✕
+          <CloseIcon />
         </button>
       </div>
       {open && <InstallSheet onClose={() => setOpen(false)} />}
@@ -120,7 +118,7 @@ export function InstallSection() {
   return (
     <section>
       <h3>{t('install.section')}</h3>
-      <p className="muted">{t('install.sectionHint')}</p>
+      <p className="muted small">{t('install.sectionHint')}</p>
       <button className="button" onClick={() => setOpen(true)}>
         {t('install.howTo')}
       </button>

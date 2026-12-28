@@ -5,7 +5,7 @@ import { playCelebration, playSnack, ringBell, unlockAudio, watchAudio } from '.
 import { Burst } from './ui/Burst'
 import { SNACK } from './ui/snack'
 import { Cat } from './ui/Cat'
-import { ChevronIcon } from './ui/icons'
+import { ChevronIcon, CloseIcon } from './ui/icons'
 import { useWorkoutHelpOpen } from './ui/workoutHelp'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
@@ -299,7 +299,7 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
           {recordCat}
           <div className="panel-info">{recordInfo}</div>
           <button className="icon-button panel-close" onClick={timer.dismissRecord} aria-label={t('common.close')}>
-            ✕
+            <CloseIcon />
           </button>
         </div>
       </div>
@@ -370,7 +370,7 @@ export function RestTimerBar({ onWorkoutTab }: { onWorkoutTab: boolean }) {
           <div className="panel-corner">
             {toggle}
             <button className="icon-button panel-close" onClick={stop} aria-label={t('rest.skip')}>
-              ✕
+              <CloseIcon />
             </button>
           </div>
         </div>

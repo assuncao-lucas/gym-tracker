@@ -12,7 +12,7 @@ import { usePrefs } from '../prefsContext'
 import { useSync } from '../syncContext'
 import { Cat } from '../ui/Cat'
 import { useHeaderSlot } from '../ui/headerSlot'
-import { AccountIcon } from '../ui/icons'
+import { AccountIcon, CloseIcon } from '../ui/icons'
 import { correctedText, parseCorrection } from '../ui/correction'
 import { HeroNotes } from '../ui/HeroNotes'
 import { InstallNotice } from '../ui/InstallGuide'
@@ -435,7 +435,7 @@ function BackupReminder() {
     <div className="notice install-notice" role="status">
       <p>{t('backup.reminder', { count })}</p>
       <button className="button small" onClick={() => openTab('settings')}>
-        {t('backup.reminderAction')}
+        {t('backup.export')}
       </button>
       <button
         className="icon-button"
@@ -446,7 +446,7 @@ function BackupReminder() {
           setHiddenAt(now)
         }}
       >
-        ✕
+        <CloseIcon />
       </button>
     </div>
   )

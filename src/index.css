@@ -584,6 +584,28 @@ input[type='checkbox'] {
   font-size: 20px;
 }
 
+/* the one way to close a sheet: a big enough cross at the top right (no Close button at the foot) */
+.sheet-close {
+  min-width: 48px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+}
+
+.close-icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* the same cross, smaller, on notices and the rest bar */
+.icon-button:not(.sheet-close) .close-icon {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+
 /* a sheet is open: the page behind it does not scroll */
 html.sheet-open {
   overflow: hidden;
@@ -718,10 +740,20 @@ legend {
   margin-bottom: 6px;
 }
 
+/* every part of Settings has the same heading, and its explanations are small and grey (muted small) */
+.settings legend,
 .settings h3 {
   font-size: 15px;
-  font-weight: 500;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 6px;
+}
+
+/* and every button on its own takes the whole width, as the backup ones do */
+.settings fieldset > .button,
+.settings section > .button,
+.settings .update-check > .button {
+  width: 100%;
 }
 
 .settings section p {
@@ -2800,11 +2832,6 @@ textarea {
 /* The day whose workouts are on screen below: filled, so today's ring still shows on it. */
 .calendar-day.selected {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
-}
-
-/* Small enough for the symbol, the date and the buttons on one line. */
-.card-header:has(.history-actions) h2 {
-  font-size: 16px;
 }
 
 .history-day-title {
@@ -4923,19 +4950,7 @@ textarea {
   font-weight: 600;
 }
 
-/* a history card: edit and delete beside the date, View details across the bottom */
-.history-actions {
-  display: flex;
-  margin: -8px -10px -8px 0;
-}
-
-.history-actions .icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* History: a workout (or ride) as one row: its name and numbers open its details; edit and delete on the side */
+/* History: a workout (or ride) as one card, a tap anywhere opening its details (edit and delete are there) */
 .history-card {
   flex-direction: row;
   align-items: flex-start;
@@ -4948,8 +4963,8 @@ textarea {
   gap: 4px;
   flex: 1;
   min-width: 0;
-  margin: -14px 0 -14px -14px;
-  padding: 14px 0 14px 14px;
+  margin: -14px;
+  padding: 14px;
   border: 0;
   background: none;
   color: inherit;

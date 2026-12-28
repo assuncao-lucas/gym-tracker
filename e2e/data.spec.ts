@@ -4,6 +4,7 @@ import { expect, test } from './phone.ts'
 test('a deleted workout goes to the trash and comes back', async ({ phone }) => {
   const { page } = phone
   await phone.logWorkout('Supino reto com barra', '60', '10')
+  await phone.cards.first().locator('.history-open').click()
   await phone.button('Excluir treino').click()
   await phone.confirm('Excluir')
   await expect(phone.cards).toHaveCount(0)

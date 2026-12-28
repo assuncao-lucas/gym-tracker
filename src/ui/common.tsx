@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { parseDecimal } from '../domain/calc'
+import { usePrefs } from '../prefsContext'
+import { CloseIcon } from './icons'
 
 /** How many sheets are open (one may open over another). */
 let openSheets = 0
 
 /** A panel that slides up from the bottom, over the current screen. */
 export function Sheet({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
+  const { t } = usePrefs()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -56,8 +59,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-header">
           <h2>{title}</h2>
-          <button className="icon-button" onClick={onClose} aria-label="Close">
-            ✕
+          <button className="icon-button sheet-close" onClick={onClose} aria-label={t('common.close')}>
+            <CloseIcon />
           </button>
         </div>
         <div

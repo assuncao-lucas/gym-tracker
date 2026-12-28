@@ -178,8 +178,8 @@ export function BackupSection() {
     <>
     <section className="backup">
       <h3>{t('backup.title')}</h3>
-      {signedIn && <p className="muted">{t('backup.inAccount')}</p>}
-      {(lastBackupAt || !signedIn) && <p className="muted">{lastBackupAt ? t('backup.last', { date: prefs.date(lastBackupAt) }) : t('backup.never')}</p>}
+      {signedIn && <p className="muted small">{t('backup.inAccount')}</p>}
+      {(lastBackupAt || !signedIn) && <p className="muted small">{lastBackupAt ? t('backup.last', { date: prefs.date(lastBackupAt) }) : t('backup.never')}</p>}
       <div className="button-column">
         <button className="button primary" disabled={!data} onClick={() => void save('json')}>
           {t('backup.export')}
@@ -206,7 +206,7 @@ export function BackupSection() {
 
     <section className="backup history-export">
       <h3>{t('history.exportTitle')}</h3>
-      <p className="muted">{t('history.exportHint')}</p>
+      <p className="muted small">{t('history.exportHint')}</p>
       <div className="button-row">
         <button className="button" disabled={!data} onClick={() => void save('xlsx')}>
           Excel

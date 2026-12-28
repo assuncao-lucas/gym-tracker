@@ -61,6 +61,7 @@ test('edits a finished workout; Cancel changes nothing', async ({ phone }) => {
   await phone.logWorkout('Supino reto com barra', '60', '10')
   const sheet = page.getByRole('dialog', { name: 'Editar treino' })
 
+  await phone.cards.first().locator('.history-open').click()
   await phone.button('Editar treino').click()
   await sheet.getByLabel('Série 1: kg').fill('999')
   await sheet.getByLabel('Série 1: kg').blur()
@@ -68,6 +69,7 @@ test('edits a finished workout; Cancel changes nothing', async ({ phone }) => {
   await phone.confirm('Descartar')
   await expect(phone.cards).toContainText(/600\skg/)
 
+  await phone.cards.first().locator('.history-open').click()
   await phone.button('Editar treino').click()
   await sheet.getByLabel('Série 1: kg').fill('80')
   await sheet.getByLabel('Série 1: kg').blur()

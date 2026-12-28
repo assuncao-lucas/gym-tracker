@@ -24,13 +24,10 @@ export function TermsText() {
 
 /** The terms to read, from the sign-up form. */
 export function TermsSheet({ onClose }: { onClose(): void }) {
-  const { t, lang } = usePrefs()
+  const { lang } = usePrefs()
   return (
     <Sheet title={TERMS[lang].title} onClose={onClose}>
       <TermsText />
-      <button className="button primary large" onClick={onClose}>
-        {t('common.close')}
-      </button>
     </Sheet>
   )
 }

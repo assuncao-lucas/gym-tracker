@@ -4,7 +4,7 @@ import { LANGUAGE_LABELS, LANGUAGES, type Language } from '../i18n/translate'
 import { usePrefs } from '../prefsContext'
 import { formatRest, parseRest, REST_OPTIONS } from '../domain/restTime'
 import { ringBell, unlockAudio } from '../bell'
-import { CAT_STAGES, CATS } from '../cats'
+import { CATS } from '../cats'
 import { APPEARANCES, THEMES } from '../theme'
 import { Cat } from '../ui/Cat'
 import { AccountSection } from '../ui/AccountSection'
@@ -32,16 +32,16 @@ export function SettingsScreen() {
   return (
     <div className="settings">
       <UpdateNotice tab="settings" />
-      <label>
-        {t('settings.language')}
-        <select value={lang} onChange={(e) => setLang(e.target.value as Language)}>
+      <fieldset>
+        <legend>{t('settings.language')}</legend>
+        <select value={lang} aria-label={t('settings.language')} onChange={(e) => setLang(e.target.value as Language)}>
           {LANGUAGES.map((l) => (
             <option key={l} value={l}>
               {LANGUAGE_LABELS[l]}
             </option>
           ))}
         </select>
-      </label>
+      </fieldset>
 
       <fieldset>
         <legend>{t('settings.unit')}</legend>
@@ -91,13 +91,10 @@ export function SettingsScreen() {
 
       <fieldset>
         <legend>{t('settings.catStage')}</legend>
-        <div className="segmented">
-          {CAT_STAGES.map((s) => (
-            <button key={s} className={s === catStage ? 'selected' : undefined} aria-pressed={s === catStage} onClick={() => setCatStage(s)}>
-              {t(`catStage.${s}`)}
-            </button>
-          ))}
-        </div>
+        <label className="checkbox setting-check">
+          <input type="checkbox" checked={catStage === 'on'} onChange={(e) => setCatStage(e.target.checked ? 'on' : 'off')} />
+          {t('catStage.show')}
+        </label>
         <p className="muted small">{t(`catStage.${catStage}Hint`)}</p>
       </fieldset>
 
@@ -110,7 +107,7 @@ export function SettingsScreen() {
         </label>
         <p className="muted small">{t('settings.restHint')}</p>
         <button
-          className="button small"
+          className="button"
           onClick={() => {
             unlockAudio()
             ringBell()
@@ -137,10 +134,10 @@ export function SettingsScreen() {
       <section>
         <h3>{t('settings.storage')}</h3>
         {persistent ? (
-          <p className="muted">{t('settings.storagePersistent')}</p>
+          <p className="muted small">{t('settings.storagePersistent')}</p>
         ) : (
           <>
-            <p className="muted">{t('settings.storageNotPersistent')}</p>
+            <p className="muted small">{t('settings.storageNotPersistent')}</p>
             {persistent === false && (
               <button
                 className="button"
@@ -177,7 +174,7 @@ function RecentErrors() {
   return (
     <section>
       <h3>{t('crash.recent')}</h3>
-      <p className="muted">{t('crash.recentCount', { count })}</p>
+      <p className="muted small">{t('crash.recentCount', { count })}</p>
       <div className="button-row">
         <SendErrors lang={lang} className="button" />
         <button
@@ -209,7 +206,7 @@ function UpdateCheck() {
   return (
     <div className="update-check">
       <p className="muted small center">{t('settings.version', { version: __APP_VERSION__ })}</p>
-      <button className="button small" onClick={() => void check()} disabled={busy}>
+      <button className="button" onClick={() => void check()} disabled={busy}>
         {t(state === 'checking' ? 'update.checking' : state === 'ready' ? 'update.applying' : 'update.check')}
       </button>
       {(state === 'latest' || state === 'offline') && (

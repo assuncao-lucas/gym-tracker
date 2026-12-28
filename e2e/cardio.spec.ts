@@ -108,6 +108,7 @@ for (const { name, icon, kind } of [
     await expect(phone.cards).toContainText(/km\/h · \d:\d\d min\/km/)
     await expect.poll(() => server.rows('rides')).toMatchObject([{ kind }])
 
+    await phone.cards.first().locator('.history-open').click()
     await phone.button(`Excluir ${name.toLowerCase()}`).click()
     await phone.confirm('Excluir')
     await phone.button('Lixeira (1)').click()

@@ -323,9 +323,6 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
         </div>
       ) : (
         <div className="sheet-actions">
-          <button type="button" className="button" onClick={() => void close()}>
-            {t('common.close')}
-          </button>
           <button type="button" className="button primary" disabled={!changed} onClick={() => void save()}>
             {t('week.save')}
           </button>
