@@ -32,6 +32,13 @@ describe('holidays', () => {
     expect(costumeOn(d(2027, 6, 24))).toBeUndefined()
   })
 
+  it('puts the Carnival mask on from Saturday to Shrove Tuesday', () => {
+    expect(costumeOn(d(2027, 2, 5, 23))).toBeUndefined()
+    expect(costumeOn(d(2027, 2, 6, 0))).toBe('carnivalMask')
+    expect(costumeOn(d(2027, 2, 9, 23))).toBe('carnivalMask')
+    expect(costumeOn(d(2027, 2, 10, 0))).toBeUndefined()
+  })
+
   it('dresses the cats for New Year from Dec 30 to Jan 2', () => {
     expect(costumeOn(d(2026, 12, 29, 23))).toBeUndefined()
     expect(costumeOn(d(2026, 12, 30, 0))).toBe('tiara')

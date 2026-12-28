@@ -8,7 +8,7 @@
 export type Costume = 'santa' | 'tiara' | 'topHat' | 'birthdayHat' | 'carnivalMask' | 'bunnyEars' | 'strawHat' | 'witchHat'
 
 /** The costumes already drawn (ui/Cat.tsx). */
-export const DRAWN_COSTUMES: ReadonlySet<Costume> = new Set<Costume>(['santa', 'tiara'])
+export const DRAWN_COSTUMES: ReadonlySet<Costume> = new Set<Costume>(['santa', 'tiara', 'carnivalMask'])
 
 export interface Holiday {
   costume: Costume

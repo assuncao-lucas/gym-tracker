@@ -577,6 +577,144 @@ function Tiara() {
 }
 
 /**
+ * A Venetian Carnival mask over the eyes of the upright head (eyes at 52,41 and 68,41): silver,
+ * covered in sequins, edged with white lace, its eye holes ringed with small beads (the eyes show
+ * through), and on the right a spray of white flowers, pearls and feathers.
+ */
+const SILVER_DARK = '#8f97a3'
+const SEQUINS: readonly (readonly [number, number])[] = Array.from({ length: 18 * 9 }, (_, i) => {
+  const row = Math.floor(i / 18)
+  return [42.6 + (i % 18) * 2.1 + (row % 2) * 1.05, 33.6 + row * 1.6] as const
+})
+function CarnivalMask() {
+  const clip = useId()
+  const outline =
+    'M42.6 39.4 C42.6 34.6 49 33.2 54 34.6 C57 35.4 58.4 36.4 60 36.4 C61.6 36.4 63 35.4 66 34.6 C71 33.2 77.4 34.6 77.4 39.4 C77.4 44.6 72.6 47.4 67.6 46.6 C64.2 46 62.2 44 60 44 C57.8 44 55.8 46 52.4 46.6 C47.4 47.4 42.6 44.6 42.6 39.4 Z'
+  const eyes =
+    'M46.8 41.2 Q49.4 37.4 53.8 38.4 Q56.6 39.2 57 41.2 Q54.6 44.2 50.6 43.8 Q48 43.4 46.8 41.2 Z M73.2 41.2 Q70.6 37.4 66.2 38.4 Q63.4 39.2 63 41.2 Q65.4 44.2 69.4 43.8 Q72 43.4 73.2 41.2 Z'
+  return (
+    <g>
+      <clipPath id={clip}>
+        <path d={`${outline} ${eyes}`} clipRule="evenodd" />
+      </clipPath>
+      <path d={`${outline} ${eyes}`} fillRule="evenodd" fill={SILVER} />
+      {/* the sequins, catching the light */}
+      <g clipPath={`url(#${clip})`}>
+        {SEQUINS.map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r="0.72" fill={(i * 7) % 5 === 0 ? '#ffffff' : (i * 7) % 5 < 3 ? '#d3d8df' : '#9ea6b2'} />
+        ))}
+      </g>
+      {/* white lace along the edge, and beads round the eyes */}
+      <path d={outline} fill="none" stroke="#ffffff" strokeWidth="1.1" strokeDasharray="0.01 1" strokeLinecap="round" />
+      <path d={outline} fill="none" stroke="#f4f6f9" strokeWidth="0.55" />
+      <path d={outline} fill="none" stroke={SILVER_DARK} strokeWidth="0.25" />
+      <path d={eyes} fill="none" stroke="#5b6270" strokeWidth="0.45" />
+      <path d={eyes} fill="none" stroke="#ffffff" strokeWidth="0.55" strokeDasharray="0.01 0.8" strokeLinecap="round" />
+      {/* the spray on the right: feathers behind, then flowers and pearls */}
+      {[
+        { turn: -70, length: 13 },
+        { turn: -42, length: 15 },
+        { turn: -14, length: 13 },
+        { turn: 18, length: 11 },
+        { turn: 50, length: 9 },
+      ].map(({ turn, length }) => (
+        <g key={turn} transform={`translate(77 38.6) rotate(${turn})`}>
+          <path d={`M0 0 Q${length * 0.5} -3 ${length} 0.4 Q${length * 0.5} 2.8 0 0 Z`} fill="#ffffff" stroke="#c9ced6" strokeWidth="0.35" />
+          <path d={`M0.4 0 Q${length * 0.5} -0.2 ${length - 1} 0.4`} fill="none" stroke="#c9ced6" strokeWidth="0.3" />
+        </g>
+      ))}
+      {[
+        { x: 77.6, y: 36.6, r: 1.45 },
+        { x: 76, y: 42.2, r: 1.15 },
+        { x: 80.6, y: 40.6, r: 0.9 },
+      ].map(({ x, y, r }) => (
+        <g key={x} transform={`translate(${x} ${y}) scale(${r})`}>
+          {[0, 72, 144, 216, 288].map((a) => (
+            <ellipse
+              key={a}
+              cx={1.7 * Math.cos((a * Math.PI) / 180)}
+              cy={1.7 * Math.sin((a * Math.PI) / 180)}
+              rx="1.6"
+              ry="1.2"
+              transform={`rotate(${a} ${1.7 * Math.cos((a * Math.PI) / 180)} ${1.7 * Math.sin((a * Math.PI) / 180)})`}
+              fill="#ffffff"
+              stroke="#c9ced6"
+              strokeWidth="0.3"
+            />
+          ))}
+          <circle r="0.9" fill="#efe3bd" />
+        </g>
+      ))}
+      {[
+        [74.4, 39.4],
+        [79.2, 44],
+        [80.4, 36.2],
+        [74.6, 34.8],
+      ].map(([x, y]) => (
+        <g key={x}>
+          <circle cx={x} cy={y} r="0.85" fill="#f7f4ee" stroke="#d6d0c4" strokeWidth="0.25" />
+          <circle cx={x - 0.25} cy={y - 0.3} r="0.25" fill="#ffffff" />
+        </g>
+      ))}
+    </g>
+  )
+}
+
+/** Carnival's colours: round confetti and the streamers (serpentinas), see CarnivalParty. */
+const CARNIVAL = ['#e94f8a', '#ffcf3f', '#3fb6d9', '#7b3fbf', '#5cc96b', '#ff8a3d']
+
+/**
+ * Behind the cat at Carnival: round confetti falling (the birthday's is cut in strips, see
+ * Confetti) and a few curled streamers drifting down. Still: scattered where they are.
+ */
+function CarnivalParty({ box: [bx, by, bw, bh], still }: { box: readonly [number, number, number, number]; still: boolean }) {
+  const streamers: readonly (readonly [number, number, number, number])[] = [
+    // [x along the box, length, seconds to fall, start (0..1)]
+    [0.1, 22, 7, 0.1],
+    [0.32, 18, 8.5, 0.55],
+    [0.7, 20, 7.6, 0.3],
+    [0.9, 16, 9, 0.8],
+  ]
+  return (
+    <g aria-hidden="true">
+      {FLAKES.map(([fx, size, dur, start], i) => {
+        const x = bx + fx * bw
+        const dot = <circle r={size * 0.55} fill={CARNIVAL[i % CARNIVAL.length]} />
+        if (still) return <g key={i} transform={`translate(${x} ${by + 4 + start * (bh - 8)})`}>{dot}</g>
+        const sway = i % 2 ? 3 : -3
+        return (
+          <g key={i} transform={`translate(${x} ${by - 4})`}>
+            <g>
+              <animateTransform attributeName="transform" type="translate" values={`0 0;${sway} ${(bh + 8) / 2};0 ${bh + 8}`} dur={`${dur}s`} begin={`${-start * dur}s`} repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.85;1" dur={`${dur}s`} begin={`${-start * dur}s`} repeatCount="indefinite" />
+              {dot}
+            </g>
+          </g>
+        )
+      })}
+      {streamers.map(([fx, length, dur, start], i) => {
+        const x = bx + fx * bw
+        const curl = `M0 0 q3 ${length / 6} 0 ${length / 3} q-3 ${length / 6} 0 ${length / 3} q3 ${length / 6} 0 ${length / 3}`
+        const ribbon = <path d={curl} fill="none" stroke={CARNIVAL[(i * 2 + 1) % CARNIVAL.length]} strokeWidth="1.3" strokeLinecap="round" />
+        if (still) return <g key={`s${i}`} transform={`translate(${x} ${by + 2 + start * (bh - length - 4)}) rotate(${i % 2 ? 12 : -12})`}>{ribbon}</g>
+        return (
+          <g key={`s${i}`} transform={`translate(${x} ${by - length})`}>
+            <g>
+              <animateTransform attributeName="transform" type="translate" values={`0 0;0 ${bh + length}`} dur={`${dur}s`} begin={`${-start * dur}s`} repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.85;1" dur={`${dur}s`} begin={`${-start * dur}s`} repeatCount="indefinite" />
+              <g>
+                <animateTransform attributeName="transform" type="rotate" values={i % 2 ? '-14;14;-14' : '14;-14;14'} dur="3s" repeatCount="indefinite" />
+                {ribbon}
+              </g>
+            </g>
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+/**
  * A small black top hat for New Year (see domain/holidays), drawn for the upright head (centre
  * 60,42): tilted to one side between the ears, with a golden band and a sheen down the crown.
  */
@@ -841,6 +979,7 @@ function Backdrop({ costume, box, still }: { costume: CostumeName | undefined; b
   if (costume === 'tiara') return <Fireworks box={box} still={still} />
   if (costume === 'topHat') return <Sparkles box={box} still={still} />
   if (costume === 'birthdayHat') return <Confetti box={box} still={still} />
+  if (costume === 'carnivalMask') return <CarnivalParty box={box} still={still} />
   return null
 }
 
@@ -850,6 +989,7 @@ function Costume({ costume }: { costume: CostumeName | undefined }) {
   if (costume === 'tiara') return <Tiara />
   if (costume === 'topHat') return <TopHat />
   if (costume === 'birthdayHat') return <PartyHat />
+  if (costume === 'carnivalMask') return <CarnivalMask />
   return null
 }
 
