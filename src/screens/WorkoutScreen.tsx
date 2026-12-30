@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { headerBottom, useHeaderSlot } from '../ui/headerSlot'
 import { repo } from '../data/instance'
 import { fromDisplayWeight, toDisplayWeight, WEIGHT_STEP } from '../domain/calc'
-import { markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSessions, withSets, type PersonalRecords, type PrKind } from '../domain/progress'
+import { headlineRecord, markPersonalRecords, personalRecords, recordHints, repsToBeat, summarizeSessions, withSets, type PersonalRecords, type PrKind } from '../domain/progress'
 import { isDone, type Exercise, type SetEntry, type Workout, type WorkoutExercise } from '../domain/types'
 import { useNav } from '../nav'
 import { usePrefs } from '../prefsContext'
@@ -754,7 +754,7 @@ const NO_RECORDS = personalRecords([])
 
 /** The reps record to beat at the weight of the next set to do: the next set's weight, the record's reps. */
 function repsHintFor(sets: readonly SetEntry[], records: PersonalRecords): Lift | undefined {
-  const next = sets.find((s) => !s.drop && !isDone(s) && s.weightKg > 0)
+  const next = sets.find((s) => !s.drop && !isDone(s))
   const record = next && repsToBeat(records.reps, next.weightKg)
   return next && record ? { weightKg: next.weightKg, reps: record.reps } : undefined
 }
@@ -1073,16 +1073,17 @@ function PastLine({ target, past }: { target: WorkoutExercise['target']; past: P
   const { t } = prefs
   const lift = (l: Lift) => `${prefs.weight(l.weightKg)} × ${l.reps}`
   const { previous, records, hint } = past
+  const record = headlineRecord(records)
   return (
     <>
       {target && <Prescription t={t} target={target} weights={prefs} />}
       {previous && previous.length === 0 && <p className="muted small member-past">{t('workout.firstTime')}</p>}
-      {previous && previous.length > 0 && (records.bestE1rm || hint.length > 0) && (
+      {previous && previous.length > 0 && (record || hint.length > 0) && (
         <p className="muted small member-past">
-          {records.bestE1rm && t('workout.record', { set: lift(records.bestE1rm.set) })}
+          {record && t('workout.record', { set: lift(record) })}
           {hint.length > 0 && (
             <span className="member-hint">
-              {records.bestE1rm && ' · '}
+              {record && ' · '}
               <DumbbellIcon />
               {hint.map((h, i) => (
                 <span key={h.weightKg} className="nowrap">

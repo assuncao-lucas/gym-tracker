@@ -1,4 +1,4 @@
-import type { PersonalRecords } from '../domain/progress'
+import { headlineRecord, type PersonalRecords } from '../domain/progress'
 import { usePrefs } from '../prefsContext'
 
 type Lift = { weightKg: number; reps: number }
@@ -15,6 +15,9 @@ export function RecordLines({ records, className = 'muted small' }: { records: P
   const { t } = prefs
   const lift = (l: Lift) => `${prefs.weight(l.weightKg)} × ${l.reps}`
   const { bestSet, bestE1rm, heaviest } = records
+  // an exercise without a load: its record is the most reps
+  const bodyweight = !bestE1rm && headlineRecord(records)
+  if (bodyweight) return <p className={className}>{t('workout.record', { set: lift(bodyweight) })}</p>
   const showBest = bestSet && !(bestE1rm && sameLift(bestSet.set, bestE1rm.set))
   if (!showBest && !bestE1rm) return null
   return (

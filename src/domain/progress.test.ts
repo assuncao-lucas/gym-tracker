@@ -15,6 +15,7 @@ import {
   weekProgress,
   weekRecordsFromDigests,
   exerciseDigest,
+  headlineRecord,
   withRecordsBefore,
   withSets,
   recordTieKg,
@@ -373,5 +374,26 @@ describe('best set record', () => {
   it('is the most weight × reps in one set ever', () => {
     const records = personalRecords(summarizeSessions([session('a', 1, [[60, 10], [70, 5]]), session('b', 2, [[40, 20]])]))
     expect(records.bestSet?.set).toEqual({ weightKg: 40, reps: 20 }) // 800 beats 600
+  })
+})
+
+describe('bodyweight (no load)', () => {
+  const past = [session('a', 1, [[0, 22], [0, 18]]), session('b', 2, [[0, 20], [0, 25]])]
+  it('has no 10RM, so no 0 kg hint and no tie keeping an old set', () => {
+    const records = personalRecords(summarizeSessions(past))
+    expect(records.bestE1rm).toBeUndefined()
+  })
+  it('names the most reps as its record', () => {
+    const records = personalRecords(summarizeSessions(past))
+    expect(headlineRecord(records)).toEqual({ weightKg: 0, reps: 25 })
+    expect(records.bestSet?.set).toEqual({ weightKg: 0, reps: 25 })
+  })
+  it('beats it with more reps in one set', () => {
+    const records = personalRecords(summarizeSessions(past))
+    expect(markPersonalRecords([{ weightKg: 0, reps: 24 }, { weightKg: 0, reps: 26 }], records)).toEqual([[], ['reps']])
+  })
+  it('keeps the 10RM record as the headline once a load was used', () => {
+    const records = personalRecords(summarizeSessions([...past, session('c', 3, [[10, 12]])]))
+    expect(headlineRecord(records)).toEqual({ weightKg: 10, reps: 12 })
   })
 })

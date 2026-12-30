@@ -16,7 +16,7 @@ export interface SessionSummary extends Session {
   topWeightKg: number
   topWeightReps: number
   /** Best estimated one-rep max over the sets, and the set that gave it. */
-  /** 0 and no set when no set had MIN_RECORD_REPS reps. */
+  /** 0 and no set when no set with a load had MIN_RECORD_REPS reps (bodyweight has no 1RM). */
   bestE1rmKg: number
   bestE1rmSet?: Lift
   /** The most weight × reps in one set, and that set. */
@@ -47,8 +47,8 @@ export function summarizeSession(session: Session): SessionSummary | undefined {
   let bestSet = sets[0]
   for (const s of sets) {
     if (s.weightKg > top.weightKg || (s.weightKg === top.weightKg && s.reps > top.reps)) top = s
-    if (s.reps >= MIN_RECORD_REPS && (!best || estimatedOneRepMax(s.weightKg, s.reps) > estimatedOneRepMax(best.weightKg, best.reps))) best = s
-    if (s.weightKg * s.reps > bestSet.weightKg * bestSet.reps) bestSet = s
+    if (s.weightKg > 0 && s.reps >= MIN_RECORD_REPS && (!best || estimatedOneRepMax(s.weightKg, s.reps) > estimatedOneRepMax(best.weightKg, best.reps))) best = s
+    if (moreWork(s, bestSet)) bestSet = s
   }
   return {
     ...session,
@@ -61,6 +61,13 @@ export function summarizeSession(session: Session): SessionSummary | undefined {
     bestSet,
     volumeKg: volumeKg(sets),
   }
+}
+
+/** More weight × reps than the other set, or as much in more reps (0 kg × 24 beats 0 kg × 22). */
+function moreWork(a: Lift, b: Lift): boolean {
+  const wa = a.weightKg * a.reps
+  const wb = b.weightKg * b.reps
+  return wa > wb || (wa === wb && a.reps > b.reps)
 }
 
 /** Summaries in chronological order, skipping sessions with no completed sets. */
@@ -142,10 +149,20 @@ export function withSession(before: PersonalRecords, s: SessionSummary): Persona
     records.mostVolume = { volumeKg: s.volumeKg, date: s.date }
   }
   for (const set of s.sets) records.reps = addRepsAt(records.reps ?? [], set, s.date)
-  if (!records.bestSet || s.bestSetKg > records.bestSet.set.weightKg * records.bestSet.set.reps) {
+  if (!records.bestSet || moreWork(s.bestSet, records.bestSet.set)) {
     records.bestSet = { set: s.bestSet, date: s.date }
   }
   return records
+}
+
+/**
+ * The record an exercise's card names: its estimated-10RM record, or for an exercise only ever done
+ * without a load (no 10RM), the most reps done.
+ */
+export function headlineRecord(records: PersonalRecords): Lift | undefined {
+  if (records.bestE1rm) return records.bestE1rm.set
+  const h = records.heaviest
+  return h && h.weightKg <= 0 ? { weightKg: h.weightKg, reps: h.reps } : undefined
 }
 
 /**
@@ -204,7 +221,7 @@ export function markPersonalRecords(sets: readonly Lift[], before: PersonalRecor
   return sets.map((s) => {
     const kinds: PrKind[] = []
     if (s.reps <= 0) return kinds
-    if (s.reps >= MIN_RECORD_REPS) {
+    if (s.weightKg > 0 && s.reps >= MIN_RECORD_REPS) {
       const e1rm = estimatedOneRepMax(s.weightKg, s.reps)
       // A small tolerance so a float round-off is never shown as a record.
       if (bestE1rm !== undefined && e1rm > bestE1rm + EPS && s.weightKg > recordTieKg(bestE1rm, s.reps) + EPS) kinds.push('e1rm')
