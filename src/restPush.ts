@@ -66,8 +66,9 @@ export const restPushOn = () => localStorage.getItem(ON_KEY) === 'on'
 
 /**
  * What to do for a signed-in account whose alarm is not working on this phone. It is on by
- * default: with notifications already allowed it just turns on; otherwise the app asks, once a
- * day until it is on (iOS shows its permission prompt only after a tap), and when the phone
+ * default: the app asks, once a day until it is on (iOS shows its permission prompt only after a
+ * tap), never turning it on by itself (notifications allowed but the alarm off means it was turned
+ * off, possibly before Settings remembered that), and when the phone
  * blocks Pump's notifications it says where to allow them, as often. Never when the person turned
  * it off in Settings, nor while it cannot work here (e.g. an iPhone outside the home-screen app).
  */
@@ -77,11 +78,9 @@ export function restPushOffer(env: {
   on: boolean
   availability: RestPushAvailability
   permission: NotificationPermission | 'none'
-}): 'none' | 'enable' | 'ask' | 'unblock' {
+}): 'none' | 'ask' | 'unblock' {
   if (env.offByUser || env.availability === 'install' || env.availability === 'unsupported') return 'none'
   if (env.on && env.availability === 'ok' && env.permission === 'granted') return 'none'
-  // allowed already: on without asking (also after the permission came back)
-  if (env.permission === 'granted') return 'enable'
   if (env.askedToday) return 'none'
   return env.availability === 'blocked' ? 'unblock' : 'ask'
 }

@@ -8,8 +8,8 @@ import { currentOffer, enableRestPush, markRestPushAsked } from '../restPush'
 
 /**
  * The alarm in other apps is on by default for a signed-in account (so also right after signing up
- * or in): with notifications allowed it turns on by itself; otherwise the app asks for it, or says
- * where to allow Pump's notifications, once a day until it works (see restPushOffer). Never during a
+ * or in): the app asks for it, or says where to allow Pump's notifications, once a day until it
+ * works (see restPushOffer); it never turns on without a yes. Never during a
  * workout, the tour or the terms, and never again once turned off in Settings.
  */
 export function RestPushOffer({ touring }: { touring: boolean }) {
@@ -23,10 +23,6 @@ export function RestPushOffer({ touring }: { touring: boolean }) {
     if (!signedIn || !calm) return
     const offer = currentOffer()
     if (offer === 'none') return
-    if (offer === 'enable') {
-      void enableRestPush()
-      return
-    }
     markRestPushAsked()
     if (offer === 'unblock') {
       void showAlert(t('settings.restPushBlocked'))

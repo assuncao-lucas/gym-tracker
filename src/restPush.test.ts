@@ -35,9 +35,9 @@ describe('restPushOffer', () => {
     expect(restPushOffer(env)).toBe('ask')
     expect(restPushOffer({ ...env, askedToday: true })).toBe('none')
   })
-  it('just turns on when notifications are already allowed, asked today or not', () => {
-    expect(restPushOffer({ ...env, permission: 'granted' })).toBe('enable')
-    expect(restPushOffer({ ...env, permission: 'granted', askedToday: true })).toBe('enable')
+  it('never turns on by itself, even with notifications allowed: it asks, once a day', () => {
+    expect(restPushOffer({ ...env, permission: 'granted' })).toBe('ask')
+    expect(restPushOffer({ ...env, permission: 'granted', askedToday: true })).toBe('none')
   })
   it('says where to allow them when the phone blocks them, once a day too', () => {
     expect(restPushOffer({ ...env, availability: 'blocked', permission: 'denied' })).toBe('unblock')
