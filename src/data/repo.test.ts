@@ -25,6 +25,35 @@ describe('Repo', () => {
     expect(await repo.listExercises()).toHaveLength(BUILTIN_EXERCISES.length)
   })
 
+  it('never makes two exercises of the same name: a second create, at once or later, gets the first', async () => {
+    const [a, b] = await Promise.all([
+      repo.createExercise({ name: 'Remada maluca', muscleGroup: 'back' }),
+      repo.createExercise({ name: 'Remada maluca', muscleGroup: 'back' }),
+    ])
+    expect(b.id).toBe(a.id)
+    expect((await repo.createExercise({ name: ' remada MALUCA ', muscleGroup: 'back' })).id).toBe(a.id)
+    // a built-in, by its name in another language
+    const bench = await repo.createExercise({ name: 'Bench press', muscleGroup: 'chest' })
+    expect(bench.builtinKey).toBeDefined()
+    expect((await repo.listExercises()).filter((e) => e.name === 'Remada maluca')).toHaveLength(1)
+  })
+
+  it('a sheet naming the same new exercise twice imports it once, and keeps an existing one out of its own', async () => {
+    const mine = await repo.createExercise({ name: 'Já existia', muscleGroup: 'other' })
+    const routine = await repo.importRoutine({
+      name: 'Ficha',
+      items: [
+        { newExercise: { name: 'Novo X', muscleGroup: 'other' }, target: {} },
+        { newExercise: { name: 'novo x', muscleGroup: 'other' }, target: {} },
+        { newExercise: { name: 'Já existia', muscleGroup: 'other' }, target: {} },
+      ],
+    })
+    const named = (await repo.listExercises()).filter((e) => /novo x/i.test(e.name ?? ''))
+    expect(named).toHaveLength(1)
+    expect(routine.importedExerciseIds).toEqual([named[0].id])
+    expect(routine.exerciseIds).toContain(mine.id)
+  })
+
   it('a created exercise can be added to the active workout, starting one if needed', async () => {
     const created = await repo.createExercise({ name: '  Smith Squat ', muscleGroup: 'legs' })
     expect(created.name).toBe('Smith Squat')

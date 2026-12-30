@@ -177,6 +177,8 @@ export const test = base.extend<Fixtures>({
       await server.connect(context)
       // the guided tour opens by itself on a new phone
       await context.addInitScript(() => localStorage.setItem('gym-tracker.tourDone', '1'))
+      // the rest alarm asks for notifications after sign-in; test browsers block them
+      await context.addInitScript(() => localStorage.setItem('gym-tracker.restPushOff', 'yes'))
       if (!gate) await context.addInitScript(() => localStorage.setItem('gym-tracker.accountRequested', '1'))
       const phone = new Phone(await context.newPage())
       phones.push(phone)

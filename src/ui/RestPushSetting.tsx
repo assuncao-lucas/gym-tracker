@@ -32,7 +32,7 @@ export function RestPushSetting() {
       if (result === 'denied') setAvailability('blocked')
       if (result === 'error') setError(true)
     } else {
-      await disableRestPush()
+      await disableRestPush(true)
       setOn(false)
     }
     setBusy(false)

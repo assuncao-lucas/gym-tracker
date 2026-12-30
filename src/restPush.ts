@@ -13,7 +13,10 @@ import { detectDevice, isInstalled } from './install'
 const ON_KEY = 'gym-tracker.restPush'
 const DEVICE_KEY = 'gym-tracker.deviceId'
 /** Set once this phone has been offered the alarm (turned on by itself, or asked once). */
-const OFFERED_KEY = 'gym-tracker.restPushOffered'
+/** The day (YYYY-MM-DD) the app last asked for the alarm on this phone. */
+const ASKED_KEY = 'gym-tracker.restPushAsked'
+/** Turned off by the person in Settings: then it is never asked for again. */
+const OFF_KEY = 'gym-tracker.restPushOff'
 const FUNCTION = 'send-rest-alarms'
 
 /**
@@ -62,31 +65,40 @@ export function screenCancelDelay(endAt: number, now: number, leadMs: number): n
 export const restPushOn = () => localStorage.getItem(ON_KEY) === 'on'
 
 /**
- * What to do for a signed-in account that has never been offered the alarm on this phone: it is
- * on by default, so with notifications already allowed it just turns on; otherwise the app asks
- * once (iOS shows its permission prompt only after a tap). Nothing while it cannot work here yet
- * (e.g. an iPhone outside the home-screen app): it is offered once it can.
+ * What to do for a signed-in account whose alarm is not working on this phone. It is on by
+ * default: with notifications already allowed it just turns on; otherwise the app asks, once a
+ * day until it is on (iOS shows its permission prompt only after a tap), and when the phone
+ * blocks Pump's notifications it says where to allow them, as often. Never when the person turned
+ * it off in Settings, nor while it cannot work here (e.g. an iPhone outside the home-screen app).
  */
 export function restPushOffer(env: {
-  offered: boolean
+  askedToday: boolean
+  offByUser: boolean
   on: boolean
   availability: RestPushAvailability
   permission: NotificationPermission | 'none'
-}): 'none' | 'enable' | 'ask' {
-  if (env.offered || env.on || env.availability !== 'ok') return 'none'
-  return env.permission === 'granted' ? 'enable' : 'ask'
+}): 'none' | 'enable' | 'ask' | 'unblock' {
+  if (env.offByUser || env.availability === 'install' || env.availability === 'unsupported') return 'none'
+  if (env.on && env.availability === 'ok' && env.permission === 'granted') return 'none'
+  // allowed already: on without asking (also after the permission came back)
+  if (env.permission === 'granted') return 'enable'
+  if (env.askedToday) return 'none'
+  return env.availability === 'blocked' ? 'unblock' : 'ask'
 }
+
+const today = () => new Date().toLocaleDateString('sv') // YYYY-MM-DD, the phone's day
 
 export function currentOffer() {
   return restPushOffer({
-    offered: localStorage.getItem(OFFERED_KEY) === 'yes',
+    askedToday: localStorage.getItem(ASKED_KEY) === today(),
+    offByUser: localStorage.getItem(OFF_KEY) === 'yes',
     on: restPushOn(),
     availability: currentAvailability(),
     permission: 'Notification' in window ? Notification.permission : 'none',
   })
 }
 
-export const markRestPushOffered = () => localStorage.setItem(OFFERED_KEY, 'yes')
+export const markRestPushAsked = () => localStorage.setItem(ASKED_KEY, today())
 
 /** One of the push's phrases (one per line in the translation), picked at random. */
 export function pickPhrase(lines: string, random = Math.random()): string {
@@ -139,15 +151,20 @@ async function saveSubscription(ask: boolean): Promise<'on' | 'denied' | 'error'
 export async function enableRestPush(): Promise<'on' | 'denied' | 'error'> {
   try {
     const result = await saveSubscription(true)
-    if (result === 'on') localStorage.setItem(ON_KEY, 'on')
+    if (result === 'on') {
+      localStorage.setItem(ON_KEY, 'on')
+      localStorage.removeItem(OFF_KEY)
+    }
     return result
   } catch {
     return 'error'
   }
 }
 
-export async function disableRestPush(): Promise<void> {
+/** Turns the pushes off for this phone; `byUser`: from Settings, so the app stops asking for them. */
+export async function disableRestPush(byUser = false): Promise<void> {
   localStorage.removeItem(ON_KEY)
+  if (byUser) localStorage.setItem(OFF_KEY, 'yes')
   try {
     await supabase?.from('push_devices').delete().eq('device_id', deviceId())
     await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe()

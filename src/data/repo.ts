@@ -10,6 +10,7 @@ import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
 import { volumeKg, weightForOtherReps } from '../domain/calc'
 import { planChanges, targetFromSets, type PlanChange } from '../domain/planUpdate'
 import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
+import { findExerciseNamed } from '../i18n/translate'
 import { newId, withoutPending, type GymDB } from './db'
 import { clearDirty, dirtySnapshot } from './statsCache'
 
@@ -58,17 +59,27 @@ export class Repo {
     return (await this.db.exercises.toArray()).filter(alive)
   }
 
+  /**
+   * A new exercise, unless one with the same name exists already (in any language, ignoring case
+   * and accents): then that one, so a double tap on Create, or a sheet naming a new exercise twice,
+   * never makes two. The forms say so before; this is the last guard.
+   */
   async createExercise(input: { name: string; muscleGroup: MuscleGroup }): Promise<Exercise> {
-    const now = Date.now()
-    const exercise: Exercise = {
-      id: newId(),
-      name: input.name.trim(),
-      muscleGroup: input.muscleGroup,
-      createdAt: now,
-      updatedAt: now,
-    }
-    await this.db.exercises.add(exercise)
-    return exercise
+    return (await this.exerciseNamedOrNew(input)).exercise
+  }
+
+  /** As createExercise, telling whether it was made now (`isNew`) or already there. */
+  async exerciseNamedOrNew(input: { name: string; muscleGroup: MuscleGroup }): Promise<{ exercise: Exercise; isNew: boolean }> {
+    const name = input.name.trim()
+    // in one transaction, so two calls at once see each other
+    return this.db.transaction('rw', this.db.exercises, async () => {
+      const existing = findExerciseNamed((await this.db.exercises.toArray()).filter(alive), name)
+      if (existing) return { exercise: existing, isNew: false }
+      const now = Date.now()
+      const exercise: Exercise = { id: newId(), name, muscleGroup: input.muscleGroup, createdAt: now, updatedAt: now }
+      await this.db.exercises.add(exercise)
+      return { exercise, isNew: true }
+    })
   }
 
   async updateExercise(id: string, patch: Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'archived'>>) {
@@ -971,8 +982,10 @@ export class Repo {
       for (const item of input.items) {
         let id = item.exerciseId
         if (!id && item.newExercise) {
-          id = (await this.createExercise(item.newExercise)).id
-          created.push(id)
+          const { exercise, isNew } = await this.exerciseNamedOrNew(item.newExercise)
+          id = exercise.id
+          // only those made by this import are its own (deleted with the routine if asked)
+          if (isNew) created.push(id)
         }
         idByIndex.push(id)
         if (!id) continue

@@ -4,12 +4,13 @@ import { usePrefs } from '../prefsContext'
 import { useAccount } from '../accountContext'
 import { askConfirm, showAlert } from '../dialog'
 import { repo } from '../data/instance'
-import { currentOffer, enableRestPush, markRestPushOffered } from '../restPush'
+import { currentOffer, enableRestPush, markRestPushAsked } from '../restPush'
 
 /**
- * The alarm in other apps is on by default for a signed-in account: once per phone (new accounts,
- * and those from before it existed, after the update) it turns on, or the app asks for it. Never
- * during a workout, the tour or the terms.
+ * The alarm in other apps is on by default for a signed-in account (so also right after signing up
+ * or in): with notifications allowed it turns on by itself; otherwise the app asks for it, or says
+ * where to allow Pump's notifications, once a day until it works (see restPushOffer). Never during a
+ * workout, the tour or the terms, and never again once turned off in Settings.
  */
 export function RestPushOffer({ touring }: { touring: boolean }) {
   const { t } = usePrefs()
@@ -22,9 +23,13 @@ export function RestPushOffer({ touring }: { touring: boolean }) {
     if (!signedIn || !calm) return
     const offer = currentOffer()
     if (offer === 'none') return
-    markRestPushOffered()
     if (offer === 'enable') {
       void enableRestPush()
+      return
+    }
+    markRestPushAsked()
+    if (offer === 'unblock') {
+      void showAlert(t('settings.restPushBlocked'))
       return
     }
     void (async () => {

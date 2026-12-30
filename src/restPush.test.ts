@@ -30,18 +30,29 @@ describe('screenCancelDelay', () => {
 })
 
 describe('restPushOffer', () => {
-  const env = { offered: false, on: false, availability: 'ok' as const, permission: 'default' as const }
-  it('asks once, when notifications were never asked for', () => {
+  const env = { askedToday: false, offByUser: false, on: false, availability: 'ok' as const, permission: 'default' as const }
+  it('asks once a day until it is on', () => {
     expect(restPushOffer(env)).toBe('ask')
-    expect(restPushOffer({ ...env, offered: true })).toBe('none')
+    expect(restPushOffer({ ...env, askedToday: true })).toBe('none')
   })
-  it('just turns on when notifications are already allowed', () => {
+  it('just turns on when notifications are already allowed, asked today or not', () => {
     expect(restPushOffer({ ...env, permission: 'granted' })).toBe('enable')
+    expect(restPushOffer({ ...env, permission: 'granted', askedToday: true })).toBe('enable')
   })
-  it('leaves it alone when on, or when it cannot work here yet', () => {
-    expect(restPushOffer({ ...env, on: true })).toBe('none')
+  it('says where to allow them when the phone blocks them, once a day too', () => {
+    expect(restPushOffer({ ...env, availability: 'blocked', permission: 'denied' })).toBe('unblock')
+    expect(restPushOffer({ ...env, availability: 'blocked', permission: 'denied', on: true })).toBe('unblock')
+    expect(restPushOffer({ ...env, availability: 'blocked', permission: 'denied', askedToday: true })).toBe('none')
+  })
+  it('leaves it alone when on and working, turned off in Settings, or unable to work here', () => {
+    expect(restPushOffer({ ...env, on: true, permission: 'granted' })).toBe('none')
+    expect(restPushOffer({ ...env, offByUser: true })).toBe('none')
+    expect(restPushOffer({ ...env, offByUser: true, permission: 'granted' })).toBe('none')
     expect(restPushOffer({ ...env, availability: 'install' })).toBe('none')
-    expect(restPushOffer({ ...env, availability: 'blocked', permission: 'denied' })).toBe('none')
+    expect(restPushOffer({ ...env, availability: 'unsupported', permission: 'none' })).toBe('none')
+  })
+  it('asks again when it was on but the permission went back to undecided', () => {
+    expect(restPushOffer({ ...env, on: true })).toBe('ask')
   })
 })
 

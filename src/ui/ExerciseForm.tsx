@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { MUSCLE_GROUPS, type Exercise, type MuscleGroup } from '../domain/types'
 import { findExerciseNamed, findSimilarExercises } from '../i18n/translate'
 import { usePrefs } from '../prefsContext'
@@ -35,7 +35,10 @@ export function ExerciseForm({
   const [error, setError] = useState<string>()
   const [similar, setSimilar] = useState<{ action: ExerciseFormAction; matches: Exercise[] }>()
 
+  // a second tap while the first is being saved does nothing (it made the exercise twice)
+  const busy = useRef(false)
   const submit = async (action: ExerciseFormAction, anyway = false) => {
+    if (busy.current) return
     const trimmed = name.trim()
     if (!trimmed) return setError(t('exerciseForm.nameRequired'))
     if (findExerciseNamed(allExercises, trimmed, editingId)) return setError(t('exerciseForm.duplicate'))
@@ -48,7 +51,12 @@ export function ExerciseForm({
       )
       if (matches.length) return setSimilar({ action, matches })
     }
-    await action.onSubmit({ name: trimmed, muscleGroup })
+    busy.current = true
+    try {
+      await action.onSubmit({ name: trimmed, muscleGroup })
+    } finally {
+      busy.current = false
+    }
   }
 
   return (
