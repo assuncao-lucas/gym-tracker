@@ -772,8 +772,12 @@ function Fireworks({ box: [bx, by, bw, bh], still }: { box: readonly [number, nu
           </>
         )
         const at0 = `${-((BURST_S - at) % BURST_S)}s`
+        // the whole burst inside the drawing, at its biggest (sparks at 1.12 r, grown by 1.1):
+        // cut by the frame, it looks broken
+        const reach = r * 1.12 * 1.1 + 2
+        const inside = (v: number, from: number, size: number) => Math.min(from + size - reach, Math.max(from + reach, v))
         return (
-          <g key={i} transform={`translate(${bx + fx * bw} ${by + fy * bh})`}>
+          <g key={i} transform={`translate(${inside(bx + fx * bw, bx, bw)} ${inside(by + fy * bh, by, bh)})`}>
             {still ? (
               <g opacity="0.7">{body}</g>
             ) : (
@@ -1057,7 +1061,8 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
   if (pose === 'sleep') {
     const tail = 'M94 88 C90 96 52 97 40 92'
     return (
-      <svg className={className} viewBox="14 18 106 82" {...a11y}>
+      // data-holiday: something is drawn behind the cat, up to the top of the drawing (see .no-workout-cat)
+      <svg className={className} viewBox="14 18 106 82" data-holiday={costume ? '' : undefined} {...a11y}>
         <Backdrop costume={costume} box={[14, 18, 106, 82]} still={still} />
         <clipPath id={`${id}body`}>
           <path d="M30 90 C26 66 50 56 70 58 C92 60 100 76 96 90 Z" />
@@ -1252,7 +1257,7 @@ export function Cat({ cat, pose, className, title, plates = 0, snackAt, pickUp, 
           ))}
         </g>
       ))}
-      {garland && <Lei kind={garland} from={[43.5, 55]} via={[60, 80]} to={[76.5, 55]} count={11} />}
+      {garland && <Lei kind={garland} from={[48, 51.5]} via={[60, 80]} to={[72, 51.5]} count={9} />}
       <UprightHead coat={coat} clip={`${id}head`} happyAt={snackAt === undefined || still ? undefined : snackAt + SNACK.happy} costume={costume} />
       {snackAt !== undefined && !still && <Snack coat={coat} at={snackAt} />}
           </g>

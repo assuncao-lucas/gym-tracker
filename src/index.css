@@ -4683,6 +4683,10 @@ textarea {
   /* the sleep pose leaves room above the cat in its drawing: take some of it back */
   margin-top: -28px;
 }
+/* none on a holiday: the fireworks or snow up there would go under the header */
+.no-workout-cat[data-holiday] {
+  margin-top: 0;
+}
 
 /* a routine planned for today, in the catalogue */
 .today-tag {
