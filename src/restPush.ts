@@ -1,5 +1,6 @@
 import { supabase } from './data/supabase'
 import { detectDevice, isInstalled } from './install'
+import { logError } from './errorLog'
 
 /**
  * The rest alarm in other apps (M7). While the app is on screen the bell rings; when the phone
@@ -12,12 +13,25 @@ import { detectDevice, isInstalled } from './install'
 
 const ON_KEY = 'gym-tracker.restPush'
 const DEVICE_KEY = 'gym-tracker.deviceId'
-/** Set once this phone has been offered the alarm (turned on by itself, or asked once). */
 /** The day (YYYY-MM-DD) the app last asked for the alarm on this phone. */
 const ASKED_KEY = 'gym-tracker.restPushAsked'
 /** Turned off by the person in Settings: then it is never asked for again. */
 const OFF_KEY = 'gym-tracker.restPushOff'
 const FUNCTION = 'send-rest-alarms'
+
+/**
+ * Notes in the error log (Settings) what the alarm did and why, while it is being checked on real
+ * phones: whether the app asked, what was answered, and where turning it on failed.
+ */
+export function notePush(text: string): void {
+  logError('push', Object.assign(new Error(text), { stack: '' }))
+}
+
+/** The alarm's state on this phone, for the notes. */
+export function pushState(): string {
+  const permission = 'Notification' in window ? Notification.permission : 'none'
+  return `on:${restPushOn()} off:${restPushOffByUser()} asked:${localStorage.getItem(ASKED_KEY) ?? '-'} availability:${currentAvailability()} permission:${permission}`
+}
 
 /**
  * How long before the end of a rest the app, if it is on screen, calls the push off: the bell
@@ -63,6 +77,7 @@ export function screenCancelDelay(endAt: number, now: number, leadMs: number): n
 }
 
 export const restPushOn = () => localStorage.getItem(ON_KEY) === 'on'
+export const restPushOffByUser = () => localStorage.getItem(OFF_KEY) === 'yes'
 
 /**
  * What to do for a signed-in account whose alarm is not working on this phone. It is on by
@@ -90,7 +105,7 @@ const today = () => new Date().toLocaleDateString('sv') // YYYY-MM-DD, the phone
 export function currentOffer() {
   return restPushOffer({
     askedToday: localStorage.getItem(ASKED_KEY) === today(),
-    offByUser: localStorage.getItem(OFF_KEY) === 'yes',
+    offByUser: restPushOffByUser(),
     on: restPushOn(),
     availability: currentAvailability(),
     permission: 'Notification' in window ? Notification.permission : 'none',
@@ -123,14 +138,20 @@ async function saveSubscription(ask: boolean): Promise<'on' | 'denied' | 'error'
   if (!supabase) return 'error'
   if (ask && Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') return 'denied'
   const user = await userId()
-  if (!user) return 'error'
+  if (!user) {
+    notePush('subscription: no session')
+    return 'error'
+  }
   const registration = await navigator.serviceWorker.ready
   let subscription = await registration.pushManager.getSubscription()
   if (!subscription) {
     // a plain GET (no headers, so no CORS preflight): the function answers it with the public key
     const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${FUNCTION}`)
     const { publicKey } = (await res.json()) as { publicKey?: string }
-    if (!publicKey) return 'error'
+    if (!publicKey) {
+      notePush('subscription: no public key')
+      return 'error'
+    }
     const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
     subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
   }
@@ -143,6 +164,7 @@ async function saveSubscription(ask: boolean): Promise<'on' | 'denied' | 'error'
     auth: keys?.auth,
     updated_at: new Date().toISOString(),
   })
+  if (error) notePush(`subscription: not saved (${error.code ?? error.message})`)
   return error ? 'error' : 'on'
 }
 
@@ -154,14 +176,17 @@ export async function enableRestPush(): Promise<'on' | 'denied' | 'error'> {
       localStorage.setItem(ON_KEY, 'on')
       localStorage.removeItem(OFF_KEY)
     }
+    notePush(`turned on: ${result}`)
     return result
-  } catch {
+  } catch (e) {
+    notePush(`turned on: failed (${e instanceof Error ? `${e.name} ${e.message}` : String(e)})`)
     return 'error'
   }
 }
 
 /** Turns the pushes off for this phone; `byUser`: from Settings, so the app stops asking for them. */
 export async function disableRestPush(byUser = false): Promise<void> {
+  notePush(`turned off${byUser ? ' in Settings' : ''}`)
   localStorage.removeItem(ON_KEY)
   if (byUser) localStorage.setItem(OFF_KEY, 'yes')
   try {

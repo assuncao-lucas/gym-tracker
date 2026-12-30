@@ -4,7 +4,7 @@ import { usePrefs } from '../prefsContext'
 import { useAccount } from '../accountContext'
 import { askConfirm, showAlert } from '../dialog'
 import { repo } from '../data/instance'
-import { currentOffer, enableRestPush, markRestPushAsked } from '../restPush'
+import { currentAvailability, currentOffer, enableRestPush, markRestPushAsked, notePush, pushState, restPushOffByUser, restPushOn } from '../restPush'
 
 /**
  * The alarm in other apps is on by default for a signed-in account (so also right after signing up
@@ -22,6 +22,11 @@ export function RestPushOffer({ touring }: { touring: boolean }) {
   useEffect(() => {
     if (!signedIn || !calm) return
     const offer = currentOffer()
+    // what was decided: when it asks, and when it does not although the alarm could be on and
+    // was not turned off (not every time the app opens with it on, or off by choice)
+    if (offer !== 'none' || (!restPushOn() && !restPushOffByUser() && currentAvailability() === 'ok')) {
+      notePush(`offer: ${offer} (${pushState()})`)
+    }
     if (offer === 'none') return
     markRestPushAsked()
     if (offer === 'unblock') {
@@ -30,6 +35,7 @@ export function RestPushOffer({ touring }: { touring: boolean }) {
     }
     void (async () => {
       const yes = await askConfirm(t('push.offer'), { confirmLabel: t('push.offerYes'), cancelLabel: t('push.offerNo') })
+      notePush(`offer answered: ${yes ? 'yes' : 'not now'}`)
       if (!yes) return
       // still inside the tap on "Turn on": iOS shows its permission prompt only then
       const result = await enableRestPush()
