@@ -9,6 +9,7 @@ import { usePrefs } from '../prefsContext'
 import { useWeekStart } from '../ui/weekStart'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { RideList, RideSummary } from '../ui/RideSummary'
+import { PeriodSummary } from '../ui/SummaryReport'
 import { useFinishedRides } from '../ui/rides'
 import { useToday } from '../ui/today'
 import { useWorkoutName } from '../ui/routineNames'
@@ -17,8 +18,8 @@ import { useWorkoutName } from '../ui/routineNames'
 const MIN_RISE = 0.05
 
 /**
- * One week summed up (opened from the start screen's week line): totals against the week before,
- * each record, the largest 10RM rise first, and the workouts. The arrows go through the weeks.
+ * Summaries (opened from the start screen's week line): of a week, or of any period picked.
+ * A week's: totals, each record, the largest 10RM rise first, and the workouts. The arrows go through the weeks.
  */
 export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from: number): void; onBack(): void }) {
   const prefs = usePrefs()
@@ -27,10 +28,12 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
   const now = useToday()
   const [summaryOf, setSummaryOf] = useState<string>()
   const [rideOpen, setRideOpen] = useState<string>()
+  // a week, with arrows through the weeks, or any period picked
+  const [mode, setMode] = useState<'week' | 'period'>('week')
   const allRides = useFinishedRides()
   const workoutName = useWorkoutName()
   const data = useLiveQuery(async () => {
-    const [week, exercises] = await Promise.all([repo.weekSummary(from, now), repo.listExercises()])
+    const [week, exercises] = await Promise.all([repo.weekSummary(from), repo.listExercises()])
     return { week, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])) }
   }, [from, now, lang])
 
@@ -43,20 +46,36 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
       <h1>{t('weekSummary.title')}</h1>
     </header>
   )
+  const modes = (
+    <div className="segmented" role="group" aria-label={t('weekSummary.title')}>
+      {(['week', 'period'] as const).map((m) => (
+        <button key={m} className={mode === m ? 'selected' : undefined} aria-pressed={mode === m} onClick={() => setMode(m)}>
+          {t(m === 'week' ? 'weekSummary.week' : 'weekSummary.period')}
+        </button>
+      ))}
+    </div>
+  )
+  if (mode === 'period')
+    return (
+      <>
+        {header}
+        <main className="app-main week-screen">
+          {modes}
+          <PeriodSummary />
+        </main>
+      </>
+    )
   if (!data) return header
 
   // the week on screen: the one before, for a moment, while another loads
   const { week, names } = data
-  const { totals, previous, records, workouts } = week
+  const { totals, records, workouts } = week
   const rides = (allRides ?? []).filter((r) => r.startedAt >= week.from && r.startedAt < addDays(week.from, 7)).reverse()
   const earlier = week.earlier || (allRides ?? []).some((r) => r.startedAt < week.from)
   const range = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(week.from, addDays(week.from, 6))
   const label = week.from === thisWeek ? t('weekSummary.this') : week.from === addDays(thisWeek, -7) ? t('weekSummary.last') : undefined
   const weekday = (ms: number) => new Intl.DateTimeFormat(lang, { weekday: 'long' }).format(ms)
   const load = (kg: number) => prefs.num(toDisplayWeight(kg, unit), 1)
-  const delta = (diff: number, suffix = '') => (
-    <span className={diff > 0 ? 'week-delta up' : 'week-delta'}>{diff === 0 ? '=' : `${diff > 0 ? '↑' : '↓'} ${prefs.num(Math.abs(diff))}${suffix}`}</span>
-  )
   const change = (r: WeekRecord) =>
     r.kind === 'e1rm'
       ? `${load(r.fromKg)} → ${load(r.toKg)}\u00a0${unit}`
@@ -68,6 +87,7 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
     <>
       {header}
       <main className="app-main week-screen">
+        {modes}
         <div className="calendar-header week-nav">
           <button className="icon-button" onClick={() => onWeek(addDays(from, -7))} disabled={!earlier} aria-label={t('weekSummary.prev')}>
             ‹
@@ -90,25 +110,21 @@ export function WeekScreen({ from, onWeek, onBack }: { from: number; onWeek(from
                 <dt>{t('weekSummary.workouts')}</dt>
                 <dd>
                   {totals.workouts}
-                  {previous && delta(totals.workouts - previous.workouts)}
                 </dd>
               </div>
               <div>
                 <dt>{t('summary.sets')}</dt>
                 <dd>
                   {totals.sets}
-                  {previous && delta(totals.sets - previous.sets)}
                 </dd>
               </div>
               <div>
                 <dt>{t('summary.volume')}</dt>
                 <dd>
                   {prefs.num(toDisplayWeight(totals.volumeKg, unit), 0)} <span className="summary-unit">{unit}</span>
-                  {previous && previous.volumeKg > 0 && delta(Math.round((totals.volumeKg / previous.volumeKg - 1) * 100), '%')}
                 </dd>
               </div>
             </dl>
-            {previous && <p className="muted small">{t(week.from === thisWeek ? 'weekSummary.comparedSoFar' : 'weekSummary.compared')}</p>}
 
             <h3 className="summary-heading">
               {t('weekSummary.records')}

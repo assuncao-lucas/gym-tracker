@@ -67,6 +67,14 @@ export function distanceBetween(a: Pick<Fix, 'lat' | 'lon'>, b: Pick<Fix, 'lat' 
 
 export const rideKind = (ride: Pick<Ride, 'kind'>): RideKind => ride.kind ?? 'bike'
 
+/** The rides and the runs added up, each kind done (rides first): how many, how far and how long moving. */
+export function cardioTotals(rides: readonly Pick<Ride, 'kind' | 'distanceM' | 'movingMs'>[]): { kind: RideKind; count: number; distanceM: number; movingMs: number }[] {
+  return RIDE_KINDS.map((kind) => {
+    const own = rides.filter((r) => rideKind(r) === kind)
+    return { kind, count: own.length, distanceM: own.reduce((n, r) => n + r.distanceM, 0), movingMs: own.reduce((n, r) => n + r.movingMs, 0) }
+  }).filter((k) => k.count > 0)
+}
+
 export function newRide(id: string, now: number, kind: RideKind = 'bike'): Ride {
   return { id, ...(kind === 'run' && { kind }), startedAt: now, pausedMs: 0, distanceM: 0, movingMs: 0, gapM: 0, track: [[]], updatedAt: now }
 }

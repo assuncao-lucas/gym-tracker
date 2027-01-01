@@ -1,13 +1,16 @@
-// A plan's summary over a period: its workouts against the period before, and how each of its
-// exercises went from its first session in the period to its last.
+// A plan's summary over a period (or any period's, with no plan): its workouts, and how each
+// exercise went from its first session in the period to its last.
+import { calendarWeeks } from './programs'
 import { markPersonalRecords, withRecordsBefore, type SessionSummary } from './progress'
 
 type Lift = { weightKg: number; reps: number }
 
 export interface ProgramWorkout {
   startedAt: number
-  /** The plan's routines it was loaded from. */
+  /** The plan's routines it was loaded from (none: a workout with some of the plan's exercises). */
   routineIds: readonly string[]
+  /** The exercises with a set done in it. */
+  exerciseIds: readonly string[]
   sets: number
   volumeKg: number
 }
@@ -38,15 +41,13 @@ export interface ExerciseProgress {
 
 export interface ProgramSummary {
   totals: Totals
-  /** The same, over the period of the same length just before. */
-  before: Totals
-  /** Workouts per week over the period (a week at least). */
+  /** Workouts per calendar week over the period (the current week counts as one). */
   perWeek: number
   /** Each routine's exercises (an exercise in two of them, under the first), the largest rise first. */
   routines: { routineId: string; exercises: ExerciseProgress[] }[]
+  /** The exercises done in the period's workouts that none of the routines has, the largest rise first. */
+  others: ExerciseProgress[]
 }
-
-const WEEK = 7 * 86_400_000
 
 function totalsOf(workouts: readonly ProgramWorkout[], from: number, to: number): Totals {
   const inside = workouts.filter((w) => w.startedAt >= from && w.startedAt < to)
@@ -101,26 +102,26 @@ export function programSummary(input: {
   workouts: readonly ProgramWorkout[]
   from: number
   to: number
+  weekStart: 0 | 1
 }): ProgramSummary {
   const { from, to } = input
-  const length = Math.max(to - from, 1)
   const seen = new Set<string>()
-  const routines = input.routines.map((r) => {
-    const exercises = r.exerciseIds
+  const progressOf = (ids: readonly string[]) =>
+    ids
       .filter((id) => !seen.has(id) && (seen.add(id), true))
       .map((id) => exerciseProgress(id, input.summariesByExercise.get(id) ?? [], from, to))
       // the largest rise first; then those with no change to tell, then those not done
       .map((e, i) => ({ e, i }))
       .sort((a, b) => rank(b.e) - rank(a.e) || a.i - b.i)
       .map(({ e }) => e)
-    return { routineId: r.id, exercises }
-  })
+  const routines = input.routines.map((r) => ({ routineId: r.id, exercises: progressOf(r.exerciseIds) }))
+  const others = progressOf(input.workouts.filter((w) => w.startedAt >= from && w.startedAt < to).flatMap((w) => w.exerciseIds))
   const totals = totalsOf(input.workouts, from, to)
   return {
     totals,
-    before: totalsOf(input.workouts, from - length, from),
-    perWeek: totals.workouts / Math.max(length / WEEK, 1),
+    perWeek: totals.workouts / calendarWeeks(from, to, input.weekStart),
     routines,
+    others,
   }
 }
 

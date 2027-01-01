@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isLongestRide, newRide, rideApproximate, rideAverageKmh, rideElapsedMs, RideRecorder, routeDrawing, type Fix } from './ride'
+import { cardioTotals, isLongestRide, newRide, rideApproximate, rideAverageKmh, rideElapsedMs, RideRecorder, routeDrawing, type Fix } from './ride'
 
 const START = 1_000_000
 /** A reading `north` metres up from the start, `s` seconds in. */
@@ -140,5 +140,17 @@ describe('routeDrawing', () => {
   })
   it('draws nothing without a route', () => {
     expect(routeDrawing([[]], 300, 120, 10)).toBeUndefined()
+  })
+})
+
+describe('cardio totals', () => {
+  it('adds up rides and runs apart, the kinds done only, rides first', () => {
+    const r = (kind: 'run' | undefined, km: number, min: number) => ({ kind, distanceM: km * 1000, movingMs: min * 60_000 })
+    expect(cardioTotals([r('run', 5, 30), r(undefined, 20, 60), r('run', 3, 20)])).toEqual([
+      { kind: 'bike', count: 1, distanceM: 20_000, movingMs: 3_600_000 },
+      { kind: 'run', count: 2, distanceM: 8000, movingMs: 3_000_000 },
+    ])
+    expect(cardioTotals([r('run', 5, 30)]).map((k) => k.kind)).toEqual(['run'])
+    expect(cardioTotals([])).toEqual([])
   })
 })

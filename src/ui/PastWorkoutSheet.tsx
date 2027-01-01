@@ -14,6 +14,7 @@ import { LinkIcon, SwapLabel, TrashLabel } from './icons'
 import { useSheetDrag } from './sheetDrag'
 import { SwapExerciseSheet } from './SwapExerciseSheet'
 import { useToday } from './today'
+import { DateInput, TimeInput } from './DateInput'
 
 /** Where the draft waits while it is filled in, so a closed app or sheet loses nothing. */
 const DRAFT_KEY = 'gym-tracker.pastWorkout'
@@ -269,11 +270,11 @@ export function PastWorkoutSheet({ date, onClose, onSaved }: { date?: string; on
           <div className="past-when">
             <label>
               {t('past.date')}
-              <input type="date" max={today} value={draft.date} onChange={(e) => patch({ date: e.target.value })} />
+              <DateInput label={t('past.date')} max={today} value={draft.date} onChange={(date) => patch({ date })} />
             </label>
             <label>
               {t('past.time')}
-              <input type="time" value={draft.time} onChange={(e) => patch({ time: e.target.value })} />
+              <TimeInput aria-label={t('past.time')} value={draft.time} onChange={(e) => patch({ time: e.target.value })} />
             </label>
             <label>
               {t('past.minutes')}

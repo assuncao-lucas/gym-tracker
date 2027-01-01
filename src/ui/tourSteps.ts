@@ -45,6 +45,14 @@ export const NEWS: readonly { id: string; steps: readonly TourStep[] }[] = [
       { tab: 'home', text: 'news.0580.more' },
     ],
   },
+  {
+    id: '0.59.0',
+    steps: [
+      { tab: 'home', target: 'week-line', text: 'news.0590.period' },
+      { tab: 'workout', text: 'news.0590.plan' },
+      { tab: 'home', target: 'week-line', text: 'news.0590.compare' },
+    ],
+  },
 ]
 
 const SEEN_KEY = 'gym-tracker.newsSeen'

@@ -1,5 +1,6 @@
 // Plans ("fichas"): a trainer's routines grouped, in the order they are done each week, from the
 // day the plan started. They are kept with the account's settings (see syncedPrefs.ts), as a list.
+import { addDays, startOfWeek } from './weekdays'
 
 export interface Program {
   id: string
@@ -69,26 +70,31 @@ export function nextRoutineId(program: Program, workoutsNewestFirst: readonly { 
 /** The period a plan's summary covers: since the plan started, or the last weeks (one or more). */
 export type ProgramPeriod = 'start' | number
 
-const DAY = 86_400_000
-const WEEK = 7 * DAY
-
-/**
- * How many weeks back a summary can go: the whole weeks from the plan's start to now (or to the
- * day it was archived). A plan started three weeks ago has no "last 4 weeks".
- */
-export function maxWeeksBack(program: Program, now: number): number {
-  const to = Math.min(now, program.archivedAt ?? now)
-  return Math.max(0, Math.floor((to - program.startedAt) / WEEK))
+/** The calendar weeks from the one holding `from` to the one holding the moment before `to`, both counted. */
+export function calendarWeeks(from: number, to: number, weekStart: 0 | 1): number {
+  if (to <= from) return 1
+  return Math.round((startOfWeek(to - 1, weekStart) - startOfWeek(from, weekStart)) / (7 * 86_400_000)) + 1
 }
 
 /**
- * The period's bounds [from, to): up to now, or to the day the plan was archived. Weeks count back
- * from there, but never before the plan started.
+ * How many weeks back a summary can go: the calendar weeks (as the week starts in the app's
+ * language) from the one the plan started in to the current one (or the one it was archived in).
+ * A plan started on 20 December (a Sunday) has two weeks on 1 January: 20–26 and 27 December on.
  */
-export function periodBounds(program: Program, period: ProgramPeriod, now: number): { from: number; to: number } {
-  const to = Math.min(now, program.archivedAt ?? now)
+export function maxWeeksBack(program: Program, end: number, weekStart: 0 | 1): number {
+  const to = Math.min(end, program.archivedAt ?? end)
+  return calendarWeeks(program.startedAt, to, weekStart)
+}
+
+/**
+ * The period's bounds [from, to): up to `end` (the end of today), or to the day the plan was
+ * archived. The last N weeks are calendar weeks, the current one included (1: this week so far),
+ * but never before the plan started.
+ */
+export function periodBounds(program: Program, period: ProgramPeriod, end: number, weekStart: 0 | 1): { from: number; to: number } {
+  const to = Math.min(end, program.archivedAt ?? end)
   if (period === 'start') return { from: program.startedAt, to }
-  return { from: Math.max(program.startedAt, to - period * WEEK), to }
+  return { from: Math.max(program.startedAt, addDays(startOfWeek(to - 1, weekStart), -7 * (period - 1))), to }
 }
 
 /**

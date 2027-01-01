@@ -26,7 +26,7 @@ test('routines are grouped in a plan: its next routine on Home, and its summary'
   await phone.button(/Nova ficha/).click()
   const editor = page.getByRole('dialog', { name: 'Nova ficha' })
   await editor.getByRole('textbox').first().fill('Ficha teste')
-  await editor.getByLabel('Início da ficha').fill(daysAgo(7))
+  await phone.pickDate(editor, 'Início da ficha', daysAgo(7))
   await editor.getByRole('button', { name: 'Pôr Treino A na ficha' }).click()
   await editor.getByRole('button', { name: 'Pôr Treino B na ficha' }).click()
   await editor.getByRole('button', { name: 'Salvar', exact: true }).click()
@@ -42,7 +42,7 @@ test('routines are grouped in a plan: its next routine on Home, and its summary'
   await phone.button(/Registrar treino passado/).click()
   const sheet = page.getByRole('dialog', { name: 'Treino passado' })
   // yesterday: a workout today would fill today's card instead
-  await sheet.getByLabel('Dia').fill(daysAgo(1))
+  await phone.pickDate(sheet, 'Dia', daysAgo(1))
   await sheet.getByRole('button', { name: /Treino A/ }).click()
   await sheet.getByLabel('Supino reto com barra, Série 1: kg').fill('40')
   await sheet.getByLabel('Supino reto com barra, Série 1: reps').fill('10')
@@ -60,12 +60,55 @@ test('routines are grouped in a plan: its next routine on Home, and its summary'
   await expect(summary).toContainText('um treino só no período')
   await expect(summary).toContainText('Agachamento livre')
   await expect(summary).toContainText('não feito no período')
-  // weeks back, never before the plan's start: started a week ago, at most 1
+  // calendar weeks back, never before the plan's start: started a week ago, last week and this one
   await summary.getByRole('button', { name: 'Últimas semanas' }).click()
-  await expect(summary.locator('.program-weeks output')).toHaveText('1 semana')
+  await expect(summary.locator('.program-weeks output')).toHaveText('2 semanas')
   await expect(summary.getByRole('button', { name: 'Mais semanas' })).toBeDisabled()
+  await summary.getByRole('button', { name: 'Menos semanas' }).click()
+  await expect(summary.locator('.program-weeks output')).toHaveText('1 semana')
   await expect(summary.getByRole('button', { name: 'Menos semanas' })).toBeDisabled()
   await expect(summary.locator('.summary-stats')).toContainText('Treinos1')
+  await expect(summary).toContainText('2 rotinas na ficha')
+  await summary.getByRole('button', { name: 'Fechar' }).click()
+
+  // a free workout with one of the plan's exercises counts; the exercise not in it is listed apart
+  await phone.startFreeWorkout('Supino reto com barra', 'Supino inclinado com barra')
+  await phone.logSet('Supino reto com barra', 1, '42,5', '10')
+  await phone.logSet('Supino inclinado com barra', 1, '30', '10')
+  await phone.finishWorkout()
+  await phone.tab('Treino')
+  await page.locator('.program-group').getByRole('button', { name: /Resumo da ficha/ }).click()
+  await expect(summary.locator('.summary-stats')).toContainText('Treinos2')
+  await expect(summary.locator('section').filter({ hasText: 'Outros exercícios' })).toContainText('Supino inclinado com barra')
+  await summary.getByRole('button', { name: 'Fechar' }).click()
+
+  // any period's summary, beside the week's: every workout and exercise in it
+  const now = Date.now()
+  const ride = { pausedMs: 0, gapM: 0, track: [], updatedAt: now }
+  await phone.putRecord('rides', { ...ride, id: 'bike', startedAt: now - 60_000, finishedAt: now, movingMs: 3_900_000, distanceM: 21_000 })
+  await phone.putRecord('rides', { ...ride, id: 'run', kind: 'run', startedAt: now - 30_000, finishedAt: now, movingMs: 1_500_000, distanceM: 5000 })
+  await page.reload()
+  await phone.tab('Início')
+  await page.locator('.week-progress').click()
+  await expect(page.locator('h1')).toHaveText('Resumos')
+  await page.getByRole('button', { name: 'Período', exact: true }).click()
+  const period = page.locator('main')
+  await expect(period.locator('.summary-stats')).toContainText('Treinos2')
+  await expect(period.locator('section').filter({ hasText: 'Exercícios' })).toContainText('Supino inclinado com barra')
+  await phone.pickDate(period, 'De', daysAgo(0))
+  await expect(period.locator('.summary-stats')).toContainText('Treinos1')
+  // the end is never before the start: those days cannot be picked
+  await period.getByRole('button', { name: /^Até: / }).click()
+  await expect(page.locator(`.day-picker [data-day="${daysAgo(0)}"]`)).toBeEnabled()
+  if (daysAgo(1).slice(0, 7) === daysAgo(0).slice(0, 7)) await expect(page.locator(`.day-picker [data-day="${daysAgo(1)}"]`)).toBeDisabled()
+  await page.locator('.day-picker').getByRole('button', { name: 'Hoje' }).click()
+
+  // the cardio done, rides and runs apart; the dates in the app's language
+  await phone.pickDate(period, 'De', daysAgo(0))
+  await phone.pickDate(period, 'Até', daysAgo(0))
+  const cardio = period.locator('section').filter({ hasText: 'Cárdio' })
+  await expect(cardio.getByRole('listitem')).toHaveText([/1 pedalada21 km1 h 5 min · 19,4 km\/h/, /1 corrida5 km25 min · 5:00 min\/km/])
+  await expect(period.locator('.date-input').first()).toHaveText(new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date()))
 })
 
 test('a whole plan is imported from the AI table: its routines, then the plan to save', async ({ phone }) => {
@@ -152,6 +195,12 @@ test('someone already using the app gets the cat’s tour of what is new, once',
   await expect(news).toContainText('treino passado')
   await news.getByRole('button', { name: 'Próximo' }).click()
   await expect(news).toContainText('duplicar uma rotina')
+  await news.getByRole('button', { name: 'Próximo' }).click()
+  await expect(news).toContainText('qualquer período')
+  await news.getByRole('button', { name: 'Próximo' }).click()
+  await expect(news).toContainText('fora das rotinas')
+  await news.getByRole('button', { name: 'Próximo' }).click()
+  await expect(news).toContainText('não comparam mais')
   await news.getByRole('button', { name: 'Bora' }).click()
   await expect(news).toBeHidden()
   await page.reload()

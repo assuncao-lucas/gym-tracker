@@ -46,7 +46,7 @@ export function WeekProgressLine() {
   else if (rides > 0) parts.push(t('ride.count', { count: rides }))
 
   return (
-    <button className="week-progress" onClick={() => openWeek(progress.from)}>
+    <button className="week-progress" data-tour="week-line" onClick={() => openWeek(progress.from)}>
       <span className="week-progress-label">{t(progress.lastWeek ? 'progress.week.lastWeek' : 'progress.week.thisWeek')}</span>{' '}
       {parts.map((part, i) => (
         <Fragment key={i}>
@@ -62,7 +62,7 @@ export function WeekProgressLine() {
         </Fragment>
       ))}
       <span className="week-progress-open">
-        {t('weekSummary.title')} <span aria-hidden="true">›</span>
+        {t('weekSummary.open')} <span aria-hidden="true">›</span>
       </span>
     </button>
   )

@@ -9,6 +9,7 @@ import { Sheet } from './common'
 import { saveWeekStart, useWeekStart } from './weekStart'
 import { askConfirm } from '../dialog'
 import { TabIcon, TrashLabel } from './icons'
+import { DateInput } from './DateInput'
 
 /** At most this many routines on one day of the plan. */
 const MAX_PER_DAY = 3
@@ -305,7 +306,7 @@ export function WeekPlanner({ routines, onOpen, onClose }: { routines: Routine[]
           {until !== undefined && (
             <label>
               {t('week.lastDay')}
-              <input type="date" value={dateValue(until)} min={dateValue(startOfDay(now))} onChange={(e) => e.target.value && setUntil(fromDateValue(e.target.value))} />
+              <DateInput label={t('week.lastDay')} value={dateValue(until)} min={dateValue(startOfDay(now))} onChange={(v) => setUntil(fromDateValue(v))} />
             </label>
           )}
           {ended && <p className="error small">{t('week.ended', { date: prefs.date(until) })}</p>}

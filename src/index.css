@@ -335,6 +335,104 @@ input[type='checkbox'] {
   min-height: auto;
 }
 
+/* a date field with the app's own calendar (see DateInput): looks like the other fields */
+.date-input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.week-repeat .date-input {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: inherit;
+}
+
+.day-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.day-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  justify-items: center;
+}
+
+.day-picker-day {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: none;
+}
+
+.day-picker-day:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+}
+
+.day-picker-day.today {
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  font-weight: 700;
+}
+
+.day-picker-day.selected {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.day-picker-today {
+  justify-self: center;
+}
+
+/* a time field in the app's language (see TimeInput): the phone's own text hidden under it */
+.time-input {
+  position: relative;
+  display: block;
+}
+
+.time-input input {
+  color: transparent;
+}
+
+.time-input input::-webkit-datetime-edit,
+.time-input input::-webkit-date-and-time-value {
+  opacity: 0;
+}
+
+.time-input-text {
+  position: absolute;
+  left: 13px;
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 17px;
+  color: var(--text);
+  pointer-events: none;
+}
+
 .search {
   margin-bottom: 12px;
 }
@@ -3159,6 +3257,18 @@ textarea {
   min-width: 7.5em;
 }
 
+/* a period's summary: from and to, side by side */
+.period-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.period-fields input {
+  width: 100%;
+  min-width: 0;
+}
+
 .program-summary-name {
   margin: 0;
 }
@@ -4694,17 +4804,6 @@ textarea {
 
 .week-stats {
   grid-template-columns: repeat(3, 1fr);
-}
-
-.week-delta {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.week-stats .week-delta.up {
-  color: var(--accent);
 }
 
 .week-screen {

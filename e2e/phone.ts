@@ -125,6 +125,21 @@ export class Phone {
     )
   }
 
+  /** Picks a day (YYYY-MM-DD) in the date field labelled `label` inside `scope`, with the app's calendar. */
+  async pickDate(scope: Locator, label: string, day: string): Promise<void> {
+    await scope.getByRole('button', { name: new RegExp(`^${label}: `) }).click()
+    const picker = this.page.locator('.day-picker')
+    const target = day.slice(0, 7)
+    for (let i = 0; i < 48; i++) {
+      const shown = (await picker.getAttribute('data-month'))!
+      if (shown === target) break
+      await picker.getByRole('button', { name: shown < target ? 'Próximo mês' : 'Mês anterior' }).click()
+      await expect(picker).not.toHaveAttribute('data-month', shown)
+    }
+    await picker.locator(`[data-day="${day}"]`).click()
+    await expect(picker).toBeHidden()
+  }
+
   /** Runs a change straight on the phone's database, for a state the app itself cannot get into. */
   async putRecord(table: string, record: object): Promise<void> {
     // tried again until the app has made its database (it does so a moment after it shows)

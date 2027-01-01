@@ -1,10 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { repo } from '../data/instance'
-import { toDisplayWeight } from '../domain/calc'
 import { dayText, pastStart } from '../domain/pastWorkout'
 import { maxWeeksBack, periodBounds, programOf, type Program, type ProgramPeriod } from '../domain/programs'
-import type { ExerciseProgress } from '../domain/programSummary'
 import type { Routine } from '../domain/types'
 import { askConfirm } from '../dialog'
 import { useNav } from '../nav'
@@ -12,7 +10,10 @@ import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
 import { PencilIcon, TrashIcon } from './icons'
 import { archiveProgram, deleteProgram, saveProgram } from './programs'
+import { SummaryReport } from './SummaryReport'
 import { useToday } from './today'
+import { useWeekStart } from './weekStart'
+import { DateInput } from './DateInput'
 
 /** A plan's start day, short: "5 jan." (with the year when it is not this one). */
 function useShortDate(): (ms: number) => string {
@@ -100,7 +101,7 @@ export function ProgramEditor({
         {problem === 'noName' && !name.trim() && <p className="error small">{t('programs.noName')}</p>}
         <label>
           {t('programs.startedAt')}
-          <input type="date" max={dayText(today)} value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput label={t('programs.startedAt')} max={dayText(today)} value={date} onChange={setDate} />
         </label>
         <h3 className="group-title">{t('programs.routines')}</h3>
         {problem === 'noRoutines' && listed.length === 0 && <p className="error small">{t('programs.noRoutines')}</p>}
@@ -256,39 +257,34 @@ export function ArchivedPrograms({ programs, onOpen, onClose }: { programs: read
 }
 
 /**
- * A plan's summary over a period (since it started, or the last weeks): its workouts against the
- * period before, how regular they were, and each exercise from its first workout in the period to
+ * A plan's summary over a period (since it started, or the last weeks): its workouts, how regular
+ * they were, and each exercise from its first workout in the period to
  * its last, routine by routine, the largest rise first.
  */
 export function ProgramSummarySheet({ program, onClose }: { program: Program; onClose(): void }) {
   const prefs = usePrefs()
-  const { t, lang, unit } = prefs
+  const { t, lang } = prefs
   const { openExercise } = useNav()
   const now = useToday()
   const [chosen, setPeriod] = useState<ProgramPeriod>('start')
   // to the end of today, so today's workouts count
   const end = now + 86_400_000
   // the weeks back go as far as the plan's start: never more weeks than it has run
-  const maxWeeks = maxWeeksBack(program, end)
+  const weekStart = useWeekStart()
+  const maxWeeks = maxWeeksBack(program, end, weekStart)
   const period = typeof chosen === 'number' ? Math.min(chosen, maxWeeks) : chosen
-  const { from, to } = periodBounds(program, period || 'start', end)
+  const { from, to } = periodBounds(program, period || 'start', end, weekStart)
   const data = useLiveQuery(async () => {
-    const [summary, exercises, routineNames] = await Promise.all([repo.programSummary(program.routineIds, from, to), repo.listExercises(), repo.routineNames()])
+    const [summary, exercises, routineNames] = await Promise.all([repo.programSummary(program.routineIds, from, to, weekStart), repo.listExercises(), repo.routineNames()])
     return { summary, names: new Map(exercises.map((e) => [e.id, prefs.exName(e)])), routineNames }
-  }, [program, from, to, lang])
-  const load = (l: { weightKg: number; reps: number }) => `${prefs.num(toDisplayWeight(l.weightKg, unit))}×${l.reps}`
-  const delta = (diff: number, suffix = '') => (
-    <span className={diff > 0 ? 'week-delta up' : 'week-delta'}>{diff === 0 ? '=' : `${diff > 0 ? '↑' : '↓'} ${prefs.num(Math.abs(diff))}${suffix}`}</span>
-  )
+  }, [program, from, to, lang, weekStart])
   const range = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(from, Math.max(from, Math.min(to, now)))
-  const trend = (e: ExerciseProgress) =>
-    e.records > 0 ? 'record' : e.changePct === undefined ? 'first' : e.changePct > 0.05 ? 'up' : e.changePct < -0.05 ? 'down' : 'same'
-  const ICON = { record: '★', first: '•', up: '↑', down: '↓', same: '=' } as const
   return (
     <Sheet title={t('programs.summary')} onClose={onClose}>
       <div className="program-summary">
         <h2 className="program-summary-name">{program.name}</h2>
-        {maxWeeks > 0 && (
+        {/* the current week alone is the same as since the start: from two weeks on */}
+        {maxWeeks > 1 && (
           <div className="segmented" role="group" aria-label={t('programs.periodLabel')}>
             <button className={period === 'start' ? 'selected' : undefined} aria-pressed={period === 'start'} onClick={() => setPeriod('start')}>
               {t('programs.period.start')}
@@ -315,86 +311,16 @@ export function ProgramSummarySheet({ program, onClose }: { program: Program; on
         )}
         <p className="muted small center">{range}</p>
         {data && (
-          <>
-            <dl className="summary-stats week-stats">
-              <div>
-                <dt>{t('weekSummary.workouts')}</dt>
-                <dd>
-                  {data.summary.totals.workouts}
-                  {data.summary.before.workouts > 0 && delta(data.summary.totals.workouts - data.summary.before.workouts)}
-                </dd>
-              </div>
-              <div>
-                <dt>{t('summary.sets')}</dt>
-                <dd>
-                  {data.summary.totals.sets}
-                  {data.summary.before.workouts > 0 && delta(data.summary.totals.sets - data.summary.before.sets)}
-                </dd>
-              </div>
-              <div>
-                <dt>{t('summary.volume')}</dt>
-                <dd>
-                  {prefs.num(toDisplayWeight(data.summary.totals.volumeKg, unit), 0)} <span className="summary-unit">{unit}</span>
-                  {data.summary.before.volumeKg > 0 && delta(Math.round((data.summary.totals.volumeKg / data.summary.before.volumeKg - 1) * 100), '%')}
-                </dd>
-              </div>
-            </dl>
-            {data.summary.before.workouts > 0 && <p className="muted small">{t('programs.compared')}</p>}
-            <p className="small">
-              {t(Math.round(data.summary.perWeek * 10) === 10 ? 'programs.perWeek.one' : 'programs.perWeek', {
-                count: prefs.num(data.summary.perWeek, 1),
-                routines: program.routineIds.length,
-              })}
-            </p>
-            {data.summary.routines.map((r) => (
-              <section key={r.routineId}>
-                <h3 className="summary-heading">{data.routineNames.get(r.routineId)}</h3>
-                <ul className="summary-exercises">
-                  {r.exercises.map((e) => (
-                    <li key={e.exerciseId} className={`change-${trend(e)}`}>
-                      <span className="summary-icon" aria-hidden="true">
-                        {ICON[trend(e)]}
-                      </span>
-                      <span className="summary-name">
-                        <button
-                          className="link-button"
-                          onClick={() => {
-                            onClose()
-                            openExercise(e.exerciseId)
-                          }}
-                        >
-                          {data.names.get(e.exerciseId)}
-                        </button>
-                      </span>
-                      <span className="summary-load">
-                        {e.sessions === 0 ? (
-                          <span className="muted">{t('programs.notDone')}</span>
-                        ) : e.first && e.last && e.changePct !== undefined ? (
-                          <>
-                            {`${load(e.first)} → ${load(e.last)}\u00a0${unit}`}
-                            <span className="summary-change">
-                              {e.changePct > 0 ? '+' : ''}
-                              {prefs.num(e.changePct, 0)}%{e.kind === 'reps' ? ` ${t('workout.reps').toLowerCase()}` : ''}
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            {e.last && `${load(e.last)}\u00a0${unit}`}
-                            <span className="summary-change">{t('programs.oneSession')}</span>
-                          </>
-                        )}
-                      </span>
-                      {/* on its own line, under the name: beside it, there is little room */}
-                      {e.records > 0 && (
-                        <span className="summary-sets">{t(e.records === 1 ? 'progress.week.records.one' : 'progress.week.records', { count: e.records })}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-            <p className="muted small">{t('summary.tenRmNote')}</p>
-          </>
+          <SummaryReport
+            summary={data.summary}
+            names={data.names}
+            routineNames={data.routineNames}
+            extra={t(program.routineIds.length === 1 ? 'programs.routineCount.one' : 'programs.routineCount', { count: program.routineIds.length })}
+            onOpenExercise={(id) => {
+              onClose()
+              openExercise(id)
+            }}
+          />
         )}
       </div>
     </Sheet>

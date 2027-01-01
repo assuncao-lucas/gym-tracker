@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { maxWeeksBack, nextRoutineId, parsePrograms, placeId, periodBounds, programOf, withProgram, type Program } from './programs'
+import { calendarWeeks, maxWeeksBack, nextRoutineId, parsePrograms, placeId, periodBounds, programOf, withProgram, type Program } from './programs'
 import { exerciseProgress, programSummary } from './programSummary'
 import { summarizeSessions } from './progress'
 
-const DAY = 86_400_000
+const HOUR = 3_600_000
+/** Local midnight, d days after Sunday 6 Dec 2026. */
+const T = (d: number) => new Date(2026, 11, 6 + d).getTime()
 const p = (id: string, routineIds: string[], extra: Partial<Program> = {}): Program => ({ id, name: id, routineIds, startedAt: 0, ...extra })
 
 describe('programs', () => {
@@ -36,38 +38,47 @@ describe('programs', () => {
     expect(nextRoutineId(p('e', []), [], alive)).toBeUndefined()
   })
 
-  it('bounds its periods by its start, and by its archiving', () => {
-    const plan = p('a', [], { startedAt: 10 * DAY })
-    expect(periodBounds(plan, 'start', 100 * DAY)).toEqual({ from: 10 * DAY, to: 100 * DAY })
-    expect(periodBounds(plan, 4, 100 * DAY)).toEqual({ from: 72 * DAY, to: 100 * DAY })
-    expect(periodBounds(plan, 12, 50 * DAY)).toEqual({ from: 10 * DAY, to: 50 * DAY })
-    expect(periodBounds({ ...plan, archivedAt: 40 * DAY }, 'start', 100 * DAY)).toEqual({ from: 10 * DAY, to: 40 * DAY })
-    // weeks back: as many whole weeks as the plan has run (to its archiving)
-    expect(maxWeeksBack(plan, 31 * DAY)).toBe(3)
-    expect(maxWeeksBack(plan, 30 * DAY)).toBe(2)
-    expect(maxWeeksBack(plan, 12 * DAY)).toBe(0)
-    expect(maxWeeksBack({ ...plan, archivedAt: 24 * DAY }, 100 * DAY)).toBe(2)
-    expect(periodBounds(plan, 3, 31 * DAY)).toEqual({ from: 10 * DAY, to: 31 * DAY })
+  it('counts calendar weeks from the plan\'s start, and bounds its periods by its start and archiving', () => {
+    // Sunday 20 Dec 2026, 10:00; "today" Friday 1 Jan 2027, 15:00
+    const start = T(14) + 10 * HOUR
+    const end = T(26) + 15 * HOUR
+    const plan = p('a', [], { startedAt: start })
+    expect(periodBounds(plan, 'start', end, 0)).toEqual({ from: start, to: end })
+    // weeks from Sunday: 20–26 Dec and 27 Dec–2 Jan
+    expect(maxWeeksBack(plan, end, 0)).toBe(2)
+    expect(periodBounds(plan, 1, end, 0)).toEqual({ from: T(21), to: end })
+    expect(periodBounds(plan, 2, end, 0)).toEqual({ from: start, to: end })
+    // weeks from Monday: 14–20 Dec, 21–27 Dec and 28 Dec–3 Jan
+    expect(maxWeeksBack(plan, end, 1)).toBe(3)
+    expect(periodBounds(plan, 2, end, 1)).toEqual({ from: T(15), to: end })
+    // the plan's first week alone; and up to its archiving
+    expect(maxWeeksBack(plan, start + HOUR, 0)).toBe(1)
+    expect(maxWeeksBack({ ...plan, archivedAt: T(20) + HOUR }, end, 0)).toBe(1)
+    expect(periodBounds({ ...plan, archivedAt: T(20) + HOUR }, 'start', end, 0)).toEqual({ from: start, to: T(20) + HOUR })
+    // a week ends at the start of the next
+    expect(calendarWeeks(T(14), T(21), 0)).toBe(1)
+    expect(calendarWeeks(T(14), T(21) + 1, 0)).toBe(2)
+    expect(calendarWeeks(T(14), T(14), 0)).toBe(1)
   })
 })
 
 describe('program summary', () => {
-  const s = (d: number, sets: [number, number][]) => ({ workoutId: `w${d}`, date: d * DAY, sets: sets.map(([weightKg, reps]) => ({ weightKg, reps })) })
+  const s = (d: number, sets: [number, number][]) => ({ workoutId: `w${d}`, date: T(d), sets: sets.map(([weightKg, reps]) => ({ weightKg, reps })) })
 
   it('compares the 10RM of the first and last workouts in the period, and counts its records', () => {
     const summaries = summarizeSessions([s(1, [[40, 10]]), s(10, [[42.5, 10]]), s(20, [[45, 10]]), s(30, [[45, 8]])])
-    const e = exerciseProgress('x', summaries, 5 * DAY, 31 * DAY)
+    const e = exerciseProgress('x', summaries, T(5), T(31))
     expect(e).toMatchObject({ sessions: 3, kind: 'e1rm', first: { weightKg: 42.5, reps: 10 }, last: { weightKg: 45, reps: 8 }, records: 2 })
     expect(e.changePct).toBeCloseTo(((45 * (1 + 8 / 30)) / (42.5 * (1 + 10 / 30)) - 1) * 100)
   })
 
   it('compares reps for an exercise without a load', () => {
-    const e = exerciseProgress('x', summarizeSessions([s(1, [[0, 20], [0, 22]]), s(8, [[0, 25]])]), 0, 10 * DAY)
+    const e = exerciseProgress('x', summarizeSessions([s(1, [[0, 20], [0, 22]]), s(8, [[0, 25]])]), 0, T(10))
     expect(e).toMatchObject({ kind: 'reps', first: { weightKg: 0, reps: 22 }, last: { weightKg: 0, reps: 25 } })
     expect(e.changePct).toBeCloseTo((25 / 22 - 1) * 100)
   })
 
-  it('sums the workouts against the period before, per routine with the largest rise first', () => {
+  it('sums the period\'s workouts, per routine with the largest rise first', () => {
     const summary = programSummary({
       routines: [
         { id: 'A', exerciseIds: ['x', 'y', 'z'] },
@@ -79,20 +90,22 @@ describe('program summary', () => {
         ['w', summarizeSessions([s(16, [[10, 10]])])],
       ]),
       workouts: [
-        { startedAt: 3 * DAY, routineIds: ['A'], sets: 5, volumeKg: 100 },
-        { startedAt: 15 * DAY, routineIds: ['A'], sets: 6, volumeKg: 200 },
-        { startedAt: 16 * DAY, routineIds: ['B'], sets: 4, volumeKg: 50 },
+        { startedAt: T(3), routineIds: ['A'], exerciseIds: ['x'], sets: 5, volumeKg: 100 },
+        { startedAt: T(15), routineIds: ['A'], exerciseIds: ['x', 'y', 'v'], sets: 6, volumeKg: 200 },
+        { startedAt: T(16), routineIds: ['B'], exerciseIds: ['w', 'u'], sets: 4, volumeKg: 50 },
       ],
-      from: 14 * DAY,
-      to: 28 * DAY,
+      from: T(14),
+      to: T(28),
+      weekStart: 0,
     })
     expect(summary.totals).toEqual({ workouts: 2, sets: 10, volumeKg: 250 })
-    expect(summary.before).toEqual({ workouts: 1, sets: 5, volumeKg: 100 })
     expect(summary.perWeek).toBe(1)
     expect(summary.routines.map((r) => [r.routineId, r.exercises.map((e) => e.exerciseId)])).toEqual([
       ['A', ['y', 'x', 'z']],
       ['B', ['w']],
     ])
+    // done in the period's workouts, in none of the routines (not those of the workouts before it)
+    expect(summary.others.map((e) => e.exerciseId)).toEqual(['v', 'u'])
   })
 })
 

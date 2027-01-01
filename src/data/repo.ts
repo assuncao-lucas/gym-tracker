@@ -4,7 +4,7 @@ import { isDone, type Exercise, type ExerciseTarget, type MuscleGroup, type Rout
 import type { Ride } from '../domain/ride'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import { exerciseDigest, progressionsFromDigests, summarizeSessions, weekProgressFromDigests, weekRecordsFromDigests, type ExerciseDigest, type Progression, type Session, type SessionSummary, type WeekProgress, type WeekRecord } from '../domain/progress'
-import { addDays, plannedInWeek, startOfDay, startOfWeek } from '../domain/weekdays'
+import { addDays, plannedInWeek, startOfWeek } from '../domain/weekdays'
 import { planSets } from '../domain/planSets'
 import { setsToSave, type PastExercise } from '../domain/pastWorkout'
 import { programSummary, type ProgramSummary, type ProgramWorkout } from '../domain/programSummary'
@@ -40,8 +40,6 @@ export interface WeekTotals {
 export interface WeekSummary {
   from: number
   totals: WeekTotals
-  /** The week before; only up to the same day while this week still runs. None without a workout then. */
-  previous?: WeekTotals
   records: WeekRecord[]
   /** The week's finished workouts, oldest first. */
   workouts: { workout: Workout; routineIds: string[]; sets: number }[]
@@ -685,29 +683,18 @@ export class Repo {
     return (await this.db.rides.where('startedAt').between(since, until).toArray()).filter((r) => alive(r) && r.finishedAt !== undefined)
   }
 
-  /** The week starting at `from` (a startOfWeek): its totals against the week before, records and workouts. */
-  async weekSummary(from: number, now: number): Promise<WeekSummary> {
+  /** The week starting at `from` (a startOfWeek): its totals, records and workouts. */
+  async weekSummary(from: number): Promise<WeekSummary> {
     const to = addDays(from, 7)
-    const before = addDays(from, -7)
-    // a week still running compares with as many days of the one before
-    const beforeTo = now < to ? addDays(startOfDay(now), -6) : from
     const [{ digests }, finished] = await Promise.all([this.exerciseDigests(), this.finishedWorkouts()])
-    const recent = finished.filter((w) => w.startedAt >= before && w.startedAt < to)
+    const recent = finished.filter((w) => w.startedAt >= from && w.startedAt < to)
     const { workoutExercises, sets } = await this.workoutContents(recent.map((w) => w.id))
     const done = sets.filter(isDone)
-    const total = (start: number, end: number): WeekTotals => {
-      const ids = new Set(recent.filter((w) => w.startedAt >= start && w.startedAt < end).map((w) => w.id))
-      const own = done.filter((s) => ids.has(s.workoutId))
-      return { workouts: ids.size, sets: own.length, volumeKg: volumeKg(own) }
-    }
-    const previous = total(before, beforeTo)
     return {
       from,
-      totals: total(from, to),
-      previous: previous.workouts > 0 ? previous : undefined,
+      totals: { workouts: recent.length, sets: done.length, volumeKg: volumeKg(done) },
       records: weekRecordsFromDigests(digests, from, to),
       workouts: recent
-        .filter((w) => w.startedAt >= from)
         .reverse()
         .map((workout) => ({
           workout,
@@ -1121,34 +1108,63 @@ export class Repo {
   // ---- plans ---------------------------------------------------------------
 
   /**
-   * A plan's summary over [from, to): its routines (deleted ones too, for the workouts done from
-   * them), each exercise's progress, and the workouts loaded from its routines.
+   * A plan's summary over [from, to) and the period as long before it: its routines (deleted ones
+   * too, for the workouts done from them), each exercise's progress, and its workouts: those loaded
+   * from its routines, or with some of its exercises (free ones, or from an older copy of a routine).
    */
-  async programSummary(routineIds: readonly string[], from: number, to: number): Promise<ProgramSummary> {
+  async programSummary(routineIds: readonly string[], from: number, to: number, weekStart: 0 | 1): Promise<ProgramSummary> {
     const mine = new Set(routineIds)
-    const [routines, workoutExercises, summariesByExercise] = await Promise.all([
-      this.db.routines.bulkGet([...routineIds]),
+    const routines = await this.db.routines.bulkGet([...routineIds])
+    const exercises = new Set(routines.flatMap((r) => r?.exerciseIds ?? []))
+    return this.summaryOver(
+      routines.flatMap((r) => (r ? [{ id: r.id, exerciseIds: r.exerciseIds }] : [])),
+      (we) => (we.routineId !== undefined && mine.has(we.routineId)) || exercises.has(we.exerciseId),
+      from,
+      to,
+      weekStart,
+    )
+  }
+
+  /** Any period's summary, with no plan: all its workouts and every exercise done in them. */
+  async periodSummary(from: number, to: number, weekStart: 0 | 1): Promise<ProgramSummary> {
+    return this.summaryOver([], () => true, from, to, weekStart)
+  }
+
+  /**
+   * The summary over [from, to) of the workouts with an exercise that `counts`, and of `routines`' exercises plus the others done in those workouts.
+   */
+  private async summaryOver(
+    routines: readonly { id: string; exerciseIds: readonly string[] }[],
+    counts: (we: WorkoutExercise) => boolean,
+    from: number,
+    to: number,
+    weekStart: 0 | 1,
+  ): Promise<ProgramSummary> {
+    const mine = new Set(routines.map((r) => r.id))
+    const [workouts, workoutExercises, summariesByExercise] = await Promise.all([
+      this.db.workouts.where('startedAt').between(from, to, true, false).toArray(),
       this.db.workoutExercises.toArray(),
       this.allExerciseSummaries(),
     ])
-    const loaded = new Map<string, Set<string>>()
+    const finished = new Map(workouts.filter((w) => alive(w) && w.finishedAt !== undefined).map((w) => [w.id, w]))
+    const byWorkout = new Map<string, WorkoutExercise[]>()
     for (const we of workoutExercises) {
-      if (!alive(we) || !we.routineId || !mine.has(we.routineId)) continue
-      loaded.set(we.workoutId, (loaded.get(we.workoutId) ?? new Set()).add(we.routineId))
+      if (!alive(we) || !finished.has(we.workoutId)) continue
+      byWorkout.set(we.workoutId, [...(byWorkout.get(we.workoutId) ?? []), we])
     }
-    const workouts: ProgramWorkout[] = []
-    for (const w of await this.db.workouts.bulkGet([...loaded.keys()])) {
-      if (!alive(w) || w.finishedAt === undefined) continue
-      const sets = (await this.db.sets.where({ workoutId: w.id }).toArray()).filter((s) => alive(s) && isDone(s))
-      workouts.push({ startedAt: w.startedAt, routineIds: [...loaded.get(w.id)!], sets: sets.length, volumeKg: volumeKg(sets) })
+    const summed: ProgramWorkout[] = []
+    for (const [id, wes] of byWorkout) {
+      if (!wes.some(counts)) continue
+      const sets = (await this.db.sets.where({ workoutId: id }).toArray()).filter((s) => alive(s) && isDone(s))
+      summed.push({
+        startedAt: finished.get(id)!.startedAt,
+        routineIds: [...new Set(wes.flatMap((we) => (we.routineId !== undefined && mine.has(we.routineId) ? [we.routineId] : [])))],
+        exerciseIds: [...new Set(sets.map((s) => s.exerciseId))],
+        sets: sets.length,
+        volumeKg: volumeKg(sets),
+      })
     }
-    return programSummary({
-      routines: routines.flatMap((r) => (r ? [{ id: r.id, exerciseIds: r.exerciseIds }] : [])),
-      summariesByExercise,
-      workouts,
-      from,
-      to,
-    })
+    return programSummary({ routines, summariesByExercise, workouts: summed, from, to, weekStart })
   }
 
   /** The routines of the workouts finished, newest first (for the plan's next routine). */
