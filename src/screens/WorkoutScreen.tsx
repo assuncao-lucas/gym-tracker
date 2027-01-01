@@ -32,6 +32,7 @@ import { RecordLines, UpArrow } from '../ui/RecordLines'
 import { RoutineEditor, type RoutineDraft } from '../ui/RoutineEditor'
 import { guardStart } from '../ui/accountGate'
 import { useWorkoutName } from '../ui/routineNames'
+import { usePastWorkout } from '../ui/pastWorkoutSheets'
 
 export function WorkoutScreen() {
   // undefined while loading, null when there is no workout in progress
@@ -66,8 +67,10 @@ function NoWorkout() {
     if (guardStart()) void startRoutineFolded(id, fromDisplayWeight(WEIGHT_STEP[prefs.unit], prefs.unit))
   }
   const hasRoutines = useLiveQuery(async () => (await repo.listRoutines()).length > 0, [], false)
+  const past = usePastWorkout()
   return (
     <div className="no-workout">
+      {past.sheets}
       <div className="no-workout-head">
         <Cat cat={prefs.cat} pose="sleep" className="no-workout-cat" />
         <p className="no-workout-title">{t('workout.none')}</p>
@@ -86,6 +89,9 @@ function NoWorkout() {
           🏋️ {t('firstSteps.free')}
         </button>
       </div>
+      <button className="button past-workout-button" data-tour="past-workout" onClick={() => past.open()}>
+        🕘 {t('past.open')}
+      </button>
       {/* the catalogue starts with the weekly schedule; today's planned routines come right after it */}
       <RoutineCatalog onStart={startRoutine} beforeRoutines={<PlannedToday onStart={startRoutine} />} />
     </div>

@@ -1,15 +1,14 @@
 import { ChevronIcon, PencilIcon } from './icons'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { repo } from '../data/instance'
-import { cleanTarget, guessMuscleGroup, matchExercise, parseRoutineText } from '../domain/routineImport'
+import { cleanTarget, guessMuscleGroup, matchExercise } from '../domain/routineImport'
 import type { SheetRoutine } from '../domain/sheetImport'
 import { MUSCLE_GROUPS, type ExerciseTarget, type MuscleGroup } from '../domain/types'
 import { findSimilarExercises } from '../i18n/translate'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
 import { groupByMuscle } from './exerciseList'
-import { readPdfLines } from './pdfText'
 import { prescriptionDetails, prescriptionSummary } from './prescriptionSummary'
 import { TargetFields } from './TargetFields'
 
@@ -30,8 +29,11 @@ interface Row {
   matched?: boolean
 }
 
-/** What to import: a trainer's PDF ("O Personal Digital"), or routines read from the sheet template. */
-export type ImportSource = { kind: 'pdf'; file: File } | { kind: 'sheet'; routines: SheetRoutine[] }
+/** What to import: routines read from the sheet template, and the plan they make up when it names one. */
+export interface ImportSource {
+  routines: SheetRoutine[]
+  planName?: string
+}
 
 interface Review {
   phase: 'review'
@@ -43,7 +45,7 @@ interface Review {
   total: number
 }
 
-type State = { phase: 'reading' } | { phase: 'failed'; reason: 'unreadable' | 'empty' } | Review
+type State = { phase: 'reading' } | Review
 
 /** Rows for a routine's items: each matched to the catalogue, or to be created in a guessed group. */
 async function reviewOf(routine: SheetRoutine, name: string, index: number, total: number): Promise<Review> {
@@ -62,11 +64,24 @@ async function reviewOf(routine: SheetRoutine, name: string, index: number, tota
 }
 
 /**
- * Reads routines from a trainer's PDF or from the sheet template and lets the user check each one
+ * Takes the routines read from the sheet template and lets the user check each one
  * before saving: each exercise is matched to the catalogue (or will be created, in a guessed muscle
  * group), with its prescription. Several routines are reviewed one after the other.
  */
-export function RoutineImport({ source, onClose }: { source: ImportSource; onClose(): void }) {
+export function RoutineImport({
+  source,
+  onClose,
+  onImported,
+}: {
+  source: ImportSource
+  onClose(): void
+  /**
+   * Once all are saved: the routines imported, when there were several or the sheet named their
+   * plan (to group them in one), and that name.
+   */
+  onImported?(routineIds: string[], planName?: string): void
+}) {
+  const imported = useRef<string[]>([])
   const prefs = usePrefs()
   const { t } = prefs
   const exercises = useLiveQuery(() => repo.listExercises(), [])
@@ -79,7 +94,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
   // the row whose new exercise's name is being changed
   const [renaming, setRenaming] = useState<number | null>(null)
 
-  // the routines to review, in order (one for a PDF)
+  // the routines to review, in order
   const [routines, setRoutines] = useState<SheetRoutine[]>([])
   const nameOf = (routine: SheetRoutine, i: number, total: number) =>
     routine.name || (total > 1 ? t('sheetImport.defaultNameN', { n: i + 1 }) : t('sheetImport.defaultName'))
@@ -87,23 +102,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      let list: SheetRoutine[]
-      if (source.kind === 'sheet') list = source.routines
-      else {
-        let lines: string[]
-        try {
-          lines = await readPdfLines(await source.file.arrayBuffer())
-        } catch {
-          if (!cancelled) setState({ phase: 'failed', reason: 'unreadable' })
-          return
-        }
-        const parsed = parseRoutineText(lines)
-        if (!parsed) {
-          if (!cancelled) setState({ phase: 'failed', reason: 'empty' })
-          return
-        }
-        list = [{ ...parsed, name: parsed.name || source.file.name.replace(/\.pdf$/i, '') }]
-      }
+      const list = source.routines
       const review = await reviewOf(list[0], nameOf(list[0], 0, list.length), 0, list.length)
       if (cancelled) return
       setRoutines(list)
@@ -119,11 +118,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
   if (state.phase !== 'review' || !exercises) {
     return (
       <Sheet title={title} onClose={onClose}>
-        <p className={state.phase === 'failed' ? 'error' : 'muted'}>
-          {state.phase === 'failed'
-            ? t(state.reason === 'empty' ? 'routineImport.empty' : 'routineImport.unreadable')
-            : t('routineImport.reading')}
-        </p>
+        <p className="muted">{t('routineImport.reading')}</p>
       </Sheet>
     )
   }
@@ -149,7 +144,12 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
   const last = state.index + 1 >= state.total
   // the next routine (its exercises are matched again, so ones just created are reused), or done
   const next = async () => {
-    if (last) return onClose()
+    if (last) {
+      onClose()
+      const ids = imported.current
+      if (ids.length > 1 || (ids.length > 0 && source.planName)) onImported?.(ids, source.planName)
+      return
+    }
     const i = state.index + 1
     setOpen(null)
     setState(await reviewOf(routines[i], nameOf(routines[i], i, state.total), i, state.total))
@@ -180,7 +180,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
           e.preventDefault()
           if (!canSave) return
           setSaving(true)
-          await repo.importRoutine({
+          const routine = await repo.importRoutine({
             name: state.name,
             items: state.rows.map((r) =>
               r.choice === NEW
@@ -189,6 +189,7 @@ export function RoutineImport({ source, onClose }: { source: ImportSource; onClo
             ),
             supersets: state.supersets,
           })
+          imported.current.push(routine.id)
           await next()
         }}
       >

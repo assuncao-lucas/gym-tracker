@@ -103,6 +103,28 @@ test('a routine is created, started and logged', async ({ phone }) => {
   await expect(phone.cards).toContainText(/Séries: 1 · Volume: 600\skg/)
 })
 
+test('a routine is cloned into a new one, saved only on Save', async ({ phone }) => {
+  const { page } = phone
+  await phone.tab('Treino')
+  await phone.button(/Nova rotina/).click()
+  await page.getByRole('dialog').getByRole('textbox').first().fill('Treino A')
+  await page.getByRole('dialog').getByRole('button', { name: '+ Exercícios' }).click()
+  const picker = page.getByRole('dialog', { name: 'Adicionar exercícios' })
+  await picker.getByRole('button', { name: 'Supino reto com barra', exact: true }).click()
+  await picker.getByRole('button', { name: /^Adicionar/ }).last().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar', exact: true }).last().click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByText('Treino A').first().click()
+  await phone.button('Clonar rotina').click()
+  const editor = page.getByRole('dialog', { name: 'Clonar rotina' })
+  await expect(editor.getByRole('textbox').first()).toHaveValue('Treino A (cópia)')
+  await expect(editor.getByText('Supino reto com barra')).toBeVisible()
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText('Treino A (cópia)')).toBeVisible()
+  await expect(page.getByText(/^Treino A(?! \(cópia\))/).first()).toBeVisible()
+})
+
 test('routines are put in another order by their handle, and keep it', async ({ phone }) => {
   const { page } = phone
   await phone.tab('Treino')

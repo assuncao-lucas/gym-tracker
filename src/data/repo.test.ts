@@ -1079,3 +1079,52 @@ describe('weekSummary', () => {
     expect(first).toMatchObject({ previous: undefined, earlier: false, records: [] })
   })
 })
+
+describe('past workouts', () => {
+  const day = (d: number, h = 9) => new Date(2026, 11, d, h).getTime()
+
+  it('plans a routine with its last sets before that day, and saves it finished, records as of then', async () => {
+    const bench = await exerciseId('benchPress')
+    const routine = await repo.saveRoutine({ name: 'A', exerciseIds: [bench] })
+    // done on the 10th (40×10) and, later, the 20th (50×10)
+    for (const [d, kg] of [[10, 40], [20, 50]] as const) {
+      const id = await repo.savePastWorkout({ startedAt: day(d), minutes: 50, exercises: [{ key: 'k', exerciseId: bench, sets: [{ weightKg: kg, reps: 10 }] }] })
+      expect(id).toBeDefined()
+    }
+    // a workout logged for the 15th starts from the 10th's sets, not the 20th's
+    const plan = await repo.pastWorkoutPlan(routine.id, day(15))
+    expect(plan.map((e) => e.sets)).toEqual([[{ weightKg: 40, reps: 10 }]])
+    expect(plan[0].routineId).toBe(routine.id)
+    const id = await repo.savePastWorkout({
+      startedAt: day(15),
+      minutes: 45,
+      exercises: [{ ...plan[0], sets: [{ weightKg: 45, reps: 10 }, { weightKg: 45, reps: 0 }] }],
+    })
+    const workout = (await repo.finishedWorkouts()).find((w) => w.id === id)!
+    expect(workout.finishedAt! - workout.startedAt).toBe(45 * 60_000)
+    expect((await repo.workoutSets(id!)).map((s) => [s.weightKg, s.reps, isDone(s)])).toEqual([[45, 10, true]])
+    // a record against the 10th only
+    expect((await repo.workoutSummary(id!))?.exercises[0].change).toBe('record')
+    // nothing is in progress, and "last time" is still the 20th
+    expect(await repo.activeWorkout()).toBeUndefined()
+    expect((await repo.previousSets(bench)).map((s) => s.weightKg)).toEqual([50])
+  })
+
+  it('keeps nothing without a set with reps, and keeps supersets', async () => {
+    const bench = await exerciseId('benchPress')
+    expect(await repo.savePastWorkout({ startedAt: day(5), minutes: 30, exercises: [{ key: 'k', exerciseId: bench, sets: [{ weightKg: 40, reps: 0 }] }] })).toBeUndefined()
+    expect(await repo.finishedWorkouts()).toHaveLength(0)
+    const other = (await repo.listExercises()).find((e) => e.id !== bench)!.id
+    const id = await repo.savePastWorkout({
+      startedAt: day(5),
+      minutes: 30,
+      exercises: [
+        { key: 'a', exerciseId: bench, group: 'g', sets: [{ weightKg: 40, reps: 10 }] },
+        { key: 'b', exerciseId: other, group: 'g', sets: [{ weightKg: 10, reps: 12 }] },
+      ],
+    })
+    const wes = await repo.workoutExercises(id!)
+    expect(wes[0].supersetId).toBeDefined()
+    expect(wes[1].supersetId).toBe(wes[0].supersetId)
+  })
+})

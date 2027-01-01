@@ -3030,6 +3030,215 @@ textarea {
   margin-bottom: 8px;
 }
 
+/* plans ("fichas"): their routines grouped under their name in the Workout tab (see ProgramViews) */
+.program-new-button {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.program-group {
+  display: grid;
+  /* grown while a routine is dragged in: the room goes at the bottom, where the cards slide */
+  align-content: start;
+  gap: 8px;
+  padding: 10px 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.program-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.program-group-name {
+  font-size: 18px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.program-group-head .link-button.small {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.program-others-title {
+  margin-top: 6px;
+}
+
+/* the routines in no plan, below the plans */
+.routine-list:not(:empty) + .free-routines {
+  margin-top: 12px;
+}
+
+.program-empty {
+  margin: 0;
+  padding: 4px;
+  text-align: center;
+}
+
+.program-archived-link {
+  display: block;
+  margin: 14px auto 0;
+}
+
+.program-editor h3 {
+  margin: 8px 0 0;
+}
+
+.program-routines,
+.program-others,
+.program-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.program-routines li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.program-routine-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.program-letter {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  flex: none;
+}
+
+.program-others .button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  text-align: left;
+}
+
+.program-order li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.program-summary {
+  display: grid;
+  gap: 10px;
+}
+
+.program-summary > p,
+/* how many weeks back: under the period's choice, centred */
+.program-weeks {
+  justify-content: center;
+}
+
+.program-weeks output {
+  min-width: 7.5em;
+}
+
+.program-summary-name {
+  margin: 0;
+}
+
+.program-summary-name {
+  font-size: 20px;
+}
+
+/* a workout logged after the fact (see PastWorkoutSheet) */
+.past-workout-button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.past-workout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.past-workout > p {
+  margin: 0;
+}
+
+.past-workout .card {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.past-workout h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+/* day, start and duration side by side; the day takes the most room */
+.past-when {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr) minmax(0, 0.8fr);
+  gap: 8px;
+}
+
+.past-when label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.past-when input {
+  width: 100%;
+  min-width: 0;
+}
+
+.past-start {
+  display: grid;
+  gap: 8px;
+}
+
+.past-start p {
+  margin: 0;
+}
+
+.past-start .button {
+  text-align: left;
+}
+
+.past-member {
+  display: grid;
+  gap: 8px;
+}
+
+.past-member .card-foot {
+  margin-top: 0;
+}
+
+.past-discard {
+  align-self: center;
+}
+
 /* a plain card like the others; only a workout running is tinted, to stand out */
 .today-card {
   display: grid;
@@ -3276,7 +3485,8 @@ textarea {
   margin: 0;
 }
 
-.routine-details .button-row .button {
+.routine-details .button-row .button,
+.routine-details .routine-delete {
   display: inline-flex;
   align-items: center;
   justify-content: center;

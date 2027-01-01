@@ -20,6 +20,9 @@ const EXAMPLE: { label: MessageKey; kg: string[]; lb: string[] }[] = [
 /** The start screen's sheet is small: at most this many exercises. */
 const MAX_ROWS = 2
 
+/** And on each, the latest change only: the value struck through and the new one (a third ran off the screen). */
+const MAX_LOADS = 2
+
 /** When the sheet starts changing, after the start line's own correction (seconds). */
 const START = 1.7
 const STEP = 0.55
@@ -57,9 +60,9 @@ export function HeroNotes() {
     ? progressions.slice(0, MAX_ROWS).map((p) => ({
         key: p.exerciseId,
         label: names.get(p.exerciseId) ?? '',
-        loads: p.values.map((v) => prefs.num(toDisplayWeight(v.weightKg, unit)) + (v.reps ? `×${v.reps}` : '')),
+        loads: p.values.slice(-MAX_LOADS).map((v) => prefs.num(toDisplayWeight(v.weightKg, unit)) + (v.reps ? `×${v.reps}` : '')),
       }))
-    : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: unit === 'lb' ? row.lb : row.kg }))
+    : EXAMPLE.map((row) => ({ key: row.label, label: t(row.label), loads: (unit === 'lb' ? row.lb : row.kg).slice(-MAX_LOADS) }))
 
   return <NotesSheet rows={rows.slice(0, MAX_ROWS)} unit={unit} start={START} />
 }

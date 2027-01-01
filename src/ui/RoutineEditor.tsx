@@ -14,17 +14,7 @@ import { groupsFromLinks, linksFromGroups } from '../domain/superset'
 import { askConfirm } from '../dialog'
 import { moveBlock } from '../domain/workoutOrder'
 import { SwapExerciseSheet } from './SwapExerciseSheet'
-
-/** How long a finger rests on an exercise before it can be dragged (as in a workout). */
-const HOLD_MS = 400
-
-/** A block (an exercise, or a superset) being dragged: from and to (block indices), how far it moved, its height. */
-interface Drag {
-  from: number
-  to: number
-  dy: number
-  height: number
-}
+import { useSheetDrag } from './sheetDrag'
 
 /** A new routine's starting content: a workout's exercises and supersets, to change before saving. */
 export interface RoutineDraft {
@@ -43,11 +33,14 @@ export interface RoutineDraft {
 export function RoutineEditor({
   routine,
   draft,
+  copyOf,
   onClose,
   onSaved,
 }: {
   routine?: Routine
   draft?: RoutineDraft
+  /** A new routine starting as a copy of this one (its name already the copy's): its exercises, prescriptions and supersets, not its days. */
+  copyOf?: Routine
   onClose(): void
   onSaved?(name: string): void
 }) {
@@ -55,10 +48,10 @@ export function RoutineEditor({
   const { t } = prefs
   const exercises = useLiveQuery(() => repo.listExercises(), [], [])
   const exerciseById = new Map(exercises.map((e) => [e.id, e]))
-  const [name, setName] = useState(routine?.name ?? '')
+  const [name, setName] = useState(routine?.name ?? copyOf?.name ?? '')
   const [nameMissing, setNameMissing] = useState(false)
   const nameField = useRef<HTMLInputElement>(null)
-  const [ids, setIds] = useState<string[]>(routine?.exerciseIds ?? draft?.exerciseIds ?? [])
+  const [ids, setIds] = useState<string[]>(routine?.exerciseIds ?? copyOf?.exerciseIds ?? draft?.exerciseIds ?? [])
   const [picking, setPicking] = useState(false)
   // the exercise being swapped for another
   const [swapping, setSwapping] = useState<string>()
@@ -73,11 +66,11 @@ export function RoutineEditor({
     items[items.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [picking, ids])
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [targets, setTargets] = useState<Record<string, ExerciseTarget>>(routine?.targets ?? draft?.targets ?? {})
+  const [targets, setTargets] = useState<Record<string, ExerciseTarget>>(routine?.targets ?? copyOf?.targets ?? draft?.targets ?? {})
   // the exercise whose prescription is open for editing
   const [open, setOpen] = useState<string | null>(null)
-  const [groups, setGroups] = useState<string[][]>(routine?.supersets ?? draft?.supersets ?? [])
-  // what it held when opened, to ask before closing with changes not saved
+  const [groups, setGroups] = useState<string[][]>(routine?.supersets ?? copyOf?.supersets ?? draft?.supersets ?? [])
+  // what it held when opened, to ask before closing with changes not saved (a copy is not saved yet)
   const [initial] = useState(() => JSON.stringify([routine?.name ?? '', routine?.exerciseIds ?? [], routine?.targets ?? {}, routine?.supersets ?? []]))
   const close = async () => {
     const changed = JSON.stringify([name, ids, targets, groups]) !== initial
@@ -96,123 +89,9 @@ export function RoutineEditor({
   visible.forEach((_, i) => (i > 0 && links[i - 1] ? blockList[blockList.length - 1].push(i) : blockList.push([i])))
 
   // Hold an exercise (or pull its handle), then drag it with its superset to another place, as in a workout
-  const blockEls = useRef<(HTMLDivElement | null)[]>([])
-  const [drag, setDrag] = useState<Drag | null>(null)
-  const reorder = (from: number, to: number) =>
-    setIds(moveBlock(blockList.map((b) => b.map((i) => ({ id: visible[i] }))), from, to))
-  const beginDrag = (from: number, clientY: number): { move(clientY: number): void; end(): void } | null => {
-    const els = blockEls.current.slice(0, blockList.length)
-    const scroller = els[0]?.closest<HTMLElement>('.sheet-body')
-    const rects = els.map((el) => el?.getBoundingClientRect())
-    if (!scroller || rects.some((r) => !r)) return null
-    const scrolled = () => scroller.scrollTop
-    const s0 = scrolled()
-    const mids = rects.map((r) => r!.top + r!.height / 2 + s0)
-    const top = rects[from]!.top + s0
-    const height = rects[from]!.height + 8
-    const start = clientY + s0
-    let pointerY = clientY
-    let current: Drag = { from, to: from, dy: 0, height }
-    let frame = 0
-    const update = () => {
-      const dy = pointerY + scrolled() - start
-      // a block above goes below once the dragged top passes its middle; one below, once the dragged bottom does
-      const to = mids.filter((m, j) => (j < from ? m < top + dy : j > from && m < top + dy + height - 8)).length
-      current = { from, to, dy, height }
-      setDrag(current)
-    }
-    // near the top or bottom of the sheet, the list scrolls along
-    const scroll = () => {
-      const box = scroller.getBoundingClientRect()
-      const step = pointerY < box.top + 60 ? -10 : pointerY > box.bottom - 90 ? 10 : 0
-      if (step) {
-        scroller.scrollTop += step
-        update()
-      }
-      frame = requestAnimationFrame(scroll)
-    }
-    frame = requestAnimationFrame(scroll)
-    setDrag(current)
-    return {
-      move(y) {
-        pointerY = y
-        update()
-      },
-      end() {
-        cancelAnimationFrame(frame)
-        if (current.to !== current.from) reorder(current.from, current.to)
-        setDrag(null)
-      },
-    }
-  }
-  // the handle: drags at once (mouse or finger), and moves with the arrow keys
-  const startDrag = (from: number, e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || blockList.length < 2) return
-    e.preventDefault()
-    const handle = e.currentTarget
-    handle.setPointerCapture(e.pointerId)
-    const session = beginDrag(from, e.clientY)
-    if (!session) return
-    const move = (ev: PointerEvent) => session.move(ev.clientY)
-    const end = () => {
-      handle.removeEventListener('pointermove', move)
-      handle.removeEventListener('pointerup', end)
-      handle.removeEventListener('pointercancel', end)
-      session.end()
-    }
-    handle.addEventListener('pointermove', move)
-    handle.addEventListener('pointerup', end)
-    handle.addEventListener('pointercancel', end)
-  }
-  const moveByKey = (k: number, e: React.KeyboardEvent) => {
-    const to = e.key === 'ArrowUp' ? k - 1 : e.key === 'ArrowDown' ? k + 1 : -1
-    if (to < 0 || to >= blockList.length) return
-    e.preventDefault()
-    reorder(k, to)
-  }
-  const holdToDrag = (k: number, e: React.TouchEvent<HTMLElement>) => {
-    if (drag || e.touches.length !== 1 || blockList.length < 2) return
-    if ((e.target as Element).closest('input, select, textarea, button:not(.routine-exercise-name > *), a, label, .drag-handle')) return
-    const startX = e.touches[0].clientX
-    const startY = e.touches[0].clientY
-    let session: ReturnType<typeof beginDrag> = null
-    const hold = setTimeout(() => {
-      session = beginDrag(k, startY)
-      if (session) navigator.vibrate?.(15)
-    }, HOLD_MS)
-    const move = (ev: TouchEvent) => {
-      const touch = ev.touches[0]
-      if (session) {
-        ev.preventDefault() // the sheet does not scroll under the finger while dragging
-        session.move(touch.clientY)
-      } else if (Math.hypot(touch.clientX - startX, touch.clientY - startY) > 8) {
-        stop() // a swipe: scrolling, not dragging
-      }
-    }
-    const stop = () => {
-      clearTimeout(hold)
-      window.removeEventListener('touchmove', move)
-      window.removeEventListener('touchend', end)
-      window.removeEventListener('touchcancel', end)
-    }
-    const end = (ev: TouchEvent) => {
-      stop()
-      if (!session) return
-      if (ev.cancelable) ev.preventDefault() // held, not tapped: the name under the finger does not open
-      session.end()
-    }
-    window.addEventListener('touchmove', move, { passive: false })
-    window.addEventListener('touchend', end)
-    window.addEventListener('touchcancel', end)
-  }
-  const shiftOf = (k: number): number => {
-    if (!drag) return 0
-    if (k === drag.from) return drag.dy
-    if (drag.from < drag.to && k > drag.from && k <= drag.to) return -drag.height
-    if (drag.to < drag.from && k >= drag.to && k < drag.from) return drag.height
-    return 0
-  }
-
+  const { drag, blockRef, startDrag, moveByKey, holdToDrag, shiftOf } = useSheetDrag(blockList.length, (from, to) =>
+    setIds(moveBlock(blockList.map((b) => b.map((i) => ({ id: visible[i] }))), from, to)),
+  )
 
   // Another exercise in its place, with its prescription (but not its loads: another machine, other loads)
   const swap = async (from: string, to: string) => {
@@ -269,7 +148,7 @@ export function RoutineEditor({
 
   return (
     <>
-    <Sheet title={routine ? t('routines.edit') : draft ? t('routines.saveFromWorkout') : t('routines.new')} onClose={close}>
+    <Sheet title={routine ? t('routines.edit') : copyOf ? t('routines.clone') : draft ? t('routines.saveFromWorkout') : t('routines.new')} onClose={close}>
       <form
         className="form"
         onSubmit={async (e) => {
@@ -321,9 +200,7 @@ export function RoutineEditor({
             return (
               <div
                 key={visible[block[0]]}
-                ref={(el) => {
-                  blockEls.current[k] = el
-                }}
+                ref={blockRef(k)}
                 className={['exercise-block', drag && (drag.from === k ? 'dragging' : 'making-room')].filter(Boolean).join(' ')}
                 style={drag ? { transform: `translateY(${shiftOf(k)}px)` } : undefined}
                 onTouchStart={(e) => holdToDrag(k, e)}

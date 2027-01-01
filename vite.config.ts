@@ -22,10 +22,8 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       // Precache the embedded handwriting font too, so it works offline.
-      // pdf.js (~1.8 MB, only for importing a routine from a PDF) is fetched when needed instead.
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff}'],
-        globIgnores: ['**/pdf*'],
         // the rest alarm in other apps (M7): shows the pushes the server sends
         importScripts: ['push-sw.js'],
       },

@@ -1,147 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_EXERCISES } from './builtinExercises'
-import { cleanTarget, guessMuscleGroup, ladderSteps, matchExercise, parseRoutineText, plannedReps, restLabel } from './routineImport'
+import { cleanTarget, guessMuscleGroup, ladderSteps, matchExercise, plannedReps, restLabel, type ImportedItem } from './routineImport'
 import type { Exercise } from './types'
 
-/** The text lines of a real sheet from "O Personal Digital" (both pages). */
-const SHEET = `Treino E (Braço e panturrilha)
-Data/Hora: 07/12/2026 - 13:46
-Exercicios
-Rosca Direta Com Barra W
-Series: 3
-Repetição: Observações
-Velocidade: Moderado
-Descanso: 02:40
-Obs: 1x10
-1x8
-1x6 + 2 drop
-Rosca Scott bíceps na máquina
-Series: 3
-Repetição: Método 3/7
-Velocidade: Moderado
-Descanso: 01:00
-Rosca martelo na polia
-Series: 3
-Repetição: 12
-Velocidade: Moderado
-Descanso: 01:00
-Rosca direta com halter no banco inclinado
-Series: 7
-Repetição: FST7
-Velocidade: Moderado
-Descanso: 00:30
-Obs: 7x10 a 12 repetições com intervalo de 30 segundos
-alongando o músculo
-Tríceps Testa Na Polia Com Barra
-Series: 4
-Repetição: Observações
-Velocidade: Moderado
-Descanso: 01:00
-Obs: 1x15+10 parciais
-1x10+10 parciais
-1x8+10 parciais
-1x6+2 drop set + 10 parciais
-Tríceps francês com corda na polia
-Series: 3
-Repetição: 10+drop
-Velocidade: Moderado
-Descanso: 01:00
-Tríceps Na Polia Com Corda
-Series: 7
-Repetição: 12
-Velocidade: Moderado
-Descanso: 00:30
-Obs: 7x10 a 12 repetições com intervalo de 30 segundos
-alongando o músculo
-Baixe o aplicativo O Personal Digital para ter acesso à esse treino de modo interativo.
-Sentadilha Panturrilha
-Series: 4
-Repetição: Observações
-Velocidade: Moderado
-Descanso: 01:00
-Obs: 1x20
-1x15
-1x12
-1x10+ 2 rest pause (10 segundos entre)
-Baixe o aplicativo O Personal Digital para ter acesso à esse treino de modo interativo.`.split('\n')
-
-describe('supersets in a trainer sheet ("Conjugado com")', () => {
-  const block = (name: string, rest: string, ...extra: string[]) => [name, 'Series: 3', 'Repetição: 10', 'Velocidade: Moderado', `Descanso: ${rest}`, ...extra]
-  const r = parseRoutineText([
-    'Treino X',
-    ...block('Exercício A', '01:00'),
-    ...block('Exercício B', '01:00'),
-    ...block('Exercício C', '00:01', 'Conjugado com Exercício B'), // its partner is above it
-    ...block('Exercício D', '01:00'),
-    'Exercício E',
-    'Series: 3',
-    'Duração: 01:30',
-    'Descanso: 00:01',
-    'Conjugado com Exercício F', // its partner is below it, on the next page
-    'Baixe o aplicativo O Personal Digital para ter acesso à esse treino de modo interativo.',
-    ...block('Exercício F', '01:00'),
-  ])!
-
-  it('puts each pair together, the one that names its partner first', () => {
-    expect(r.items.map((i) => i.name)).toEqual(['Exercício A', 'Exercício C', 'Exercício B', 'Exercício D', 'Exercício E', 'Exercício F'])
-    expect(r.supersets).toEqual([
-      [1, 2],
-      [4, 5],
-    ])
-  })
-
-  it('drops the near-zero rest before the partner and keeps the round rest', () => {
-    expect(r.items[1].target.restSeconds).toBeUndefined()
-    expect(r.items[2].target.restSeconds).toBe(60)
-    expect(r.items[4].target).toEqual({ sets: 3, notes: 'Duração: 01:30' })
-  })
-
-  it('ignores a partner that is not on the sheet', () => {
-    const lone = parseRoutineText(['Treino', ...block('A', '00:01', 'Conjugado com Z'), ...block('B', '01:00')])!
-    expect(lone.supersets).toEqual([])
-    expect(lone.items.map((i) => i.name)).toEqual(['A', 'B'])
-  })
-})
-
-describe('parseRoutineText', () => {
-  const routine = parseRoutineText(SHEET)!
-
-  it('reads the title and every exercise, across pages', () => {
-    expect(routine.name).toBe('Treino E (Braço e panturrilha)')
-    expect(routine.items.map((i) => i.name)).toEqual([
-      'Rosca Direta Com Barra W',
-      'Rosca Scott bíceps na máquina',
-      'Rosca martelo na polia',
-      'Rosca direta com halter no banco inclinado',
-      'Tríceps Testa Na Polia Com Barra',
-      'Tríceps francês com corda na polia',
-      'Tríceps Na Polia Com Corda',
-      'Sentadilha Panturrilha',
-    ])
-  })
-
-  it('reads sets, reps, rest and notes', () => {
-    expect(routine.items[0].target).toEqual({ sets: 3, restSeconds: 160, notes: '1x10\n1x8\n1x6 + 2 drop' })
-    expect(routine.items[1].target).toEqual({ sets: 3, reps: 'Método 3/7', restSeconds: 60 })
-    expect(routine.items[2].target).toEqual({ sets: 3, reps: '12', restSeconds: 60 })
-    expect(routine.items[3].target).toEqual({
-      sets: 7,
-      reps: 'FST7',
-      restSeconds: 30,
-      notes: '7x10 a 12 repetições com intervalo de 30 segundos alongando o músculo',
-    })
-    expect(routine.items[7].target.notes).toBe('1x20\n1x15\n1x12\n1x10+ 2 rest pause (10 segundos entre)')
-  })
-
-  it('keeps a speed other than moderate', () => {
-    const r = parseRoutineText(['Treino', 'Supino', 'Series: 3', 'Velocidade: Lenta', 'Descanso: 1:30'])!
-    expect(r.items[0].target).toEqual({ sets: 3, restSeconds: 90, notes: 'Velocidade: Lenta' })
-  })
-
-  it('finds nothing in an unrelated text', () => {
-    expect(parseRoutineText(['Fatura', 'Total: 10,00'])).toBeNull()
-  })
-})
+/** The exercises of a real trainer's sheet, as prescribed there (names, sets, reps, rest, notes). */
+const ITEMS: ImportedItem[] = [
+  { name: 'Rosca Direta Com Barra W', target: { sets: 3, restSeconds: 160, notes: '1x10\n1x8\n1x6 + 2 drop' } },
+  { name: 'Rosca Scott bíceps na máquina', target: { sets: 3, reps: 'Método 3/7', restSeconds: 60 } },
+  { name: 'Rosca martelo na polia', target: { sets: 3, reps: '12', restSeconds: 60 } },
+  { name: 'Rosca direta com halter no banco inclinado', target: { sets: 7, reps: 'FST7', restSeconds: 30, notes: '7x10 a 12 repetições com intervalo de 30 segundos alongando o músculo' } },
+  { name: 'Tríceps Testa Na Polia Com Barra', target: { sets: 4, restSeconds: 60, notes: '1x15+10 parciais\n1x10+10 parciais\n1x8+10 parciais\n1x6+2 drop set + 10 parciais' } },
+  { name: 'Tríceps francês com corda na polia', target: { sets: 3, reps: '10+drop', restSeconds: 60 } },
+  { name: 'Tríceps Na Polia Com Corda', target: { sets: 7, reps: '12', restSeconds: 30, notes: '7x10 a 12 repetições com intervalo de 30 segundos alongando o músculo' } },
+  { name: 'Sentadilha Panturrilha', target: { sets: 4, restSeconds: 60, notes: '1x20\n1x15\n1x12\n1x10+ 2 rest pause (10 segundos entre)' } },
+]
 
 describe('matchExercise', () => {
   const exercises: Exercise[] = [
@@ -150,7 +22,7 @@ describe('matchExercise', () => {
   ]
 
   it('maps every exercise of the sheet to the catalogue', () => {
-    const ids = parseRoutineText(SHEET)!.items.map((i) => matchExercise(exercises, i.name)?.id)
+    const ids = ITEMS.map((i) => matchExercise(exercises, i.name)?.id)
     expect(ids).toEqual([
       'ezBarCurl',
       'machinePreacherCurl',
@@ -202,7 +74,7 @@ describe('prescription helpers', () => {
   })
 
   it('reads per-set reps from the notes of every exercise of the sheet', () => {
-    const reps = parseRoutineText(SHEET)!.items.map((i) => plannedReps(i.target))
+    const reps = ITEMS.map((i) => plannedReps(i.target))
     expect(reps).toEqual([
       [10, 8, 6],
       [25, 25, 25], // "Método 3/7": 3+4+5+6+7 per set

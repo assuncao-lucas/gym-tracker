@@ -19,6 +19,7 @@ import { TabIcon } from './ui/icons'
 import { TermsGate } from './ui/Terms'
 import { RestPushOffer } from './ui/RestPushOffer'
 import { Tour } from './ui/Tour'
+import { markNewsSeen, unseenNews, type TourStep } from './ui/tourSteps'
 import { TOUR_DONE_KEY, TourContext } from './tourContext'
 import { takeUpdateResult } from './update'
 import { CrashBoundary } from './ui/CrashBoundary'
@@ -47,6 +48,8 @@ export default function App() {
   const [weekFrom, setWeekFrom] = useState<number | null>(null)
   const current = TABS.find((x) => x.id === tab) ?? TABS[0]
   const [touring, setTouring] = useState(false)
+  // what's new since the last version, shown once by the cat to someone already using the app
+  const [news, setNews] = useState<TourStep[] | null>(null)
 
   const startTour = useCallback(() => {
     setTab('home')
@@ -57,7 +60,19 @@ export default function App() {
   }, [])
   const endTour = useCallback(() => {
     localStorage.setItem(TOUR_DONE_KEY, '1')
+    markNewsSeen()
     setTouring(false)
+    window.scrollTo(0, 0)
+  }, [])
+  const endNews = useCallback(() => {
+    markNewsSeen()
+    setNews(null)
+    window.scrollTo(0, 0)
+  }, [])
+  const goToTab = useCallback((id: TabId) => {
+    setTab(id)
+    setExerciseId(null)
+    setWeekFrom(null)
     window.scrollTo(0, 0)
   }, [])
 
@@ -76,13 +91,23 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [showUpdated])
 
-  // The tour opens by itself once, for someone with nothing recorded yet.
+  // The tour opens by itself once, for someone with nothing recorded yet (who needs no news). Someone
+  // already using the app gets what's new since their last version instead, once, when no workout,
+  // ride or run is under way (else the next time the app opens).
   useEffect(() => {
-    if (localStorage.getItem(TOUR_DONE_KEY)) return
     void (async () => {
-      const [workouts, active, routines] = await Promise.all([repo.finishedWorkouts(), repo.activeWorkout(), repo.listRoutines()])
-      if (workouts.length || active || routines.length) localStorage.setItem(TOUR_DONE_KEY, '1')
-      else setTouring(true)
+      const [workouts, active, routines, rides] = await Promise.all([repo.finishedWorkouts(), repo.activeWorkout(), repo.listRoutines(), repo.db.rides.toArray()])
+      if (!localStorage.getItem(TOUR_DONE_KEY)) {
+        if (!workouts.length && !active && !routines.length) {
+          markNewsSeen()
+          setTouring(true)
+          return
+        }
+        localStorage.setItem(TOUR_DONE_KEY, '1')
+      }
+      if (active || rides.some((r) => r.finishedAt === undefined)) return
+      const steps = unseenNews()
+      if (steps.length) setNews(steps)
     })()
   }, [])
 
@@ -168,6 +193,7 @@ export default function App() {
         </nav>
       </div>
       {touring && <Tour onDone={endTour} />}
+      {news && !touring && <Tour steps={news} title="news.title" onTab={goToTab} onDone={endNews} />}
       <TermsGate />
       <RestPushOffer touring={touring} />
       <AccountGateHost />

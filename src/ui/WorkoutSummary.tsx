@@ -37,12 +37,15 @@ const CHANGE_ICON: Record<Change, string> = { record: '★', up: '↑', same: '=
 export function WorkoutSummary({
   workoutId,
   celebrate,
+  planUpdate = celebrate,
   onClose,
   onEdit,
   onDelete,
 }: {
   workoutId: string
   celebrate?: boolean
+  /** Offer to update the routines' plans from it (default: when just finished, `celebrate`). */
+  planUpdate?: boolean
   onClose(): void
   onEdit?(): void
   onDelete?(): void
@@ -142,7 +145,7 @@ export function WorkoutSummary({
         {celebrate && (
           <p className="summary-cheer">{records.length > 0 ? t('summary.cheerRecords') : t('summary.cheer')}</p>
         )}
-        {celebrate && <PlanUpdate workoutId={workoutId} />}
+        {planUpdate && <PlanUpdate workoutId={workoutId} />}
 
         <dl className="summary-stats">
           <div>

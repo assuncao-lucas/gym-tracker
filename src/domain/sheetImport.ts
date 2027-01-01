@@ -3,20 +3,21 @@ import type { ImportedItem, ImportedRoutine } from './routineImport'
 import type { ExerciseTarget } from './types'
 
 /** The template's columns, in order. */
-export const SHEET_COLUMNS = ['routine', 'exercise', 'sets', 'reps', 'weight', 'rest', 'drop', 'superset', 'notes'] as const
+export const SHEET_COLUMNS = ['plan', 'routine', 'exercise', 'sets', 'reps', 'weight', 'rest', 'drop', 'superset', 'notes'] as const
 export type SheetColumn = (typeof SHEET_COLUMNS)[number]
 
 /** The template's header in each language (what the app hands out). */
 export const SHEET_HEADERS: Record<Language, Record<SheetColumn, string>> = {
-  'pt-BR': { routine: 'rotina', exercise: 'exercicio', sets: 'series', reps: 'repeticoes', weight: 'carga_kg', rest: 'descanso', drop: 'drop', superset: 'superset', notes: 'observacoes' },
-  en: { routine: 'routine', exercise: 'exercise', sets: 'sets', reps: 'reps', weight: 'weight_kg', rest: 'rest', drop: 'drop', superset: 'superset', notes: 'notes' },
-  fr: { routine: 'programme', exercise: 'exercice', sets: 'series', reps: 'repetitions', weight: 'charge_kg', rest: 'repos', drop: 'drop', superset: 'superset', notes: 'remarques' },
-  es: { routine: 'rutina', exercise: 'ejercicio', sets: 'series', reps: 'repeticiones', weight: 'carga_kg', rest: 'descanso', drop: 'drop', superset: 'superserie', notes: 'notas' },
+  'pt-BR': { plan: 'ficha', routine: 'rotina', exercise: 'exercicio', sets: 'series', reps: 'repeticoes', weight: 'carga_kg', rest: 'descanso', drop: 'drop', superset: 'superset', notes: 'observacoes' },
+  en: { plan: 'plan', routine: 'routine', exercise: 'exercise', sets: 'sets', reps: 'reps', weight: 'weight_kg', rest: 'rest', drop: 'drop', superset: 'superset', notes: 'notes' },
+  fr: { plan: 'cycle', routine: 'programme', exercise: 'exercice', sets: 'series', reps: 'repetitions', weight: 'charge_kg', rest: 'repos', drop: 'drop', superset: 'superset', notes: 'remarques' },
+  es: { plan: 'plan', routine: 'rutina', exercise: 'ejercicio', sets: 'series', reps: 'repeticiones', weight: 'carga_kg', rest: 'descanso', drop: 'drop', superset: 'superserie', notes: 'notas' },
 }
 
 /** Header words accepted for each column, normalized (no accents, units or punctuation). */
 const HEADER_WORDS: Record<SheetColumn, string[]> = {
-  routine: ['rotina', 'routine', 'programme', 'programa', 'rutina', 'treino', 'workout', 'seance', 'entrenamiento', 'ficha'],
+  plan: ['ficha', 'plan', 'plano', 'cycle', 'ciclo', 'mesociclo', 'mesocycle'],
+  routine: ['rotina', 'routine', 'programme', 'programa', 'rutina', 'treino', 'workout', 'seance', 'entrenamiento', 'divisao', 'split'],
   exercise: ['exercicio', 'exercise', 'exercice', 'ejercicio', 'nome', 'name', 'nom', 'nombre'],
   sets: ['series', 'serie', 'sets', 'set'],
   reps: ['repeticoes', 'repeticao', 'reps', 'rep', 'repetitions', 'repetition', 'repeticiones', 'repeticion'],
@@ -140,12 +141,14 @@ export interface SheetRoutine extends ImportedRoutine {
   supersets: number[][]
 }
 
-export type SheetResult = { ok: true; routines: SheetRoutine[] } | { ok: false; reason: 'noHeader' | 'empty' }
+/** The routines, and the plan they make up when the sheet names one (a whole plan imported at once). */
+export type SheetResult = { ok: true; routines: SheetRoutine[]; planName?: string } | { ok: false; reason: 'noHeader' | 'empty' }
 
 /**
  * Routines from the template's rows: the first row whose cells name an exercise column is the
- * header; every row after it with an exercise is one item of the routine named in its first
- * column (rows without a routine name join the previous one). Unknown columns are ignored.
+ * header; every row after it with an exercise is one item of the routine named in its routine
+ * column (rows without a routine name join the previous one). The plan column names the plan they
+ * make up (its first name counts). Unknown columns are ignored.
  */
 export function parseRoutineSheet(rows: readonly (readonly string[])[]): SheetResult {
   const headerIndex = rows.findIndex((row) => row.some((c) => columnOf(c) === 'exercise'))
@@ -158,9 +161,11 @@ export function parseRoutineSheet(rows: readonly (readonly string[])[]): SheetRe
 
   const routines: (SheetRoutine & { labels: string[] })[] = []
   let current: (typeof routines)[number] | undefined
+  let planName: string | undefined
   for (const row of rows.slice(headerIndex + 1)) {
     const name = get(row, 'exercise')
     if (!name) continue
+    planName ||= get(row, 'plan') || undefined
     const routineName = get(row, 'routine')
     if (!current || (routineName && routineName !== current.name)) {
       current = routines.find((r) => r.name === routineName)
@@ -212,5 +217,5 @@ export function parseRoutineSheet(rows: readonly (readonly string[])[]): SheetRe
     return routine
   })
   if (result.length === 0) return { ok: false, reason: 'empty' }
-  return { ok: true, routines: result }
+  return { ok: true, routines: result, ...(planName && { planName }) }
 }

@@ -1,5 +1,6 @@
 import { test as base, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { FakeServer } from './fakeServer.ts'
+import { NEWS } from '../src/ui/tourSteps.ts'
 
 /** A phone with Pump on it, and what one does with it. The app is in Portuguese, as most use it. */
 export class Phone {
@@ -158,7 +159,7 @@ interface Fixtures {
    * Another phone, with nothing on it, talking to the same server. Without an account the app
    * allows one workout; the tests may do more (as after a sign-up sent), unless `gate` is set.
    */
-  newPhone(options?: { gate?: boolean }): Promise<Phone>
+  newPhone(options?: { gate?: boolean; news?: boolean }): Promise<Phone>
   phone: Phone
 }
 
@@ -171,12 +172,14 @@ export const test = base.extend<Fixtures>({
   newPhone: async ({ browser, contextOptions, server }, provide) => {
     const contexts: BrowserContext[] = []
     const phones: Phone[] = []
-    await provide(async ({ gate = false } = {}) => {
+    await provide(async ({ gate = false, news = false } = {}) => {
       const context = await (browser as Browser).newContext(contextOptions)
       contexts.push(context)
       await server.connect(context)
       // the guided tour opens by itself on a new phone
       await context.addInitScript(() => localStorage.setItem('gym-tracker.tourDone', '1'))
+      // and what's new, to someone who used the app before: seen, unless the test is about it
+      if (!news) await context.addInitScript((ids) => localStorage.setItem('gym-tracker.newsSeen', JSON.stringify(ids)), NEWS.map((n) => n.id))
       // the rest alarm asks for notifications after sign-in; test browsers block them
       await context.addInitScript(() => localStorage.setItem('gym-tracker.restPushOff', 'yes'))
       if (!gate) await context.addInitScript(() => localStorage.setItem('gym-tracker.accountRequested', '1'))

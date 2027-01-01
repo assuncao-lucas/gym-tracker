@@ -31,6 +31,8 @@ import { WeekProgressLine } from '../ui/WeekProgressLine'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { TodayHeading, TodayRows } from '../ui/TodayRows'
 import { useTodayPlan, type TodayPlan } from '../ui/useTodayPlan'
+import { usePrograms } from '../ui/programs'
+import { activePrograms, nextRoutineId, type Program } from '../domain/programs'
 
 /**
  * The start screen's line, signed with a handwritten ":)". When the language has a handwritten
@@ -103,6 +105,13 @@ export function HomeScreen() {
   // someone may only do cardio, with no routine at all
   const cardioPlan = useCardioPlan()
   const anyRide = useLiveQuery(async () => (await repo.db.rides.limit(1).count()) > 0, [], false)
+  // with no weekly schedule, the plan's next routine: the one after the last done (the plan
+  // started last, if there are more)
+  const programs = usePrograms()
+  const recent = useLiveQuery(() => repo.recentRoutineIds(), [], [])
+  const current = activePrograms(programs).sort((a, b) => b.startedAt - a.startedAt)[0]
+  const nextId = current && nextRoutineId(current, recent, new Set(routines.map((r) => r.id)))
+  const suggested = current && nextId ? { program: current, routine: routines.find((r) => r.id === nextId)! } : undefined
   // a workout started here opens in the Workout tab
   // (without an account, only the first one: then it asks for one)
   const begin = (start: () => Promise<unknown>) => {
@@ -164,6 +173,7 @@ export function HomeScreen() {
         <NextCard
           plan={plan}
           planned={[...routines, cardioPlan ?? {}].some((r) => planRuns(r, plan.dayStart))}
+          suggested={suggested}
           onOpen={sheets.open}
           onStart={startRoutine}
           onOpenTab={() => nav.openTab('workout')}
@@ -283,6 +293,7 @@ function FirstSteps({
 function NextCard({
   plan,
   planned,
+  suggested,
   onOpen,
   onStart,
   onOpenTab,
@@ -293,6 +304,8 @@ function NextCard({
 }: {
   plan: TodayPlan
   planned: boolean
+  /** The plan's next routine, offered when nothing is scheduled at all. */
+  suggested?: { program: Program; routine: Routine }
   onOpen(routine: Routine): void
   onStart(id: string): void
   /** The Workout tab, from its top. */
@@ -329,13 +342,29 @@ function NextCard({
         (plan.rows.length > 0 || hasRides) && <TodayRows rows={plan.rows} plan={plan} onStart={onStart} onOpen={onOpen} onSummary={onOpenWorkout} />
       )}
       {single && hasRides && <TodayRows rows={[]} plan={plan} onStart={onStart} />}
-      {plan.rows.length === 0 && !plan.cardioPlanned && (
+      {plan.rows.length === 0 && !plan.cardioPlanned && !planned && suggested ? (
         <>
-          <p className="next-note">{t(planned ? 'home.restDay' : 'home.pick')}</p>
-          <button className={planned ? 'button large' : 'button primary large'} onClick={onOpenTab}>
-            {t('home.choose')}
+          <p className="next-note">{t('programs.next', { name: suggested.program.name })}</p>
+          <button className="link-button today-routine-name next-routine" onClick={() => onOpen(suggested.routine)}>
+            {suggested.routine.name}
+          </button>
+          <button className="button primary large" onClick={() => onStart(suggested.routine.id)}>
+            {t('home.start', { name: suggested.routine.name })}
+          </button>
+          <button className="link-button" onClick={onChoose}>
+            {t('home.otherRoutine')}
           </button>
         </>
+      ) : (
+        plan.rows.length === 0 &&
+        !plan.cardioPlanned && (
+          <>
+            <p className="next-note">{t(planned ? 'home.restDay' : 'home.pick')}</p>
+            <button className={planned ? 'button large' : 'button primary large'} onClick={onOpenTab}>
+              {t('home.choose')}
+            </button>
+          </>
+        )
       )}
       <div className="next-links">
         {(plan.rows.length > 0 || plan.cardioPlanned) && (

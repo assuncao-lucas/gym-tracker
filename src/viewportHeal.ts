@@ -12,6 +12,11 @@ import { logError } from './errorLog'
  * so a screen left short is mended as soon as the person does anything. Looking costs two numbers.
  * If laying the page out again does not mend it, that is noted once in the error log (with the
  * sizes), for the person to send.
+ *
+ * Short is judged three ways, as the bug has fooled the first alone: the screen shorter than it
+ * has been; the visible part (visualViewport) not the whole screen or moved down; the tab bar's
+ * foot away from the foot of the screen. And while that is being sorted out, the sizes a moment
+ * after each time the keyboard goes are noted in the error log (the same ones again only counted).
  */
 
 const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
@@ -41,32 +46,66 @@ function shortBy(): number {
   return missing > SLACK ? missing : 0
 }
 
+/** The visible part is not the whole screen, or has moved down (the keyboard is away). */
+function visibleOff(): boolean {
+  const view = window.visualViewport
+  if (!view || typing()) return false
+  return view.offsetTop > SLACK || window.innerHeight - view.height > SLACK
+}
+
+/** The tab bar's foot is not at the foot of the screen (the keyboard is away). */
+function barOff(): boolean {
+  const bar = document.querySelector('.tab-bar')
+  if (!bar || typing()) return false
+  return Math.abs(bar.getBoundingClientRect().bottom - window.innerHeight) > SLACK
+}
+
+const broken = () => shortBy() > 0 || visibleOff() || barOff()
+
+/** The sizes that tell what went wrong, with no data of the person's. */
+function sizes(): string {
+  const view = window.visualViewport
+  const bar = document.querySelector('.tab-bar')?.getBoundingClientRect()
+  return (
+    `height ${window.innerHeight} (tallest ${tallest.get(window.innerWidth) ?? '?'}, page ${document.documentElement.clientHeight}, screen ${window.screen.height}), ` +
+    `visible ${view ? `${Math.round(view.height)} at ${Math.round(view.offsetTop)}` : '?'}, ` +
+    `tab bar ${bar ? `${Math.round(bar.top)}-${Math.round(bar.bottom)}` : '?'}`
+  )
+}
+
 let reported = false
 
+/**
+ * Tries since the keyboard last went (or the app came back): two at most, so a check fooled some
+ * other way never has the page laid out again and nudged at every scroll.
+ */
+let tries = 0
+
 function heal() {
-  if (shortBy() === 0) return
+  if (tries >= 2 || !broken()) return
+  tries++
   const root = document.getElementById('root')
   if (!root) return
-  // all within one frame, so nothing is drawn in between
+  // all within one frame, so nothing is drawn in between: laid out again, and scrolled a pixel
+  // and back (which makes WebKit place the visible part and the fixed bars afresh)
   const y = window.scrollY
   root.style.display = 'none'
   void root.offsetHeight
   root.style.display = ''
+  window.scrollTo(0, y + 1)
   window.scrollTo(0, y)
-  // still short a moment later: say so once, with the sizes, to find another way
+  // still off a moment later: say so once, with the sizes, to find another way
   setTimeout(() => {
-    const missing = shortBy()
-    if (missing === 0 || reported) return
+    if (!broken() || reported) return
     reported = true
-    const view = window.visualViewport
-    logError(
-      'viewport',
-      new Error(
-        `Screen still short after laying out again: ${window.innerHeight} of ${window.innerHeight + missing} px high, ` +
-          `visible ${view ? `${Math.round(view.height)} at ${Math.round(view.offsetTop)}` : '?'}, scrolled ${Math.round(window.scrollY)}`,
-      ),
-    )
+    logError('viewport', new Error(`Screen still off after laying out again: ${sizes()}, scrolled ${Math.round(window.scrollY)}`))
   }, 300)
+}
+
+/** The sizes a moment after the keyboard went (see above); not while another field is in use. */
+function noteAfterKeyboard() {
+  if (typing()) return
+  logError('viewport', new Error(`After the keyboard: ${sizes()}${broken() ? ' (off)' : ''}`))
 }
 
 /** Look on the next frame, at most once per frame however many events come. */
@@ -86,9 +125,14 @@ export function installViewportHeal() {
   window.addEventListener('resize', measure)
   // the keyboard takes a moment to slide away; look again later in case it was slow
   const soon = () => {
+    tries = 0
     for (const ms of [150, 600, 1500]) setTimeout(look, ms)
   }
-  document.addEventListener('focusout', soon)
+  document.addEventListener('focusout', (e) => {
+    soon()
+    const field = e.target
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) setTimeout(noteAfterKeyboard, 2000)
+  })
   window.visualViewport?.addEventListener('resize', soon)
   // and whenever the person does something, in case it was slower still
   const passive = { passive: true, capture: true }

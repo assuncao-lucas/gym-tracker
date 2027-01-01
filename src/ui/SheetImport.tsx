@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { useAccount } from '../accountContext'
 import { toCsv } from '../domain/csv'
 import { parseRoutineSheet, parseTable, SHEET_COLUMNS, SHEET_HEADERS, type SheetRoutine } from '../domain/sheetImport'
 import { readXlsx, writeXlsx } from '../domain/xlsx'
@@ -33,30 +32,31 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** Routines from every sheet that has the template's header; a sheet's name names its routines. */
-function routinesFrom(sheets: { name: string; rows: string[][] }[]): SheetRoutine[] | Problem {
+/**
+ * Routines from every sheet that has the template's header (a sheet's name names its routines),
+ * and the plan they make up when one is named.
+ */
+function routinesFrom(sheets: { name: string; rows: string[][] }[]): { routines: SheetRoutine[]; planName?: string } | Problem {
   const results = sheets.map((sheet) => ({ sheet, result: parseRoutineSheet(sheet.rows) }))
   const found = results.flatMap(({ sheet, result }) =>
     result.ok ? result.routines.map((r) => (r.name || sheets.length === 1 ? r : { ...r, name: sheet.name })) : [],
   )
-  if (found.length) return found
+  const planName = results.map(({ result }) => (result.ok ? result.planName : undefined)).find(Boolean)
+  if (found.length) return { routines: found, ...(planName && { planName }) }
   return results.some(({ result }) => !result.ok && result.reason === 'empty') ? 'empty' : 'noHeader'
 }
 
 /**
- * Importing a workout: through the sheet template, filled in by hand or by the user's own AI
- * (copy the instructions, paste its table back), or from an .xlsx/.csv file. The PDF reader for
- * "O Personal Digital" sheets is offered to the admin only.
+ * Importing a workout, one routine or a whole plan: through the sheet template, filled in by hand
+ * or by the user's own AI (copy the instructions, paste its table back), or from an .xlsx/.csv file.
  */
 export function SheetImport({ onImport, onClose }: { onImport(source: ImportSource): void; onClose(): void }) {
   const prefs = usePrefs()
   const { t, lang } = prefs
-  const { isAdmin } = useAccount()
   const [text, setText] = useState('')
   const [problem, setProblem] = useState<Problem>()
   const [toast, showToast] = useToast()
   const fileInput = useRef<HTMLInputElement>(null)
-  const pdfInput = useRef<HTMLInputElement>(null)
 
   const headers = SHEET_HEADERS[lang]
   const header = SHEET_COLUMNS.map((c) => headers[c])
@@ -66,9 +66,9 @@ export function SheetImport({ onImport, onClose }: { onImport(source: ImportSour
 
   const prompt = [t('sheetImport.promptIntro'), '', header.join(';'), '', ...rules, '', t('sheetImport.promptEnd'), '```', header.join(';'), ...example, '```', '', t('sheetImport.promptSheet')].join('\n')
 
-  const accept = (result: SheetRoutine[] | Problem) => {
+  const accept = (result: ReturnType<typeof routinesFrom>) => {
     if (typeof result === 'string') return setProblem(result)
-    onImport({ kind: 'sheet', routines: result })
+    onImport(result)
   }
 
   const readFile = async (file: File) => {
@@ -87,7 +87,7 @@ export function SheetImport({ onImport, onClose }: { onImport(source: ImportSour
     xlsx: () =>
       writeXlsx([
         // the template's columns are formatted as Text: Excel keeps "12/10/8" and "1:30" as typed
-        { name: t('sheetImport.templateSheet'), rows: [header], widths: [14, 30, 8, 14, 12, 10, 10, 10, 30], textColumns: header.length, boldHeader: true },
+        { name: t('sheetImport.templateSheet'), rows: [header], widths: [14, 14, 30, 8, 14, 12, 10, 10, 10, 30], textColumns: header.length, boldHeader: true },
         { name: t('sheetImport.howToSheet'), rows: [...rules, '', t('sheetImport.exampleTitle'), header.join(';'), ...example].map((line) => [line]), widths: [120] },
       ]),
     csv: () => toCsv([header], ';'),
@@ -155,25 +155,6 @@ export function SheetImport({ onImport, onClose }: { onImport(source: ImportSour
           <p className="error" role="alert">
             {t(`sheetImport.${problem}`)}
           </p>
-        )}
-
-        {isAdmin && (
-          <section className="sheet-import-part">
-            <button className="button" type="button" onClick={() => pdfInput.current?.click()}>
-              {t('sheetImport.pdf')}
-            </button>
-            <input
-              ref={pdfInput}
-              type="file"
-              accept="application/pdf"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                e.target.value = ''
-                if (file) onImport({ kind: 'pdf', file })
-              }}
-            />
-          </section>
         )}
       </div>
       {toast && (

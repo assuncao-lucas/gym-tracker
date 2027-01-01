@@ -1,4 +1,9 @@
 import { useState, type ReactNode } from 'react'
+import { copyName } from '../domain/copyName'
+import { askConfirm } from '../dialog'
+import { ProgramEditor } from './ProgramViews'
+import { usePrograms } from './programs'
+import { usePrefs } from '../prefsContext'
 import type { Exercise, Routine } from '../domain/types'
 import { DeleteRoutineSheet, RoutineEditor } from './RoutineEditor'
 import { RoutineDetails } from './RoutineDetails'
@@ -29,6 +34,11 @@ export function useRoutineSheets(
   const [importing, setImporting] = useState<ImportSource | null>(null)
   const [deleting, setDeleting] = useState<Routine | null>(null)
   const [viewingId, setViewingId] = useState<string>()
+  const [cloning, setCloning] = useState<Routine | null>(null)
+  // routines just imported together, to group in a new plan (named as the sheet named it)
+  const [grouping, setGrouping] = useState<{ ids: string[]; name?: string } | null>(null)
+  const programs = usePrograms()
+  const { t } = usePrefs()
   const viewing = routines.find((r) => r.id === viewingId)
   const sheets = (
     <>
@@ -41,7 +51,17 @@ export function useRoutineSheets(
           }}
         />
       )}
-      {importing && <RoutineImport source={importing} onClose={() => setImporting(null)} />}
+      {importing && (
+        <RoutineImport
+          source={importing}
+          onClose={() => setImporting(null)}
+          onImported={async (ids, name) => {
+            // a whole plan imported: its plan, to check (its start) and save; several routines: asked first
+            if (name || (await askConfirm(t('programs.groupImported', { count: ids.length }), { confirmLabel: t('programs.group') }))) setGrouping({ ids, name })
+          }}
+        />
+      )}
+      {grouping && <ProgramEditor routineIds={grouping.ids} name={grouping.name} routines={routines} programs={programs} onClose={() => setGrouping(null)} />}
       {viewing && (
         <RoutineDetails
           routine={viewing}
@@ -51,6 +71,10 @@ export function useRoutineSheets(
             setViewingId(undefined)
             setEditing(viewing)
           }}
+          onClone={() => {
+            setViewingId(undefined)
+            setCloning(viewing)
+          }}
           onDelete={() => {
             setViewingId(undefined)
             setDeleting(viewing)
@@ -59,6 +83,12 @@ export function useRoutineSheets(
         />
       )}
       {editing && <RoutineEditor routine={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {cloning && (
+        <RoutineEditor
+          copyOf={{ ...cloning, name: copyName(t('routines.copyName', { name: cloning.name }), routines) }}
+          onClose={() => setCloning(null)}
+        />
+      )}
       {deleting && <DeleteRoutineSheet routine={deleting} onClose={() => setDeleting(null)} onDeleted={() => setDeleting(null)} />}
     </>
   )

@@ -102,6 +102,20 @@ describe('parseRoutineSheet', () => {
     expect(result.ok && result.routines[0].items[0].target).toEqual({ restSeconds: 90 })
   })
 
+  it('reads the plan a whole sheet makes up, from its plan column', () => {
+    const result = parseRoutineSheet([
+      ['ficha', ...header],
+      ['', 'Treino A', 'Supino reto', '4'],
+      ['Hipertrofia', 'Treino A', 'Crucifixo', '3'],
+      ['Outra', 'Treino B', 'Agachamento', '4'],
+    ])
+    expect(result.ok && result.planName).toBe('Hipertrofia')
+    expect(result.ok && result.routines.map((r) => r.name)).toEqual(['Treino A', 'Treino B'])
+    // no plan column, or an empty one: no plan
+    expect(parseRoutineSheet([header, ['Treino A', 'Supino reto', '4']])).not.toHaveProperty('planName')
+    expect(parseRoutineSheet([['plan', ...header], ['', 'A', 'Supino reto', '4']])).not.toHaveProperty('planName')
+  })
+
   it('says why nothing was read', () => {
     expect(parseRoutineSheet([['a', 'b'], ['1', '2']])).toEqual({ ok: false, reason: 'noHeader' })
     expect(parseRoutineSheet([header, ['A', '', '3']])).toEqual({ ok: false, reason: 'empty' })

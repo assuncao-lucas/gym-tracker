@@ -3,7 +3,7 @@ import { linksFromGroups, supersetPlaces } from '../domain/superset'
 import { WEEK_FROM_SUNDAY, weekdayName } from '../domain/weekdays'
 import { usePrefs } from '../prefsContext'
 import { Sheet } from './common'
-import { PencilIcon, TrashIcon } from './icons'
+import { CopyIcon, PencilIcon, TrashIcon } from './icons'
 import { prescriptionSummary } from './prescriptionSummary'
 
 /**
@@ -43,6 +43,7 @@ export function RoutineDetails({
   exerciseById,
   onStart,
   onEdit,
+  onClone,
   onDelete,
   onClose,
 }: {
@@ -51,6 +52,8 @@ export function RoutineDetails({
   /** Left out while a workout is running (a start would load into it). */
   onStart?: () => void
   onEdit(): void
+  /** A new routine from this one, in the editor, saved only if saved there. */
+  onClone(): void
   onDelete(): void
   onClose(): void
 }) {
@@ -75,10 +78,13 @@ export function RoutineDetails({
           <button className="button" onClick={onEdit}>
             <PencilIcon /> {t('routines.edit')}
           </button>
-          <button className="button danger-text" onClick={onDelete}>
-            <TrashIcon /> {t('routines.delete')}
+          <button className="button" onClick={onClone}>
+            <CopyIcon /> {t('routines.clone')}
           </button>
         </div>
+        <button className="button danger-text routine-delete" onClick={onDelete}>
+          <TrashIcon /> {t('routines.delete')}
+        </button>
       </div>
     </Sheet>
   )

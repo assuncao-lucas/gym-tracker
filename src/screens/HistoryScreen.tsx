@@ -7,6 +7,8 @@ import type { SetEntry, Workout, WorkoutExercise } from '../domain/types'
 import { usePrefs } from '../prefsContext'
 import { WorkoutSummary } from '../ui/WorkoutSummary'
 import { EditWorkoutSheet } from '../ui/EditWorkoutSheet'
+import { usePastWorkout } from '../ui/pastWorkoutSheets'
+import { dayText } from '../domain/pastWorkout'
 import { TrashIcon } from '../ui/icons'
 import { MonthCalendar, type TrainedDay } from '../ui/MonthCalendar'
 import { askConfirm } from '../dialog'
@@ -62,6 +64,7 @@ export function HistoryScreen() {
   const rides = useFinishedRides()
   const [rideOpen, setRideOpen] = useState<string>()
   const [summaryOf, setSummaryOf] = useState<string>()
+  const past = usePastWorkout()
   // the day picked on the calendar; its workouts show below it, in place of the latest day's
   const [editingId, setEditingId] = useState<string>()
   const [savedView, setSavedView] = useState(() => lastView)
@@ -127,11 +130,15 @@ export function HistoryScreen() {
     return (
       <>
         {trash}
+        {past.sheets}
         <div className="history-empty">
           <Cat cat={prefs.cat} pose="sleep" className="history-empty-cat" />
           <p className="muted">{t('history.empty')}</p>
           <button className="button primary" onClick={() => nav.openTab('workout')}>
             {t('history.goTrain')}
+          </button>
+          <button className="button" onClick={() => past.open()}>
+            🕘 {t('past.open')}
           </button>
         </div>
       </>
@@ -156,6 +163,7 @@ export function HistoryScreen() {
   return (
     <div>
       {trash}
+      {past.sheets}
       {summaryOf && (
         <WorkoutSummary
           workoutId={summaryOf}
@@ -205,6 +213,10 @@ export function HistoryScreen() {
       {shownRides.map((r) => (
         <RideCard key={r.id} ride={r} onOpen={() => setRideOpen(r.id)} />
       ))}
+      {/* on the day picked on the calendar (today's date otherwise) */}
+      <button className="button past-workout-button" onClick={() => past.open(selected !== undefined ? dayText(selected) : undefined)}>
+        🕘 {t('past.open')}
+      </button>
     </div>
   )
 }

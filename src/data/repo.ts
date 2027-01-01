@@ -5,9 +5,11 @@ import type { Ride } from '../domain/ride'
 import { planMerge, type BackupData, type MergePlan } from '../domain/backup'
 import { exerciseDigest, progressionsFromDigests, summarizeSessions, weekProgressFromDigests, weekRecordsFromDigests, type ExerciseDigest, type Progression, type Session, type SessionSummary, type WeekProgress, type WeekRecord } from '../domain/progress'
 import { addDays, plannedInWeek, startOfDay, startOfWeek } from '../domain/weekdays'
-import { planFor, plannedDrops, plannedReps } from '../domain/routineImport'
+import { planSets } from '../domain/planSets'
+import { setsToSave, type PastExercise } from '../domain/pastWorkout'
+import { programSummary, type ProgramSummary, type ProgramWorkout } from '../domain/programSummary'
 import { summarizeWorkout, type WorkoutSummary } from '../domain/summary'
-import { volumeKg, weightForOtherReps } from '../domain/calc'
+import { volumeKg } from '../domain/calc'
 import { planChanges, targetFromSets, type PlanChange } from '../domain/planUpdate'
 import { dropWeight, groupsFromLinks, linksFromGroups, linksFromSupersetIds, supersetIdsFor } from '../domain/superset'
 import { findExerciseNamed } from '../i18n/translate'
@@ -1089,57 +1091,7 @@ export class Repo {
         if ((await this.db.sets.where({ workoutExerciseId: we.id }).filter(alive).count()) > 0) continue
         const previous = await this.previousSets(exerciseId, workoutId)
         const now = Date.now()
-        // last time's sets, each with the drop sets that followed it
-        const rounds: { set: SetEntry; drops: SetEntry[] }[] = []
-        for (const p of previous) {
-          if (p.drop && rounds.length) rounds[rounds.length - 1].drops.push(p)
-          else rounds.push({ set: p, drops: [] })
-        }
-        const perSet = Math.max(target?.repsPlan?.length ?? 0, target?.weightsPlan?.length ?? 0)
-        const count = target?.sets ?? Math.max(rounds.length, perSet > 1 ? perSet : 0, 1)
-        const reps = plannedReps(target, count)
-        // A prescription with drop sets (its own number, or "10+drop" in its reps) puts them after
-        // the last set, at last time's drop weights when there were any; otherwise last time's drops
-        // come back where they were.
-        const prescribedDrops = target ? plannedDrops(target) : 0
-        const byPrescription = target !== undefined && (target.drops !== undefined || prescribedDrops > 0)
-        const plan: { weightKg: number; reps: number; drop?: boolean }[] = Array.from({ length: count }, (_, i) => {
-          const round = rounds[Math.min(i, rounds.length - 1)]
-          if (!round) return [{ weightKg: 0, reps: reps[i] }]
-          const drops = !byPrescription && i < rounds.length ? round.drops.map((d) => ({ weightKg: d.weightKg, reps: d.reps, drop: true })) : []
-          return [{ weightKg: round.set.weightKg, reps: round.set.reps }, ...drops]
-        }).flat()
-        // the routine's planned reps and loads win over last time's numbers
-        // (planned reps other than last time's, with no planned load, move last time's load to the
-        // same effort at the new reps)
-        let main = 0
-        for (const set of plan) {
-          if (set.drop) continue
-          const reps = planFor(target?.repsPlan, main)
-          const weightKg = planFor(target?.weightsPlan, main)
-          if (reps && !weightKg) set.weightKg = weightForOtherReps(set.weightKg, set.reps, reps, stepKg)
-          set.reps = reps || set.reps
-          set.weightKg = weightKg || set.weightKg
-          main++
-        }
-        if (byPrescription && prescribedDrops > 0) {
-          // after every set, or after the last one; each drop at last time's weight for that place
-          const each = target.dropsOn === 'each'
-          const withDrops: typeof plan = []
-          plan.forEach((set, i) => {
-            withDrops.push(set)
-            if (!each && i < plan.length - 1) return
-            const lastDrops = (each ? rounds[Math.min(i, rounds.length - 1)] : rounds.at(-1))?.drops ?? []
-            let previous = set
-            for (let k = 0; k < prescribedDrops; k++) {
-              const before = lastDrops[k]
-              const drop = { weightKg: before?.weightKg ?? dropWeight(previous.weightKg, stepKg), reps: before?.reps ?? previous.reps, drop: true }
-              withDrops.push(drop)
-              previous = drop
-            }
-          })
-          plan.splice(0, plan.length, ...withDrops)
-        }
+        const plan = planSets(target, previous, stepKg)
         await this.db.sets.bulkAdd(
           plan.map((p, i) => ({
             id: newId(),
@@ -1163,6 +1115,133 @@ export class Repo {
         const supersetId = newId()
         for (const we of members) await this.db.workoutExercises.update(we.id, { supersetId, updatedAt: Date.now() })
       }
+    })
+  }
+
+  // ---- plans ---------------------------------------------------------------
+
+  /**
+   * A plan's summary over [from, to): its routines (deleted ones too, for the workouts done from
+   * them), each exercise's progress, and the workouts loaded from its routines.
+   */
+  async programSummary(routineIds: readonly string[], from: number, to: number): Promise<ProgramSummary> {
+    const mine = new Set(routineIds)
+    const [routines, workoutExercises, summariesByExercise] = await Promise.all([
+      this.db.routines.bulkGet([...routineIds]),
+      this.db.workoutExercises.toArray(),
+      this.allExerciseSummaries(),
+    ])
+    const loaded = new Map<string, Set<string>>()
+    for (const we of workoutExercises) {
+      if (!alive(we) || !we.routineId || !mine.has(we.routineId)) continue
+      loaded.set(we.workoutId, (loaded.get(we.workoutId) ?? new Set()).add(we.routineId))
+    }
+    const workouts: ProgramWorkout[] = []
+    for (const w of await this.db.workouts.bulkGet([...loaded.keys()])) {
+      if (!alive(w) || w.finishedAt === undefined) continue
+      const sets = (await this.db.sets.where({ workoutId: w.id }).toArray()).filter((s) => alive(s) && isDone(s))
+      workouts.push({ startedAt: w.startedAt, routineIds: [...loaded.get(w.id)!], sets: sets.length, volumeKg: volumeKg(sets) })
+    }
+    return programSummary({
+      routines: routines.flatMap((r) => (r ? [{ id: r.id, exerciseIds: r.exerciseIds }] : [])),
+      summariesByExercise,
+      workouts,
+      from,
+      to,
+    })
+  }
+
+  /** The routines of the workouts finished, newest first (for the plan's next routine). */
+  async recentRoutineIds(limit = 30): Promise<{ routineIds: string[] }[]> {
+    const workouts = (await this.finishedWorkouts()).slice(0, limit)
+    const wes = await this.db.workoutExercises.where('workoutId').anyOf(workouts.map((w) => w.id)).toArray()
+    return workouts.map((w) => ({ routineIds: [...new Set(wes.filter((we) => alive(we) && we.workoutId === w.id).flatMap((we) => we.routineId ?? []))] }))
+  }
+
+  // ---- past workouts -------------------------------------------------------
+
+  /** The sets of the last finished workout before `before` (epoch ms) with this exercise, in order. */
+  async lastSetsBefore(exerciseId: string, before: number): Promise<SetEntry[]> {
+    const byWorkout = new Map<string, SetEntry[]>()
+    for (const s of (await this.db.sets.where({ exerciseId }).toArray()).filter((s) => alive(s) && isDone(s))) {
+      byWorkout.set(s.workoutId, [...(byWorkout.get(s.workoutId) ?? []), s])
+    }
+    const workouts = (await this.db.workouts.bulkGet([...byWorkout.keys()])).filter(
+      (w): w is Workout => alive(w) && w.finishedAt !== undefined && w.startedAt < before,
+    )
+    const last = workouts.sort((a, b) => b.startedAt - a.startedAt)[0]
+    return last ? byWorkout.get(last.id)!.sort(byOrder) : []
+  }
+
+  /**
+   * A routine's exercises for a workout logged after the fact, as it would have started then: each
+   * planned with its last sets before `startedAt` (see planSets), its supersets kept.
+   */
+  async pastWorkoutPlan(routineId: string, startedAt: number, stepKg = 2.5): Promise<PastExercise[]> {
+    const routine = await this.db.routines.get(routineId)
+    if (!alive(routine)) return []
+    const exercises = new Map((await this.listExercises()).map((e) => [e.id, e]))
+    const groupOf = new Map<string, string>()
+    for (const group of routine.supersets ?? []) for (const id of group) groupOf.set(id, `${routineId}:${group[0]}`)
+    const out: PastExercise[] = []
+    for (const exerciseId of new Set(routine.exerciseIds)) {
+      if (!exercises.has(exerciseId)) continue
+      const target = routine.targets?.[exerciseId]
+      const sets = planSets(target, await this.lastSetsBefore(exerciseId, startedAt), stepKg)
+      const group = groupOf.get(exerciseId)
+      out.push({ key: newId(), exerciseId, routineId, sets, ...(target && { target }), ...(group && { group }) })
+    }
+    return out
+  }
+
+  /**
+   * Saves a workout logged after the fact, finished, in one go: its exercises in order, with their
+   * sets that have reps (all done). Exercises left with none are not kept. Returns its id, or
+   * undefined when nothing was done (nothing is saved then).
+   */
+  async savePastWorkout(input: { startedAt: number; minutes: number; exercises: readonly PastExercise[] }): Promise<string | undefined> {
+    const exercises = input.exercises.map((e) => ({ ...e, sets: setsToSave(e.sets) })).filter((e) => e.sets.length > 0)
+    if (exercises.length === 0) return undefined
+    const tables = [this.db.workouts, this.db.workoutExercises, this.db.sets]
+    return this.db.transaction('rw', tables, async () => {
+      const now = Date.now()
+      const startedAt = Math.min(input.startedAt, now)
+      const workout: Workout = { id: newId(), startedAt, finishedAt: startedAt + Math.max(1, Math.round(input.minutes)) * 60_000, updatedAt: now }
+      await this.db.workouts.add(workout)
+      // one superset id per run of the same group
+      const supersetIds = new Map<string, string>()
+      let created = 0
+      for (const [order, e] of exercises.entries()) {
+        const runs = e.group && (exercises[order - 1]?.group === e.group || exercises[order + 1]?.group === e.group)
+        if (runs && !supersetIds.has(e.group!)) supersetIds.set(e.group!, newId())
+        const we: WorkoutExercise = {
+          id: newId(),
+          workoutId: workout.id,
+          exerciseId: e.exerciseId,
+          order,
+          ...(e.target && { target: e.target }),
+          ...(runs && { supersetId: supersetIds.get(e.group!) }),
+          ...(e.routineId && { routineId: e.routineId }),
+          updatedAt: now,
+        }
+        await this.db.workoutExercises.add(we)
+        await this.db.sets.bulkAdd(
+          e.sets.map((set, i) => ({
+            id: newId(),
+            workoutId: workout.id,
+            workoutExerciseId: we.id,
+            exerciseId: e.exerciseId,
+            order: i,
+            weightKg: set.weightKg,
+            reps: set.reps,
+            ...(set.drop && { drop: true }),
+            // in order, and before anything logged since: "last time" stays the latest workout
+            createdAt: startedAt + created++,
+            updatedAt: now,
+          })),
+        )
+      }
+      return workout.id
     })
   }
 
