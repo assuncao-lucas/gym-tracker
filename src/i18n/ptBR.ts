@@ -626,7 +626,7 @@ export const ptBR: Messages = {
   'news.0580.intro': 'Oi! Tem novidade no Pump. Vou te mostrar rapidinho o que mudou.',
   'news.0580.plans': 'Fichas: agrupe as rotinas do personal numa ficha (A, B, C…). Arraste uma rotina para dentro ou para fora, ou mude a ordem. O Resumo da ficha mostra a evolução de todos os exercícios, desde o início ou nas últimas semanas.',
   'news.0580.import': 'Importar agora traz a ficha inteira: a sua IA preenche a coluna ficha e eu monto tudo, na ordem.',
-  'news.0580.past': 'Esqueceu de anotar um treino? Registre um treino passado, de uma rotina ou livre. Os recordes aparecem no resumo.',
+  'news.0580.past': 'Esqueceu-se de anotar um treino? Registre um treino passado, de uma rotina ou livre. Os recordes aparecem no resumo.',
   'news.0580.more': 'E mais: dá para duplicar uma rotina (nos detalhes dela), e a Início sugere a próxima rotina da ficha quando a semana não tem programação.',
   'routines.filter': 'Filtrar por grupo muscular',
   'routines.all': 'Todas',
