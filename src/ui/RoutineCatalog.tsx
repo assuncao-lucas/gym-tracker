@@ -333,7 +333,7 @@ export function RoutineCatalog({ onStart, beforeRoutines }: { onStart(routineId:
       <div className="routine-actions" data-tour="routines">
         <button className="routine-action" data-tour="import" onClick={sheets.openImport}>
           <span className="ai-badge">✨ {t('routines.aiBadge')}</span>
-          <span className="routine-action-title">📄 {t('routines.import')}</span>
+          <span className="routine-action-title">{t('routines.import')}</span>
           <span className="routine-action-hint">{t('routines.importHint')}</span>
         </button>
         <button className="routine-action" onClick={sheets.openNew}>
@@ -343,7 +343,7 @@ export function RoutineCatalog({ onStart, beforeRoutines }: { onStart(routineId:
       </div>
       {routines.length > 0 && (
         <button className="button program-new-button" data-tour="program-new" onClick={() => programSheets.openNew()}>
-          📑 {t('programs.new')}
+          + {t('programs.new')}
         </button>
       )}
       {routines.length === 0 && <p className="muted small">{t('routines.empty')}</p>}
@@ -360,7 +360,7 @@ export function RoutineCatalog({ onStart, beforeRoutines }: { onStart(routineId:
           >
             <div className="program-group-head">
               <button className="link-button program-group-name" aria-label={t('programs.open', { name: program.name })} onClick={() => programSheets.open(program)}>
-                📑 {program.name}
+                {program.name}
                 <span className="routine-chevron" aria-hidden="true">
                   {' '}
                   ›

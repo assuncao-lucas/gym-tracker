@@ -56,6 +56,15 @@ const nobody = createClient(url, key, opts)
   check('but not one hours ahead', !!far.error)
 }
 {
+  // the weekly reminder (20270101120000_weekly_reminder.sql)
+  const { error } = await a.client.from('push_devices').update({ remind_title: 't', remind_body: 'b' }).eq('device_id', device)
+  check('and the weekly reminder’s text', !error, error?.message)
+  const sent = await a.client.from('push_devices').update({ reminded_at: new Date().toISOString() }).eq('device_id', device)
+  check('but not when it was sent', !!sent.error)
+  const again = await a.client.from('push_devices').upsert(row(a.userId))
+  check('saving the subscription again still works', !again.error, again.error?.message)
+}
+{
   const { data } = await b.client.from('push_devices').select('device_id').eq('user_id', a.userId)
   check("another user cannot see a's phones", data?.length === 0)
   const { data: changed } = await b.client.from('push_devices').update({ fire_at: inSeconds(5) }).eq('user_id', a.userId).select()

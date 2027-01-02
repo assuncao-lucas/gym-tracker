@@ -10,7 +10,7 @@ import { useWorkoutHelpOpen } from './ui/workoutHelp'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from './data/instance'
 import { useAccount } from './accountContext'
-import { clearRestNotices, currentLeadMs, LEAD_MAX_MS, pickPhrase, refreshRestPush, screenCancelDelay, setRestAlarm } from './restPush'
+import { clearRestNotices, currentLeadMs, LEAD_MAX_MS, pickPhrase, refreshRestPush, saveWeeklyReminder, screenCancelDelay, setRestAlarm } from './restPush'
 
 const STORAGE_KEY = 'gym-tracker.rest'
 /** The workout whose cat panel is open (it starts minimized, to the workout line). */
@@ -83,6 +83,10 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId) void refreshRestPush()
   }, [userId])
+  // the weekly reminder to train, in the app's language (sent by the server, see restPush.ts)
+  useEffect(() => {
+    void saveWeeklyReminder({ title: t('remind.title'), body: t('remind.body') })
+  }, [t])
 
   // opening the app, or coming back to it, clears the notices of rests already over; so does one
   // that arrives with the app on screen (it was too late to call it off: see push-sw.js)

@@ -1,4 +1,4 @@
-// The rest alarm in other apps (M7), loaded into the app's service worker (vite.config.ts,
+// The rest alarm in other apps (M7), and the weekly reminder to train, loaded into the app's service worker (vite.config.ts,
 // workbox importScripts). It always shows the push: iOS takes the permission away from a site
 // that gets a push without showing one.
 self.addEventListener('push', (event) => {
@@ -22,8 +22,9 @@ self.addEventListener('push', (event) => {
       .then((old) => old.forEach((n) => n.close()))
       .catch(() => {})
       .then(show)
-      // with the app on screen, where the bell rings, the page takes the notice down at once
-      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      // with the app on screen, where the bell rings, the page takes a rest notice down at once
+      // (the weekly reminder to train stays, until the app is opened)
+      .then(() => (data.kind === 'remind' ? [] : self.clients.matchAll({ type: 'window', includeUncontrolled: true })))
       .then((pages) => pages.forEach((page) => page.postMessage({ type: 'rest-push' }))),
   )
 })

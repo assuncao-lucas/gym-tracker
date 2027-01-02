@@ -90,3 +90,18 @@ and its pending alarm; a `pg_cron` job, every second, hands the due alarms to th
 To see what happened: `select * from net._http_response order by created desc limit 10;` (the
 function's answers: 201 = the push service took it) and `select * from cron.job_run_details order
 by start_time desc limit 10;`.
+
+## Weekly reminder to train (migration 20270101120000)
+
+Phones with the rest alarm on also get a push once a week has gone by since the account's last
+workout or ride, and once a week more while nothing is done (unless turned off in Settings → Rest).
+A `pg_cron` job, daily at 12:00 UTC, hands them to `send-rest-alarms`. It uses the rest alarm's
+keys and Vault secrets. **`pump-dev` first**, and on `pump` **before** publishing the app version
+that uses it (that app writes the new columns: without them, saving a subscription fails):
+
+1. **Function.** Edge Functions → `send-rest-alarms` → paste the new `functions/send-rest-alarms/index.ts`
+   and deploy (Verify JWT still off).
+2. **Migration.** Run `migrations/20270101120000_weekly_reminder.sql`.
+3. **`pump-dev` only:** `node scripts/check-push-schema.mjs <pump-dev url> <pump-dev publishable key>`.
+
+To try it at once: `select public.send_weekly_reminders();` sends the ones due now.

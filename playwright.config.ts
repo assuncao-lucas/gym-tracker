@@ -4,12 +4,16 @@ import { defineConfig, devices } from '@playwright/test'
 // against a server made up in e2e/fakeServer.ts, never the real one.
 const PORT = 4280 // not 4190: Safari refuses that one
 
+// The tests' own dates (a day ago, today) in the phones' time zone: around midnight UTC the two
+// would otherwise be on different days
+process.env.TZ = 'America/Sao_Paulo'
+
 const phone = {
   viewport: { width: 390, height: 844 },
   isMobile: true,
   hasTouch: true,
   locale: 'pt-BR',
-  timezoneId: 'America/Sao_Paulo',
+  timezoneId: process.env.TZ,
   serviceWorkers: 'block',
 } as const
 

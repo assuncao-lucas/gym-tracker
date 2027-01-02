@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { pickPhrase, restPushAvailability, restPushOffer, leadFor, LEAD_MAX_MS, LEAD_MIN_MS, screenCancelDelay } from './restPush'
+import { describe, expect, it, vi } from 'vitest'
+import { pickPhrase, restPushAvailability, saveWeeklyReminder, setWeeklyReminder, weeklyReminderOn, restPushOffer, leadFor, LEAD_MAX_MS, LEAD_MIN_MS, screenCancelDelay } from './restPush'
 
 describe('restPushAvailability', () => {
   const env = { hasPush: true, installed: true, ios: true, permission: 'default' as const }
@@ -70,5 +70,29 @@ describe('leadFor', () => {
     expect(leadFor(200)).toBe(LEAD_MIN_MS)
     expect(leadFor(3000)).toBe(8000)
     expect(leadFor(60_000)).toBe(LEAD_MAX_MS)
+  })
+})
+
+describe('weekly reminder', () => {
+  it('keeps the text in the phone’s language, none once turned off, and the text again when on', async () => {
+    const stored = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => void stored.set(k, v),
+      removeItem: (k: string) => void stored.delete(k),
+    })
+    const text = { title: 'T', body: 'B' }
+    expect(weeklyReminderOn()).toBe(true)
+    await saveWeeklyReminder(text)
+    expect(JSON.parse(stored.get('gym-tracker.remindText')!)).toEqual(text)
+    await setWeeklyReminder(false, text)
+    expect(weeklyReminderOn()).toBe(false)
+    expect(stored.get('gym-tracker.remindText')).toBe('null')
+    // the language changing while off changes nothing
+    await saveWeeklyReminder({ title: 'X', body: 'Y' })
+    expect(stored.get('gym-tracker.remindText')).toBe('null')
+    await setWeeklyReminder(true, { title: 'X', body: 'Y' })
+    expect(JSON.parse(stored.get('gym-tracker.remindText')!)).toEqual({ title: 'X', body: 'Y' })
+    vi.unstubAllGlobals()
   })
 })

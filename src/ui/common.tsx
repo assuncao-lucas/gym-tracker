@@ -25,23 +25,32 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
   // With the keyboard up, the sheet fits in the part of the screen still visible (iOS lays the
   // keyboard over the page instead of shrinking it), so the list is not hidden under it; there it
   // takes all that room and its bottom action bar steps aside (.keyboard-up), back when it closes.
+  // Only then: back from the phone's lock screen, the visible part's sizes can be wrong for a while
+  // (the page moved up or down, or hardly any height), which would put the sheet out of sight, and
+  // every sheet after it; without the keyboard the backdrop simply covers the screen.
   const backdrop = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const view = window.visualViewport
     const el = backdrop.current
     if (!view || !el) return
     const fit = () => {
-      el.style.top = `${view.offsetTop}px`
-      el.style.height = `${view.height}px`
-      el.style.bottom = 'auto'
-      el.classList.toggle('keyboard-up', window.innerHeight - view.height > 120)
+      const keyboard = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
+      const up = keyboard && window.innerHeight - view.height > 120 && view.height > 150
+      el.style.top = up ? `${Math.max(0, view.offsetTop)}px` : ''
+      el.style.height = up ? `${view.height}px` : ''
+      el.style.bottom = up ? 'auto' : ''
+      el.classList.toggle('keyboard-up', up)
     }
     fit()
     view.addEventListener('resize', fit)
     view.addEventListener('scroll', fit)
+    document.addEventListener('visibilitychange', fit)
+    el.addEventListener('focusout', fit)
     return () => {
       view.removeEventListener('resize', fit)
       view.removeEventListener('scroll', fit)
+      document.removeEventListener('visibilitychange', fit)
+      el.removeEventListener('focusout', fit)
     }
   }, [])
   // Closing with the keyboard up (a search result tapped): it is put away before its field goes,

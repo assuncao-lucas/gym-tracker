@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { usePrefs } from '../prefsContext'
 import { useAccount } from '../accountContext'
 import { showAlert } from '../dialog'
-import { currentAvailability, disableRestPush, enableRestPush, restPushOn, setRestAlarm } from '../restPush'
+import { currentAvailability, disableRestPush, enableRestPush, restPushOn, setRestAlarm, setWeeklyReminder, weeklyReminderOn } from '../restPush'
 
 /** Settings → Rest: the alarm in other apps (a push when the rest ends with Pump closed), per phone. */
 export function RestPushSetting() {
@@ -12,6 +12,7 @@ export function RestPushSetting() {
   const [availability, setAvailability] = useState(currentAvailability)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const [remind, setRemind] = useState(weeklyReminderOn)
   if (!available) return null
 
   // what keeps it from working on this phone now, if anything
@@ -62,6 +63,20 @@ export function RestPushSetting() {
           {t('settings.restPushTest')}
         </button>
       )}
+      {/* sent by the same notifications: only with them on */}
+      <label className="checkbox setting-check">
+        <input
+          type="checkbox"
+          checked={remind && on && !blocker}
+          disabled={!on || !!blocker}
+          onChange={(e) => {
+            setRemind(e.target.checked)
+            void setWeeklyReminder(e.target.checked, { title: t('remind.title'), body: t('remind.body') })
+          }}
+        />
+        {t('settings.remind')}
+      </label>
+      <p className="muted small">{t('settings.remindHint')}</p>
     </>
   )
 }

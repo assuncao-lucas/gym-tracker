@@ -18,6 +18,10 @@ const ASKED_KEY = 'gym-tracker.restPushAsked'
 /** Turned off by the person in Settings: then it is never asked for again. */
 const OFF_KEY = 'gym-tracker.restPushOff'
 const FUNCTION = 'send-rest-alarms'
+/** The weekly reminder's text last written for this phone (JSON; null: none wanted). */
+const REMIND_KEY = 'gym-tracker.remindText'
+/** Turned off by the person in Settings. */
+const REMIND_OFF_KEY = 'gym-tracker.remindOff'
 
 /**
  * Notes in the error log (Settings) what the alarm did and why, while it is being checked on real
@@ -156,12 +160,15 @@ async function saveSubscription(ask: boolean): Promise<'on' | 'denied' | 'error'
     subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
   }
   const { endpoint, keys } = subscription.toJSON()
+  const remind = storedReminder()
   const { error } = await supabase.from('push_devices').upsert({
     user_id: user,
     device_id: deviceId(),
     endpoint,
     p256dh: keys?.p256dh,
     auth: keys?.auth,
+    remind_title: remind?.title ?? null,
+    remind_body: remind?.body ?? null,
     updated_at: new Date().toISOString(),
   })
   if (error) notePush(`subscription: not saved (${error.code ?? error.message})`)
@@ -201,6 +208,52 @@ export async function disableRestPush(byUser = false): Promise<void> {
 export async function refreshRestPush(): Promise<void> {
   if (!restPushOn() || currentAvailability() !== 'ok') return
   await saveSubscription(false).catch(() => {})
+}
+
+// ---- the weekly reminder to train ----------------------------------------------------------
+// With the alarm on, the server also sends a push once a week has gone by since the last workout
+// or ride, and once a week more while nothing is done (20270101120000_weekly_reminder.sql). The
+// phone gives it its text, in its language; none when turned off in Settings.
+
+type ReminderText = { title: string; body: string }
+
+export const weeklyReminderOn = () => localStorage.getItem(REMIND_OFF_KEY) !== 'yes'
+
+function storedReminder(): ReminderText | null {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(REMIND_KEY) ?? 'null')
+    return value && typeof value === 'object' && 'title' in value && 'body' in value ? (value as ReminderText) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Keeps this phone's reminder text (or none, when turned off), and writes it to its row when it
+ * changed and the alarm is on. A write lost offline is made again with the subscription, as the
+ * app opens (refreshRestPush).
+ */
+export async function saveWeeklyReminder(text: ReminderText): Promise<void> {
+  const value = weeklyReminderOn() ? text : null
+  const json = JSON.stringify(value)
+  if (localStorage.getItem(REMIND_KEY) === json) return
+  localStorage.setItem(REMIND_KEY, json)
+  if (!restPushOn() || !supabase) return
+  try {
+    await supabase
+      .from('push_devices')
+      .update({ remind_title: value?.title ?? null, remind_body: value?.body ?? null, updated_at: new Date().toISOString() })
+      .eq('device_id', deviceId())
+  } catch {
+    // offline: see above
+  }
+}
+
+/** Settings: the reminder on or off on this phone. */
+export async function setWeeklyReminder(on: boolean, text: ReminderText): Promise<void> {
+  if (on) localStorage.removeItem(REMIND_OFF_KEY)
+  else localStorage.setItem(REMIND_OFF_KEY, 'yes')
+  await saveWeeklyReminder(text)
 }
 
 /** Takes the rest notices off the notification list: back in the app, they have nothing left to say. */

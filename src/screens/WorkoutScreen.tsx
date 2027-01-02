@@ -82,11 +82,11 @@ function NoWorkout() {
             className="button primary"
             onClick={() => document.querySelector('.routine-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           >
-            📋 {t('workout.pickRoutine')}
+            {t('workout.pickRoutine')}
           </button>
         )}
         <button className="button" onClick={() => guardStart() && void repo.startWorkout()}>
-          🏋️ {t('firstSteps.free')}
+          {t('firstSteps.free')}
         </button>
       </div>
       <button className="button past-workout-button" data-tour="past-workout" onClick={() => past.open()}>

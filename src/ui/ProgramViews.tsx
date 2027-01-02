@@ -240,7 +240,7 @@ export function ArchivedPrograms({ programs, onOpen, onClose }: { programs: read
           <li key={p.id}>
             <button onClick={() => onOpen(p)}>
               <span>
-                📑 {p.name}
+                {p.name}
                 <span className="summary-sets">
                   {shortDate(p.startedAt)} – {shortDate(p.archivedAt!)}
                 </span>
